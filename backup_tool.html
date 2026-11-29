@@ -71,14 +71,14 @@ img[src*="logo_green"],img[src*="logo_badge"]{max-height:96px;max-width:150px;he
     <span>المكتب الإداري للشيخ سعد علي آل عوضه</span></div>
   </div>
   <hr class="gold-rule">
-  <p class="muted">تحفظ هذه الأداة بيانات جميع تطبيقات المكتب المخزّنة في هذا المتصفّح ضمن ملف واحد.
-  احتفظ بالملف في مكان آمن (جهازك أو سحابة خاصة)، ويمكنك استعادته في أي وقت لو فُقدت البيانات.
+  <p class="muted">تحفظ هذه الأداة بيانات جميع تطبيقات المكتب المخزّنة في هذا المتصفّح — ومعها المرفقات المرفوعة في المراسلات والشراكات والسيارات — ضمن ملف واحد.
+  احتفظ بالملف في مكان آمن (جهازك أو سحابة خاصة)، ويمكنك استعادته في أي وقت لو فُقدت البيانات أو عند النقل إلى جهاز جديد.
   كل التطبيقات تشترك في نفس مساحة التخزين ما دامت تُفتح من نفس الرابط على GitHub، لذلك يلتقط النسخ كل شيء معاً.</p>
 
   <div class="tool">
     <div class="box">
       <h3>إنشاء نسخة احتياطية</h3>
-      <p>يجمع كل مفاتيح التخزين المحلي في ملف JSON واحد باسم مؤرّخ، مع خيار إضافة بيانات فايربيس للإيجارات والرواتب.</p>
+      <p>يجمع كل مفاتيح التخزين المحلي والمرفقات (IndexedDB) في ملف JSON واحد باسم مؤرّخ، مع خيار إضافة بيانات فايربيس للإيجارات والرواتب.</p>
       <div class="row">
         <button class="btn solid" onclick="doExport(false)">تنزيل نسخة (هذا الجهاز)</button>
         <button class="btn" onclick="doExport(true)">تنزيل نسخة + فايربيس</button>
@@ -86,7 +86,7 @@ img[src*="logo_green"],img[src*="logo_badge"]{max-height:96px;max-width:150px;he
     </div>
     <div class="box">
       <h3>استعادة من ملف</h3>
-      <p>يقرأ ملف النسخة ويعيد كتابة البيانات في التخزين المحلي. سيُطلب تأكيدك قبل الكتابة لأنها تستبدل البيانات الحالية.</p>
+      <p>يقرأ ملف النسخة ويعيد البيانات والمرفقات إلى هذا المتصفّح (التخزين المحلي و IndexedDB معاً). سيُطلب تأكيدك قبل الكتابة.</p>
       <div class="row">
         <label class="btn" for="rf">اختر ملف النسخة…</label>
         <input id="rf" type="file" accept="application/json,.json" onchange="doImport(this)">
@@ -131,22 +131,112 @@ function download(obj){
   a.href=url; a.download='نسخة_تطبيقات_المكتب_'+d.getFullYear()+'-'+p(d.getMonth()+1)+'-'+p(d.getDate())+'_'+p(d.getHours())+p(d.getMinutes())+'.json';
   document.body.appendChild(a); a.click(); a.remove(); URL.revokeObjectURL(url);
 }
+/* ====== IndexedDB: تصدير/استيراد شامل للمفاتيح (يحمل مرفقات المراسلات والشراكات والسيارات) ====== */
+function collectIDB(){
+  if(!indexedDB.databases) return Promise.resolve({});
+  return indexedDB.databases().then(function(list){
+    var out={}, chain=Promise.resolve();
+    (list||[]).forEach(function(info){
+      var name=info.name; if(!name || name==='saad_localsave') return;  // نتجاهل قاعدة وحدة الحفظ نفسها
+      chain=chain.then(function(){ return new Promise(function(res){
+        var rq=indexedDB.open(name);
+        rq.onsuccess=function(){
+          var db=rq.result; var stores=Array.prototype.slice.call(db.objectStoreNames);
+          if(!stores.length){ db.close(); out[name]={stores:{}}; return res(); }
+          var dump={}, done=0;
+          try{
+            var tx=db.transaction(stores,'readonly');
+            stores.forEach(function(sn){
+              var os=tx.objectStore(sn);
+              var rec={keyPath:os.keyPath, autoIncrement:os.autoIncrement, rows:[], keys:[]};
+              var gv=os.getAll(), gk=os.getAllKeys(), sub=0;
+              function fin(){ if(++sub===2){ dump[sn]=rec; if(++done===stores.length){ db.close(); out[name]={stores:dump}; res(); } } }
+              gv.onsuccess=function(){ rec.rows=gv.result||[]; fin(); };
+              gv.onerror=function(){ fin(); };
+              gk.onsuccess=function(){ rec.keys=gk.result||[]; fin(); };
+              gk.onerror=function(){ fin(); };
+            });
+          }catch(e){ db.close(); out[name]={stores:{}}; res(); }
+        };
+        rq.onerror=function(){ res(); };
+      }); });
+    });
+    return chain.then(function(){ return out; });
+  }).catch(function(){ return {}; });
+}
+function restoreIDB(idbData){
+  if(!idbData) return Promise.resolve(0);
+  var names=Object.keys(idbData), restored=0, chain=Promise.resolve();
+  names.forEach(function(dbName){
+    chain=chain.then(function(){ return new Promise(function(res){
+      var entry=idbData[dbName]||{}; var stores=entry.stores||entry;
+      var storeNames=Object.keys(stores||{});
+      if(!storeNames.length){ return res(); }
+      var openReq=indexedDB.open(dbName);
+      openReq.onsuccess=function(){
+        var db=openReq.result;
+        var existing=Array.prototype.slice.call(db.objectStoreNames);
+        var missing=storeNames.filter(function(s){ return existing.indexOf(s)<0; });
+        function writeAll(db2){
+          try{
+            var tx=db2.transaction(storeNames,'readwrite');
+            storeNames.forEach(function(sn){
+              var meta=stores[sn]||{}; var rows=meta.rows||(Array.isArray(meta)?meta:[]); var keys=meta.keys||null;
+              var os; try{ os=tx.objectStore(sn); }catch(e){ return; }
+              if(!Array.isArray(rows)) return;
+              for(var i=0;i<rows.length;i++){ try{
+                if(os.keyPath==null && !os.autoIncrement && keys && i<keys.length){ os.put(rows[i], keys[i]); }
+                else { os.put(rows[i]); }
+                restored++;
+              }catch(e){} }
+            });
+            tx.oncomplete=function(){ db2.close(); res(); };
+            tx.onerror=function(){ try{db2.close();}catch(_){} res(); };
+          }catch(e){ try{db2.close();}catch(_){} res(); }
+        }
+        if(missing.length){
+          var v=db.version+1; db.close();
+          var up=indexedDB.open(dbName,v);
+          up.onupgradeneeded=function(){
+            var udb=up.result;
+            missing.forEach(function(s){
+              var meta=stores[s]||{}, opts={};
+              if(meta.keyPath!=null) opts.keyPath=meta.keyPath;
+              if(meta.autoIncrement) opts.autoIncrement=true;
+              try{ if(!udb.objectStoreNames.contains(s)) udb.createObjectStore(s,opts); }catch(e){}
+            });
+          };
+          up.onsuccess=function(){ writeAll(up.result); };
+          up.onerror=function(){ res(); };
+        } else { writeAll(db); }
+      };
+      openReq.onerror=function(){ res(); };
+    }); });
+  });
+  return chain.then(function(){ return restored; });
+}
+function idbRecCount(idb){ var n=0; try{ for(var d in idb){ var ss=idb[d].stores||idb[d]; for(var s in ss){ var r=ss[s].rows||ss[s]; n+=(r&&r.length)||0; } } }catch(e){} return n; }
+
 function doExport(withFb){
-  var local=snapshot();
-  var pack={ type:'saad-office-backup', version:1, createdAt:new Date().toISOString(), localStorage:local, firebase:{} };
-  if(!withFb){ download(pack); log('تم تنزيل النسخة (بيانات هذا الجهاز).'); return; }
-  log('يجري جلب بيانات فايربيس…');
-  try{
-    if(!firebase.apps.length) firebase.initializeApp(FB_CFG);
-    var fs=firebase.firestore();
-    var jobs=[ fs.collection('rentals_db').doc('main').get(),
-               fs.collection('saad_apps').doc('payroll_data').get() ];
-    Promise.all(jobs).then(function(res){
-      if(res[0].exists) pack.firebase['rentals_db/main']=res[0].data();
-      if(res[1].exists) pack.firebase['saad_apps/payroll_data']=res[1].data();
-      download(pack); log('تم تنزيل النسخة شاملةً بيانات فايربيس (الإيجارات والرواتب).');
-    }).catch(function(e){ download(pack); log('نُزّلت النسخة المحلية. تعذّر جلب فايربيس: '+e.message); });
-  }catch(e){ download(pack); log('نُزّلت النسخة المحلية. خطأ فايربيس: '+e.message); }
+  log('يجري تجهيز النسخة (التخزين + المرفقات)…');
+  var pack={ type:'saad-office-backup', version:2, createdAt:new Date().toISOString(), localStorage:snapshot(), indexedDB:{}, firebase:{} };
+  collectIDB().then(function(idb){
+    pack.indexedDB=idb;
+    var nrec=idbRecCount(idb);
+    if(!withFb){ download(pack); log('تم تنزيل النسخة (بيانات هذا الجهاز + '+nrec+' سجل مرفقات).'); return; }
+    log('يجري جلب بيانات فايربيس…');
+    try{
+      if(!firebase.apps.length) firebase.initializeApp(FB_CFG);
+      var fs=firebase.firestore();
+      var jobs=[ fs.collection('rentals_db').doc('main').get(),
+                 fs.collection('saad_apps').doc('payroll_data').get() ];
+      Promise.all(jobs).then(function(res){
+        if(res[0].exists) pack.firebase['rentals_db/main']=res[0].data();
+        if(res[1].exists) pack.firebase['saad_apps/payroll_data']=res[1].data();
+        download(pack); log('تم تنزيل النسخة شاملةً المرفقات ('+nrec+' سجل) وبيانات فايربيس.');
+      }).catch(function(e){ download(pack); log('نُزّلت النسخة (محلي + '+nrec+' مرفق). تعذّر جلب فايربيس: '+e.message); });
+    }catch(e){ download(pack); log('نُزّلت النسخة (محلي + '+nrec+' مرفق). خطأ فايربيس: '+e.message); }
+  });
 }
 function doImport(inp){
   var f=inp.files[0]; if(!f) return;
@@ -154,12 +244,15 @@ function doImport(inp){
   r.onload=function(){
     try{
       var pack=JSON.parse(r.result);
-      var ls=pack.localStorage||pack; var keys=Object.keys(ls);
-      if(!keys.length){ log('الملف لا يحتوي بيانات تخزين محلي.'); return; }
-      if(!confirm('سيتم استبدال '+keys.length+' مفتاحاً في هذا المتصفّح ببيانات الملف. متابعة؟')){ log('أُلغيت الاستعادة.'); return; }
-      keys.forEach(function(k){ localStorage.setItem(k, ls[k]); });
-      log('تمت الاستعادة: '+keys.length+' مفتاحاً. أعد فتح التطبيقات لرؤية البيانات.');
-      snapshot();
+      var ls=pack.localStorage||(pack.type?{}:pack); var keys=Object.keys(ls||{});
+      var idb=pack.indexedDB||{}; var nrec=idbRecCount(idb);
+      if(!keys.length && !nrec){ log('الملف لا يحتوي بيانات.'); return; }
+      if(!confirm('سيتم دمج '+keys.length+' مفتاح تخزين و '+nrec+' سجل مرفقات في هذا المتصفّح من الملف. متابعة؟')){ log('أُلغيت الاستعادة.'); return; }
+      keys.forEach(function(k){ try{ localStorage.setItem(k, ls[k]); }catch(e){} });
+      restoreIDB(idb).then(function(n){
+        log('تمت الاستعادة: '+keys.length+' مفتاحاً و '+n+' سجلاً من المرفقات (IndexedDB). أعد فتح التطبيقات لرؤية البيانات والمرفقات.');
+        snapshot();
+      });
     }catch(e){ log('ملف غير صالح: '+e.message); }
   };
   r.readAsText(f); inp.value='';

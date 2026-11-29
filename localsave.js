@@ -85,16 +85,21 @@
             var rq=indexedDB.open(name);
             rq.onsuccess=function(){
               var db=rq.result; var stores=Array.prototype.slice.call(db.objectStoreNames);
-              if(!stores.length){ db.close(); out[name]={}; return res(); }
+              if(!stores.length){ db.close(); out[name]={stores:{}}; return res(); }
               var dump={}, done=0;
               try{
                 var tx=db.transaction(stores,'readonly');
                 stores.forEach(function(sn){
-                  var g=tx.objectStore(sn).getAll();
-                  g.onsuccess=function(){ dump[sn]=g.result; if(++done===stores.length){ db.close(); out[name]=dump; res(); } };
-                  g.onerror=function(){ if(++done===stores.length){ db.close(); out[name]=dump; res(); } };
+                  var os=tx.objectStore(sn);
+                  var rec={keyPath:os.keyPath, autoIncrement:os.autoIncrement, rows:[], keys:[]};
+                  var gv=os.getAll(), gk=os.getAllKeys(), sub=0;
+                  function fin(){ if(++sub===2){ dump[sn]=rec; if(++done===stores.length){ db.close(); out[name]={stores:dump}; res(); } } }
+                  gv.onsuccess=function(){ rec.rows=gv.result||[]; fin(); };
+                  gv.onerror=function(){ fin(); };
+                  gk.onsuccess=function(){ rec.keys=gk.result||[]; fin(); };
+                  gk.onerror=function(){ fin(); };
                 });
-              }catch(e){ db.close(); out[name]={}; res(); }
+              }catch(e){ db.close(); out[name]={stores:{}}; res(); }
             };
             rq.onerror=function(){ res(); };
           });
@@ -236,15 +241,69 @@
   localStorage.setItem=function(k,v){ _set(k,v); if(k!==LS_LAST && k!==LS_AUTO) scheduleSave(); };
 
   /* ---------------------------- الاسترداد من الجهاز ---------------------------- */
+  function restoreIDB(idbData){
+    if(!idbData) return Promise.resolve(0);
+    var names=Object.keys(idbData), restored=0, chain=Promise.resolve();
+    names.forEach(function(dbName){
+      if(dbName===IDB_DB) return;                 // لا نستعيد قاعدة الوحدة نفسها
+      chain=chain.then(function(){ return new Promise(function(res){
+        var entry=idbData[dbName]||{}; var stores=entry.stores||entry;
+        var storeNames=Object.keys(stores||{});
+        if(!storeNames.length){ return res(); }
+        var openReq=indexedDB.open(dbName);
+        openReq.onsuccess=function(){
+          var db=openReq.result;
+          var existing=Array.prototype.slice.call(db.objectStoreNames);
+          var missing=storeNames.filter(function(s){ return existing.indexOf(s)<0; });
+          function writeAll(db2){
+            try{
+              var tx=db2.transaction(storeNames,'readwrite');
+              storeNames.forEach(function(sn){
+                var meta=stores[sn]||{}; var rows=meta.rows||(Array.isArray(meta)?meta:[]); var keys=meta.keys||null;
+                var os; try{ os=tx.objectStore(sn); }catch(e){ return; }
+                if(!Array.isArray(rows)) return;
+                for(var i=0;i<rows.length;i++){ try{
+                  if(os.keyPath==null && !os.autoIncrement && keys && i<keys.length){ os.put(rows[i], keys[i]); }
+                  else { os.put(rows[i]); }
+                  restored++;
+                }catch(e){} }
+              });
+              tx.oncomplete=function(){ db2.close(); res(); };
+              tx.onerror=function(){ try{db2.close();}catch(_){} res(); };
+            }catch(e){ try{db2.close();}catch(_){} res(); }
+          }
+          if(missing.length){
+            var v=db.version+1; db.close();
+            var up=indexedDB.open(dbName,v);
+            up.onupgradeneeded=function(){
+              var udb=up.result;
+              missing.forEach(function(s){
+                var meta=stores[s]||{}, opts={};
+                if(meta.keyPath!=null) opts.keyPath=meta.keyPath;
+                if(meta.autoIncrement) opts.autoIncrement=true;
+                try{ if(!udb.objectStoreNames.contains(s)) udb.createObjectStore(s,opts); }catch(e){}
+              });
+            };
+            up.onsuccess=function(){ writeAll(up.result); };
+            up.onerror=function(){ res(); };
+          } else { writeAll(db); }
+        };
+        openReq.onerror=function(){ res(); };
+      }); });
+    });
+    return chain.then(function(){ return restored; });
+  }
   function restoreFromDevice(){
     if(!state.dir){ alert('اربط المجلد أولاً.'); return; }
-    if(!confirm('سيقرأ الملف «نسخة_شاملة_latest.json» من المجلد ويستبدل بيانات هذا المتصفّح. متابعة؟')) return;
+    if(!confirm('سيقرأ الملف «نسخة_شاملة_latest.json» من المجلد ويستعيد بيانات ومرفقات كل التطبيقات في هذا المتصفّح. متابعة؟')) return;
     perm(state.dir,true).then(function(p){ if(p!=='granted') return;
       readFile(state.dir,'نسخة_شاملة_latest.json').then(function(txt){
         var pack=JSON.parse(txt); var ls=pack.localStorage||{}; var keys=Object.keys(ls);
         keys.forEach(function(k){ _set(k, ls[k]); });
-        alert('تمت الاستعادة: '+keys.length+' مفتاحاً. أعد فتح التطبيقات لرؤية البيانات.');
-        location.reload();
+        restoreIDB(pack.indexedDB||{}).then(function(nrec){
+          alert('تمت الاستعادة: '+keys.length+' مفتاحاً و '+nrec+' سجلاً من المرفقات. أعد فتح التطبيقات لرؤية البيانات والمرفقات.');
+          location.reload();
+        });
       }).catch(function(e){ alert('تعذّرت القراءة: '+(e&&e.message||e)); });
     });
   }
