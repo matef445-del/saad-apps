@@ -287,14 +287,7 @@ function fil(data,s,prop,yr,mn){
   });
 }
 
-["dash","props","txs","tens","rpt","bank","recon","upd"].forEach(function(p){
-  var btn=g("nb-"+p);if(!btn)return;
-  btn.onclick=function(){
-    document.querySelectorAll(".pg").forEach(function(x){x.classList.remove("on");});
-    document.querySelectorAll(".nb").forEach(function(x){x.classList.remove("on");});
-    g("pg-"+p).classList.add("on");this.classList.add("on");
-  };
-});
+/* أُزيل كود تبديل التبويبات القديم (المتبقّي من النسخة المؤرشفة): كان يعيد تعيين onclick لزر «تحديث» (nb-upd) ولزر «البنك» فيُخفي كل الصفحات ويحاول إظهار صفحة «pg-upd» غير الموجودة، فتظهر الصفحة فارغة ولا تُفتح نافذة التحديث. الأزرار تعتمد الآن على onclick الأصلي (uTab / openUpd). */
 
 /* ================= وحدة البنك (استيراد كشف + مطابقة بالمستأجرين) ================= */
 /* ===== بذرة كشف حساب العقار (…643003) المضمّنة — 278 إيداع · 1,161,252 ر.س · تُطابق قارئ الإنماء ===== */
