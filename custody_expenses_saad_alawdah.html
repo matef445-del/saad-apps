@@ -1053,8 +1053,8 @@ function renderAcc(){
     var _fr=null; for(var _pi=0;_pi<filtered.length;_pi++){ if(!filtered[_pi]._ref){_fr=filtered[_pi];break;} }
     var _po=_fr? ((+_fr._bal||0)-((_fr._dir||0)*(+_fr.amount||0))) : ((STATE.accounts[CUR]&&STATE.accounts[CUR].opening)||0);
     var _oc='<div class="card" style="--accent:#2f6db3"><div class="lbl">رصيد أول الفترة</div><div class="val" style="--cv:#9cc3ef">'+fmt(_po)+' <span class="u">ر.س</span></div></div>';
-    /* الرصيد الحالي أولاً ثم رصيد أول الفترة بعده مباشرة */
-    cards.splice(1,0,_oc);
+    /* غير مفلتر: الرصيد الحالي أولاً ثم رصيد أول الفترة. مفلتر (حُذفت بطاقة الصافي): رصيد أول الفترة أولاً حتى تبقى «الواردات» ملاصقة لـ«المصروفات والتحويلات» */
+    cards.splice(isFiltered?0:1,0,_oc);
   }
   g('acc-cards').innerHTML=cards.join('');
   var _tw=g('acc-twrap'); if(_tw)_tw.style.display='';
