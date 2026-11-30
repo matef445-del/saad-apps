@@ -2884,6 +2884,18 @@ function ensureStaffV1(){ try{
   if(changed){ try{saveToLocal();}catch(e){} if(typeof renderProfiles==='function')renderProfiles(); if(typeof refreshUI==='function')refreshUI(); }
   return changed;
 }catch(err){ console.error('ensureStaffV1',err); return false; } }
+/* قاعدة المباشرة: أي موظف بلا تاريخ مباشرة صحيح، يُعتمد له أقدم تاريخ عودة من إجازة (ماضٍ فقط، لا يُعتمد تاريخ عودة مستقبلي) تاريخَ مباشرته — مرة واحدة فقط ولا يُغيَّر لاحقاً (idempotent: يملأ الفارغ فقط). عند عدم وجود وثيقة/تاريخ، يبقى البديل التلقائي من العودة */
+function ensureHireFromReturnV1(){ try{
+  var today=new Date().toISOString().slice(0,10); var changed=false;
+  (emps||[]).forEach(function(e){
+    var h=e.hire; var has = h && /^\d{4}-\d{2}-\d{2}$/.test(String(h)) && String(h).slice(0,4)!=='0001';
+    if(has) return;
+    var rets=(lvReqs||[]).filter(function(r){ return r.eid===e.id && r.st==='approved' && /^\d{4}-\d{2}-\d{2}$/.test(String(r.returnWork)) && r.returnWork<=today; })
+      .map(function(r){ return r.returnWork; }).sort();
+    if(rets.length){ e.hire=rets[0]; changed=true; }
+  });
+  return changed;
+}catch(err){ console.error('ensureHireFromReturnV1',err); return false; } }
 
 /* ترحيل الجزاءات لنموذج «الخصم في شهره» — يحافظ على الصافي:
    كل جزاء قديم كان مخصوماً عبر الحقل المتكرّر (e.ded) يُنقل إلى شهره مع إزالة أثره
@@ -3572,7 +3584,7 @@ function saveToLocal(){
 
 function loadFromLocal(){
   // Try cloud first (async), then localStorage
-  loadFromCloud().then(ok => { try{ensureStaffV1();}catch(e){} try{_migratePenaltiesV1();}catch(e){} if (ok) { render && render(); refreshUI && refreshUI(); renderAll && renderAll(); } if(typeof renderProfiles==='function')renderProfiles(); });
+  loadFromCloud().then(ok => { try{ensureStaffV1();}catch(e){} try{ensureHireFromReturnV1();}catch(e){} try{_migratePenaltiesV1();}catch(e){} if (ok) { render && render(); refreshUI && refreshUI(); renderAll && renderAll(); } if(typeof renderProfiles==='function')renderProfiles(); });
   try{
     const raw=localStorage.getItem(STORAGE_KEY);
     if(!raw)return false;
@@ -3774,6 +3786,7 @@ function translateDesc(desc,type){
 
 /* ── Build bilingual PDF HTML ── */
 function buildSlipHTML(e){
+  try{ e.workDays=_wdForMonth(e,selY(),selM()); }catch(_){} /* مزامنة أيام الشهر المختار دائماً فلا تُظهر القسيمة رقماً قديماً */
   const ab=absentDays(e);
   const abD=absenceDed(e);
   const op=otPay(e);
@@ -3790,8 +3803,9 @@ function buildSlipHTML(e){
   const period=getSelPeriod('pm','py');
   const periodEN=getPeriodEN();
 
-  // Collect deduction details - bilingual per row
-  const empDisc=disc.filter(d=>d.eid===e.id);
+  // Collect deduction details - bilingual per row (current slip month only)
+  const _slipYM=selY()+'-'+('0'+(selM()+1)).slice(-2);
+  const empDisc=disc.filter(d=>d.eid===e.id && _discYM(d)===_slipYM);
   // الجزاءات مُدرجة أصلاً ضمن «خصومات أخرى» (e.ded) — نعرض المتبقي فقط لتفادي ازدواج العرض
   const sumDisc=empDisc.reduce((s,d)=>s+(+d.amt||0),0);
   const otherDed=Math.max(0,(e.ded||0)-sumDisc);
@@ -4170,6 +4184,7 @@ function downloadSlip(empId){
   // Load saved data from localStorage
   const loaded=loadFromLocal();
   try{ensureStaffV1();}catch(e){console.error(e);}
+  try{ensureHireFromReturnV1();}catch(e){console.error(e);}
   try{_migratePenaltiesV1();}catch(e){console.error(e);}
   if(loaded){tk('✅ تم تحميل البيانات المحفوظة');}
   checkAllExpiries();
