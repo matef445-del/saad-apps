@@ -143,6 +143,7 @@ tfoot .col-a{background:#0c4a26;color:var(--gold2);z-index:5}
       </div>
     </div>
     <div class="sumrow" id="txSums"></div>
+    <div id="txUnlinked"></div>
     <div class="panel">
       <div class="ph"><h2 id="txOpsTitle">حركات الحساب</h2></div>
       <div class="mtx" id="txOps"></div>
@@ -174,6 +175,12 @@ tfoot .col-a{background:#0c4a26;color:var(--gold2);z-index:5}
     <div class="row" style="justify-content:space-between"><b>العقارات والمستأجرون</b>
       <div class="row"><button class="btn sm ghost" onclick="addProp()">+ عقار</button><button class="btn sm ghost" onclick="addTen()">+ مستأجر</button></div></div>
     <div id="manageList" style="margin-top:12px"></div>
+  </div>
+  <div class="cardbox">
+    <div class="row" style="justify-content:space-between;align-items:center">
+      <div><b>ربط التحويلات المباشرة</b><div class="note" style="margin:4px 0 0">يحاول ربط كل تحويل مباشر غير مرتبط بمستأجره (مطابقة الاسم الإنجليزي بالعربي). لا يغيّر ما ربطته يدويًا.</div></div>
+      <button class="btn gold sm" onclick="relinkDirect()">ربط تلقائي</button>
+    </div>
   </div>
   <div class="cardbox" style="margin-bottom:0">
     <div class="row" style="justify-content:space-between;align-items:center">
@@ -334,7 +341,30 @@ function importEjar(file){
 }
 function findProp(name){ var n=norm(name); return APP.properties.find(function(p){return norm(p.name)===n;}); }
 function findTen(name,con,propId){ var n=norm(name); return APP.tenants.find(function(t){ return (con&&t.contract&&t.contract===con)||(norm(t.name)===n&&(!propId||t.propId===propId)); }); }
-function matchTenant(sender){ var n=norm(sender); var t=APP.tenants.find(function(t){return norm(t.name)===n;}); if(t)return t.id; t=APP.tenants.find(function(t){ var tn=norm(t.name); return tn&&(tn.indexOf(n)>=0||n.indexOf(tn)>=0); }); return t?t.id:''; }
+/* مطابقة الاسم الإنجليزي للمُحوِّل بالاسم العربي للمستأجر عبر الهيكل الصوتي (الحروف الساكنة) */
+var _AR2LAT={'ا':'','أ':'','إ':'','آ':'','ؤ':'','ئ':'','ء':'','ﻻ':'l','ب':'b','ت':'t','ث':'th','ج':'j','ح':'h','خ':'kh','د':'d','ذ':'z','ر':'r','ز':'z','س':'s','ش':'sh','ص':'s','ض':'d','ط':'t','ظ':'z','ع':'','غ':'gh','ف':'f','ق':'q','ك':'k','ل':'l','م':'m','ن':'n','ه':'h','و':'','ي':'','ى':'','ة':''};
+function _translit(t){ var o=''; for(var i=0;i<t.length;i++){ var c=t[i]; o+=(_AR2LAT.hasOwnProperty(c)?_AR2LAT[c]:c); } return o; }
+function _skelTok(t){ if(/[؀-ۿ]/.test(t)) t=_translit(t); return String(t).toLowerCase().replace(/[^a-z]/g,'').replace(/[aeiouwy]/g,'').replace(/(.)\1+/g,'$1'); }
+function _skels(name){ var a=String(name||'').toLowerCase().replace(/[^a-z؀-ۿ\s]/g,' ').split(/\s+/).map(_skelTok).filter(function(t){return t.length>=2;}); var o=[]; a.forEach(function(x){ if(o.indexOf(x)<0)o.push(x); }); return o; }
+function matchTenant(sender){
+  var n=norm(sender);
+  var t=APP.tenants.find(function(t){return norm(t.name)===n;}); if(t)return t.id;
+  t=APP.tenants.find(function(t){ var tn=norm(t.name); return tn&&(tn.indexOf(n)>=0||n.indexOf(tn)>=0); }); if(t)return t.id;
+  var ss=_skels(sender); if(ss.length){
+    var best=null,bestSc=0,second=0;
+    APP.tenants.forEach(function(t){ var ts=_skels(t.name); if(!ts.length)return; var sc=0; ss.forEach(function(x){ if(ts.indexOf(x)>=0)sc++; });
+      if(sc>bestSc){ second=bestSc; bestSc=sc; best=t; } else if(sc>second){ second=sc; } });
+    if(best && bestSc>=2 && bestSc>second) return best.id;
+  }
+  return '';
+}
+/* إعادة ربط التحويلات المباشرة غير المرتبطة (بضغطة، لا يمسّ المرتبط يدويًا) */
+function relinkDirect(){
+  var n=0;
+  APP.bank.forEach(function(b){ if(b.dir!=='out' && b.cls==='direct' && !b.tenantId && b.sender){ var id=matchTenant(b.sender); if(id){ b.tenantId=id; n++; } } });
+  if(n){ scheduleSave(); renderAll(); }
+  alert(n? ('تم ربط '+n+' تحويلًا مباشرًا بمستأجريهم. المتبقّي غير مرتبط يمكن إسناده يدويًا من عمود المستأجر.') : 'لا توجد تحويلات مباشرة غير مرتبطة أمكن ربطها تلقائيًا. يمكنك إسنادها يدويًا من القائمة المنسدلة في عمود المستأجر.');
+}
 
 /* ===== سنوات متاحة + افتراضات ===== */
 function yearsAvail(){ var ys={}; APP.bank.forEach(function(b){if(b.date)ys[b.date.slice(0,4)]=1;}); APP.ejar.forEach(function(x){if(x.date)ys[x.date.slice(0,4)]=1;}); var a=Object.keys(ys).sort().reverse(); if(!a.length)a=[String(new Date().getFullYear())]; return a; }
@@ -446,6 +476,12 @@ function renderTx(){
     ['تحويلات مباشرة',fmt(s.direct),'var(--ok)'],
     ['المسحوبات',fmt(s.debit),'var(--err)']
   ].map(function(x){return '<div class="sum"><div class="v" style="color:'+x[2]+'">'+x[1]+'</div><div class="l">'+x[0]+' — '+periodLabel()+'</div></div>';}).join('');
+  // تحويلات مباشرة غير مرتبطة بمستأجر
+  var unl=APP.bank.filter(function(b){ return b.dir!=='out'&&b.cls==='direct'&&!b.tenantId&&inPeriod(b.date); });
+  var unlTot=unl.reduce(function(s,b){return s+b.amount;},0);
+  g('txUnlinked').innerHTML = unl.length
+    ? '<div class="hint" style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap"><span>⚠︎ تحويلات مباشرة غير مرتبطة بمستأجر في هذه الفترة: <b>'+unl.length+'</b> بمبلغ <b>'+fmt(unlTot)+' ر.س</b> — تظهر في الإجمالي لكنها لا تُنسب لمستأجر بعد.</span><button class="btn gold sm" onclick="relinkDirect()">ربط تلقائي</button></div>'
+    : '';
   // حركات الحساب
   var list=APP.bank.filter(function(b){ if(!inPeriod(b.date))return false; if(txType==='ejar')return b.cls==='ejar'; if(txType==='direct')return b.cls==='direct'; return true; });
   g('txOpsTitle').textContent='حركات الحساب — '+periodLabel()+' ('+list.length+')';
