@@ -10,151 +10,180 @@
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-auth-compat.js"></script>
 <style>
-:root{--green:#06240c;--green2:#0f2a16;--panel:#11331c;--line:#1d4a2c;--gold:#d8b441;--gold2:#b8921a;--cream:#f3ead0;--muted:#9db3a3;--ok:#4bbf73;--info:#5aa0e0;--err:#d9674e;--chip:#0a2a12}
+:root{--green:#0b3d1e;--green2:#0f5129;--gold:#c79a33;--gold2:#e8c45f;--ink:#243b2c;--muted:#7c8c82;--bg:#eef2ee;--card:#ffffff;--line:#e2e8e2;--soft:#f4f9f5;--ok:#2e9e5b;--info:#2f74c0;--err:#d9674e}
 *{box-sizing:border-box}
-body{margin:0;background:radial-gradient(1200px 700px at 50% -10%,#082b11 0%,#06240c 60%);color:var(--cream);font-family:'Cairo',system-ui,sans-serif;min-height:100vh;direction:rtl}
-header{display:flex;align-items:center;gap:12px;padding:14px 20px;border-bottom:1px solid var(--line);background:linear-gradient(180deg,#0b3016,#07250e)}
-header img{height:40px}
-header h1{margin:0;font-size:18px;font-weight:800;color:var(--cream)}
-header .sub{font-size:12px;color:var(--muted)}
-#sync{margin-right:auto;font-size:12px;font-weight:700;padding:5px 11px;border-radius:9px;border:1px solid var(--line);background:rgba(10,32,16,.6)}
-#sync.on{color:var(--ok)}#sync.off{color:var(--muted)}#sync.sv{color:var(--gold)}
-nav{display:flex;gap:6px;padding:10px 16px;flex-wrap:wrap;border-bottom:1px solid var(--line);background:rgba(7,37,14,.5);position:sticky;top:0;z-index:50}
-nav button{flex:1;min-width:120px;padding:11px 10px;border:1px solid var(--line);border-radius:11px;background:var(--green2);color:var(--muted);font-family:inherit;font-weight:700;font-size:13.5px;cursor:pointer;transition:.15s;display:flex;align-items:center;justify-content:center;gap:7px}
-nav button.on{background:linear-gradient(180deg,var(--gold),var(--gold2));color:var(--green);border-color:var(--gold)}
-main{padding:18px 16px 60px;max-width:1150px;margin:0 auto}
-.page{display:none}.page.on{display:block;animation:fi .2s}
-@keyframes fi{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
-h2.sec{font-size:17px;margin:0 0 4px;color:var(--cream)}
-.lead{color:var(--muted);font-size:13px;margin:0 0 16px;line-height:1.7}
-.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px}
-.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:12px}
-.pcard{background:linear-gradient(170deg,#123a1f,#0d2d18);border:1px solid var(--line);border-radius:14px;padding:16px;cursor:pointer;transition:.15s}
-.pcard:hover{border-color:var(--gold);transform:translateY(-2px)}
-.pcard .nm{font-size:16px;font-weight:800;color:var(--cream);margin-bottom:8px}
-.pcard .st{display:flex;justify-content:space-between;font-size:12.5px;color:var(--muted);margin-top:4px}
-.pcard .st b{color:var(--gold)}
-.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:16px}
-.tile{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:13px 15px;text-align:center}
-.tile .v{font-size:21px;font-weight:800;color:var(--gold)}
-.tile .v.info{color:var(--info)}.tile .v.ok{color:var(--ok)}.tile .v.muted{color:var(--muted)}
-.tile .l{font-size:12px;color:var(--muted);margin-top:3px}
-table{width:100%;border-collapse:collapse;font-size:13px}
-th,td{padding:9px 10px;text-align:right;border-bottom:1px solid #16351f}
-th{color:var(--muted);font-weight:700;font-size:12px;position:sticky;top:0;background:#0d2d18}
-tbody tr:hover{background:rgba(216,180,65,.05)}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:'Cairo',system-ui,sans-serif;min-height:100vh;direction:rtl}
+.top{background:linear-gradient(120deg,var(--green2),var(--green));color:#fff;padding:14px 20px;display:flex;align-items:center;gap:14px;flex-wrap:wrap;box-shadow:0 6px 20px rgba(11,61,30,.18);position:sticky;top:0;z-index:60}
+.gear{width:40px;height:40px;border-radius:12px;background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.2);display:flex;align-items:center;justify-content:center;font-size:19px;cursor:pointer;flex:none}
+.gear:hover{background:rgba(255,255,255,.18)}
+.top .brand{font-size:19px;font-weight:800;line-height:1.2}
+.top .sub{font-size:11.5px;opacity:.8}
+.bal{margin-right:auto;text-align:left;background:rgba(255,255,255,.08);border:1px solid rgba(231,196,95,.35);border-radius:14px;padding:8px 18px}
+.bal .l{font-size:11.5px;color:var(--gold2)}
+.bal .v{font-size:22px;font-weight:800;color:#fff;letter-spacing:.3px}
+.bal .n{font-size:10px;opacity:.72}
+#sync{font-size:11px;font-weight:700;padding:4px 10px;border-radius:9px;border:1px solid rgba(255,255,255,.2);background:rgba(0,0,0,.12);flex:none}
+#sync.on{color:#bdf0cf}#sync.off{color:#e9d9a7}#sync.sv{color:#f0e3b0}
+.wrap{max-width:1180px;margin:22px auto;padding:0 18px 70px}
+.tiles{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-bottom:20px}
+@media(max-width:720px){.tiles{grid-template-columns:repeat(2,1fr)}}
+.tile{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px;box-shadow:0 3px 12px rgba(20,50,30,.05);cursor:pointer;transition:.15s;position:relative}
+.tile:hover{transform:translateY(-2px);box-shadow:0 8px 20px rgba(20,50,30,.1);border-color:var(--gold)}
+.tile .l{font-size:12px;color:var(--muted);margin-bottom:6px}
+.tile .v{font-size:24px;font-weight:800}
+.tile .v small{font-size:12px;font-weight:700;color:var(--muted)}
+.tile .go{position:absolute;left:12px;bottom:12px;font-size:12px;color:var(--muted);opacity:.7}
+.c-green .v{color:var(--green2)}.c-gold .v{color:var(--gold)}.c-info .v{color:var(--info)}.c-ok .v{color:var(--ok)}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:18px;box-shadow:0 4px 16px rgba(20,50,30,.06);overflow:hidden}
+.ph{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:15px 18px;border-bottom:1px solid var(--line);flex-wrap:wrap}
+.ph h2{margin:0;font-size:16px;font-weight:800}
+.msel{font-family:inherit;font-size:13px;font-weight:700;color:var(--green2);background:var(--soft);border:1px solid var(--line);border-radius:10px;padding:7px 10px;cursor:pointer}
+.mtx{overflow:auto;max-height:70vh}
+table{width:100%;border-collapse:separate;border-spacing:0;font-size:13px;white-space:nowrap}
+th,td{padding:11px 10px;text-align:center;border-bottom:1px solid #eef3ee}
+thead th{background:#f6f9f6;color:var(--muted);font-weight:700;font-size:11.5px;position:sticky;top:0;z-index:4}
+.col-p{position:sticky;right:0;background:#fbfdfb;text-align:right;font-weight:800;color:var(--ink);min-width:150px;z-index:3;box-shadow:6px 0 6px -6px rgba(0,0,0,.08)}
+thead .col-p{z-index:6}
+.col-y{position:sticky;left:84px;min-width:92px;background:var(--soft);font-weight:800;color:var(--green2);z-index:3;box-shadow:-1px 0 0 var(--line)}
+.col-a{position:sticky;left:0;min-width:84px;background:#fffdf4;font-weight:800;color:var(--gold);z-index:3;box-shadow:-6px 0 6px -6px rgba(0,0,0,.08)}
+thead .col-y,thead .col-a{z-index:6}
+td.cell{color:#3a4f42;cursor:pointer}
+td.cell.z{color:#c3cfc6}
+tbody tr:hover td{background:#fcfbf3}
+tbody tr:hover .col-p{background:#fbf8ea}
+tfoot td,tfoot th{background:var(--green);color:#fff;font-weight:800;border:none;position:sticky;bottom:0;z-index:3}
+tfoot .col-p{background:var(--green);color:#fff;z-index:5}
+tfoot .col-y{background:#0c4a26;color:#fff;z-index:5}
+tfoot .col-a{background:#0c4a26;color:var(--gold2);z-index:5}
+.hint{background:#fff8e6;border:1px solid #f0e2b8;border-radius:12px;padding:10px 14px;color:#8a6d1e;font-size:12.5px;margin-top:16px;line-height:1.7}
+.note{color:var(--muted);font-size:12px;margin:12px 2px;line-height:1.7}
+.back{display:inline-flex;align-items:center;gap:7px;border:1px solid var(--line);background:var(--card);color:var(--ink);font-family:inherit;font-weight:700;font-size:13px;border-radius:11px;padding:8px 14px;cursor:pointer;margin-bottom:14px}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:12px;overflow:hidden;background:var(--card)}
+.seg button{border:none;background:transparent;font-family:inherit;font-weight:700;font-size:13px;color:var(--muted);padding:9px 16px;cursor:pointer}
+.seg button.on{background:linear-gradient(180deg,var(--green2),var(--green));color:#fff}
+.ctl{display:flex;gap:12px;flex-wrap:wrap;align-items:center;margin-bottom:16px}
+.ctl .f{font-family:inherit;font-size:13px;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:11px;padding:8px 12px}
+.sumrow{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:16px}
+@media(max-width:720px){.sumrow{grid-template-columns:repeat(2,1fr)}.top .brand{font-size:17px}}
+.sum{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:13px 15px;text-align:center}
+.sum .v{font-size:19px;font-weight:800}.sum .l{font-size:11.5px;color:var(--muted);margin-top:3px}
 .tag{display:inline-block;padding:2px 9px;border-radius:999px;font-size:11px;font-weight:700}
-.tag.ejar{background:rgba(90,160,224,.16);color:var(--info)}
-.tag.direct{background:rgba(75,191,115,.16);color:var(--ok)}
-.tag.other{background:rgba(157,179,163,.16);color:var(--muted)}
-.amt{font-weight:800;color:var(--gold);white-space:nowrap}
-select,input{font-family:inherit}
-select.tsel{background:#06240c;color:var(--cream);border:1px solid var(--line);border-radius:8px;padding:6px 8px;font-size:12.5px;max-width:190px}
-.btn{display:inline-flex;align-items:center;gap:7px;border:1px solid var(--gold);border-radius:11px;background:var(--gold);color:var(--green);font-family:inherit;font-weight:800;font-size:13.5px;padding:10px 16px;cursor:pointer}
-.btn.ghost{background:transparent;color:var(--gold)}
+.tag.ejar{background:rgba(47,116,192,.14);color:var(--info)}
+.tag.direct{background:rgba(46,158,91,.16);color:var(--ok)}
+.tag.debit{background:rgba(217,103,78,.14);color:var(--err)}
+.tag.other,.tag.internal{background:rgba(124,140,130,.16);color:var(--muted)}
+.tag.paid{background:rgba(46,158,91,.16);color:var(--ok)}
+.tag.part{background:rgba(199,154,51,.18);color:var(--gold)}
+.tag.no{background:rgba(217,103,78,.14);color:var(--err)}
+.amt{font-weight:800;white-space:nowrap}
+.sect-h{font-size:14px;font-weight:800;margin:20px 2px 8px}
+.empty{text-align:center;color:var(--muted);padding:34px 10px;font-size:14px}
+.ov{position:fixed;inset:0;background:rgba(10,25,15,.5);display:none;align-items:center;justify-content:center;z-index:200;padding:16px}
+.ov.op{display:flex}
+.ovbox{background:var(--card);border:1px solid var(--line);border-radius:16px;max-width:720px;width:100%;max-height:90vh;overflow:auto;padding:20px;box-shadow:0 20px 60px rgba(0,0,0,.25)}
+.ovbox h3{margin:0 0 12px;font-size:17px;display:flex;justify-content:space-between;align-items:center;color:var(--ink)}
+.x{cursor:pointer;color:var(--muted);font-size:24px;line-height:1;border:none;background:none}
+.ovbox table th{background:#f6f9f6}
+.ovbox table .col-p,.ovbox table td{position:static;box-shadow:none}
+.up{border:2px dashed var(--line);border-radius:14px;padding:20px;text-align:center;background:var(--soft);margin-bottom:14px}
+.up h4{margin:0 0 4px;font-size:15px}.up p{margin:0 0 12px;color:var(--muted);font-size:12.5px;line-height:1.6}
+.msg{font-size:13px;margin-top:10px;min-height:18px;color:var(--ok)}
+.btn{display:inline-flex;align-items:center;gap:7px;border:1px solid var(--green2);border-radius:11px;background:var(--green2);color:#fff;font-family:inherit;font-weight:800;font-size:13.5px;padding:10px 16px;cursor:pointer}
+.btn.gold{background:var(--gold);border-color:var(--gold);color:#3a2c05}
+.btn.ghost{background:transparent;color:var(--green2)}
 .btn.danger{background:transparent;border-color:var(--err);color:var(--err)}
 .btn.sm{padding:6px 11px;font-size:12px}
-.up{border:2px dashed var(--line);border-radius:14px;padding:22px;text-align:center;background:rgba(10,32,16,.4);margin-bottom:14px}
-.up h3{margin:0 0 4px;font-size:15px}.up p{margin:0 0 12px;color:var(--muted);font-size:12.5px}
-.msg{font-size:13px;margin-top:10px;min-height:18px;color:var(--ok)}
-.ov{position:fixed;inset:0;background:rgba(0,0,0,.6);display:none;align-items:center;justify-content:center;z-index:200;padding:16px}
-.ov.op{display:flex}
-.ovbox{background:var(--panel);border:1px solid var(--line);border-radius:16px;max-width:680px;width:100%;max-height:88vh;overflow:auto;padding:20px}
-.ovbox h3{margin:0 0 12px;font-size:17px;display:flex;justify-content:space-between;align-items:center}
-.x{cursor:pointer;color:var(--muted);font-size:22px;line-height:1;border:none;background:none}
 .row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
-.kv{display:flex;justify-content:space-between;padding:7px 0;border-bottom:1px solid #16351f;font-size:13px}
-.kv span:first-child{color:var(--muted)}
-.empty{text-align:center;color:var(--muted);padding:34px 10px;font-size:14px}
-.fld{margin-bottom:10px}.fld label{display:block;font-size:12px;color:var(--muted);margin-bottom:4px}
-.fld input,.fld select{width:100%;padding:9px;border-radius:9px;border:1px solid var(--line);background:#06240c;color:var(--cream);font-size:13px}
-.srch{width:100%;padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:#06240c;color:var(--cream);font-size:13px;margin-bottom:12px}
-.scroll{overflow:auto;max-height:62vh;border:1px solid var(--line);border-radius:12px}
+.cardbox{background:var(--soft);border:1px solid var(--line);border-radius:12px;padding:14px;margin-bottom:12px}
+.srch{width:100%;padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);font-size:13px;margin-bottom:12px;font-family:inherit}
+.tsel{background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:5px 7px;font-size:12px;font-family:inherit;max-width:180px}
 </style>
 </head>
 <body>
-<header>
-  <img id="brandLogo" src="logo_green.png" alt="" onerror="this.style.display='none'">
-  <div><h1>الحساب البنكي العقاري</h1><div class="sub">المكتب الإداري للشيخ سعد علي آل عوضه</div></div>
+<div class="top">
+  <div class="gear" onclick="openSettings()" title="الرفع والإعدادات">⚙︎</div>
+  <div><div class="brand">الحساب البنكي العقاري</div><div class="sub">المكتب الإداري للشيخ سعد علي آل عوضه</div></div>
+  <div class="bal" id="balCard" onclick="openTx('all')" style="cursor:pointer"><div class="l">رصيد الحساب</div><div class="v" id="balVal">—</div><div class="n" id="balNote">آخر كشف</div></div>
   <div id="sync" class="off">…</div>
-</header>
-<nav>
-  <button class="on" data-pg="home">🏢 العقارات</button>
-  <button data-pg="bank">🏦 البنك</button>
-  <button data-pg="rent">🧾 كشف الإيجار</button>
-  <button data-pg="totals">📊 الإجماليات</button>
-  <button data-pg="upload">⬆️ الرفع والإعدادات</button>
-</nav>
-<main>
+</div>
 
-  <!-- 1) العقارات -->
-  <section class="page on" id="pg-home">
-    <h2 class="sec">العقارات والمستأجرون</h2>
-    <p class="lead">اضغط أي عقار لعرض بياناته ومستأجريه. تُضاف العقارات والمستأجرون تلقائيًا عند رفع تصدير منصة إيجار، أو يدويًا من تبويب «الرفع والإعدادات».</p>
-    <div id="homeTiles" class="tiles"></div>
-    <div id="propGrid" class="grid"></div>
-  </section>
-
-  <!-- 2) البنك -->
-  <section class="page" id="pg-bank">
-    <h2 class="sec">معاملات البنك</h2>
-    <p class="lead">كل إيداع وارد للحساب، مُصنَّفًا بين منصة إيجار والتحويلات المباشرة. للتحويل المباشر الذي لا يُطابق مستأجرًا تلقائيًا، اختر المستأجر من القائمة المنسدلة — يُحفظ الربط ويُطبَّق على كشف الإيجار.</p>
-    <div id="bankTiles" class="tiles"></div>
-    <input id="bankSrch" class="srch" placeholder="بحث بالاسم أو المبلغ أو التاريخ…">
-    <div class="scroll"><table><thead><tr><th>التاريخ</th><th>المبلغ</th><th>النوع</th><th>اسم المُحوِّل</th><th>المستأجر</th></tr></thead><tbody id="bankBody"></tbody></table></div>
-  </section>
-
-  <!-- 3) كشف الإيجار -->
-  <section class="page" id="pg-rent">
-    <h2 class="sec">كشف الإيجار والتحويلات</h2>
-    <p class="lead">الإيجار المستحق لكل مستأجر مقابل ما ورد فعليًا (من المنصة + التحويلات المباشرة المربوطة به).</p>
-    <div id="rentTiles" class="tiles"></div>
-    <div class="scroll"><table><thead><tr><th>العقار</th><th>المستأجر</th><th>الوحدة/العقد</th><th>الإيجار</th><th>وارد المنصة</th><th>وارد مباشر</th><th>الإجمالي الوارد</th><th>الفرق</th></tr></thead><tbody id="rentBody"></tbody></table></div>
-  </section>
-
-  <!-- 4) الإجماليات -->
-  <section class="page" id="pg-totals">
-    <h2 class="sec">أداة الإجماليات</h2>
-    <p class="lead">إجمالي الوارد للبنك وإجمالي منصة إيجار — يوميًا وشهريًا وسنويًا — ومجموع كلٍّ منهما.</p>
-    <div class="card" style="margin-bottom:14px"><div class="row"><div class="fld" style="margin:0"><label>السنة</label><select id="totY" onchange="renderTotals()"></select></div></div></div>
-    <div class="scroll"><table><thead><tr><th>الفترة</th><th>وارد البنك</th><th>منصة إيجار</th><th>تحويلات مباشرة</th></tr></thead><tbody id="totBody"></tbody></table></div>
-    <p class="lead" style="margin-top:12px">ملاحظة: «وارد البنك» هو كل ما دخل الحساب فعليًا؛ منه إيداعات منصة إيجار والتحويلات المباشرة. أمّا «منصة إيجار» في العمود الثالث فهو ما سجّله البنك كتسويات من المنصة (قد يختلف عن تصدير المنصة بسبب فارق توقيت التسوية).</p>
-  </section>
-
-  <!-- 5) الرفع والإعدادات -->
-  <section class="page" id="pg-upload">
-    <h2 class="sec">الرفع والإعدادات</h2>
-    <p class="lead">ارفع كشف حساب الإنماء وتصدير منصة إيجار. تُحفظ البيانات سحابيًا وتتزامن على كل أجهزتك.</p>
-    <div class="up">
-      <h3>🏦 كشف حساب الإنماء (Excel)</h3>
-      <p>يُقرأ التاريخ والمبلغ واسم المُحوِّل، وتُصنَّف الإيداعات: تحويل وارد بلا اسم مُحوِّل = منصة إيجار، وبِاسم فرد = تحويل مباشر.</p>
-      <input type="file" id="fileBank" accept=".xlsx,.xls" hidden>
-      <button class="btn" onclick="document.getElementById('fileBank').click()">اختر ملف كشف البنك</button>
-      <div class="msg" id="msgBank"></div>
+<div class="wrap">
+  <!-- ========== لوحة ========== -->
+  <section id="view-dash">
+    <div class="tiles" id="tiles"></div>
+    <div class="panel">
+      <div class="ph">
+        <h2>دخل كل عقار شهريًا</h2>
+        <div class="row">
+          <button class="btn sm ghost" onclick="openTx('all')">🏦 معاملات الحساب</button>
+          <select class="msel" id="mtxYear" onchange="renderMatrix()"></select>
+        </div>
+      </div>
+      <div class="mtx" id="mtxWrap"></div>
     </div>
-    <div class="up">
-      <h3>🧾 تصدير منصة إيجار (Excel)</h3>
-      <p>يُنشئ العقارات والمستأجرين تلقائيًا، ويسجّل تحويلات المنصة لكل مستأجر.</p>
-      <input type="file" id="fileEjar" accept=".xlsx,.xls" hidden>
-      <button class="btn" onclick="document.getElementById('fileEjar').click()">اختر ملف منصة إيجار</button>
-      <div class="msg" id="msgEjar"></div>
-    </div>
-    <div class="card" style="margin-bottom:14px">
-      <div class="row" style="justify-content:space-between"><b>العقارات والمستأجرون (إضافة يدوية)</b>
-        <div class="row"><button class="btn sm ghost" onclick="addProp()">+ عقار</button><button class="btn sm ghost" onclick="addTen()">+ مستأجر</button></div></div>
-      <div id="manageList" style="margin-top:12px"></div>
-    </div>
-    <div class="card">
-      <div class="row" style="justify-content:space-between;align-items:center">
-        <div><b>مسح البيانات</b><div class="lead" style="margin:4px 0 0">يمسح كل البيانات (العقارات، المستأجرين، البنك، المنصة) من هذا التطبيق ومن السحابة.</div></div>
-        <button class="btn danger sm" onclick="wipeAll()">مسح كل البيانات</button>
+    <div class="hint" id="dashHint">💡 اضغط أي خانة شهر لعرض «مَن دفع ومَن تأخّر» لذلك العقار في ذلك الشهر. عمودا «السنة» و«المتوسط» يبقيان ظاهرين دائمًا أثناء التمرير.</div>
+    <div class="note" id="dashNote"></div>
+  </section>
+
+  <!-- ========== معاملات ========== -->
+  <section id="view-tx" hidden>
+    <button class="back" onclick="showDash()">→ رجوع للّوحة</button>
+    <div class="ctl">
+      <div class="seg" id="txSeg">
+        <button data-m="year" class="on" onclick="setTxMode('year')">سنة</button>
+        <button data-m="month" onclick="setTxMode('month')">شهر</button>
+        <button data-m="day" onclick="setTxMode('day')">يوم</button>
+      </div>
+      <span id="txPicker"></span>
+      <div class="seg" id="txTypeSeg">
+        <button data-t="all" class="on" onclick="setTxType('all')">الكل</button>
+        <button data-t="ejar" onclick="setTxType('ejar')">المنصة</button>
+        <button data-t="direct" onclick="setTxType('direct')">مباشر</button>
       </div>
     </div>
+    <div class="sumrow" id="txSums"></div>
+    <div class="panel">
+      <div class="ph"><h2 id="txOpsTitle">حركات الحساب</h2></div>
+      <div class="mtx" id="txOps"></div>
+    </div>
+    <div class="sect-h">مدفوعات منصة إيجار في هذه الفترة — مَن دفع</div>
+    <div class="panel"><div class="mtx" id="txEjar"></div></div>
+    <div class="note">«حركات الحساب» من كشف البنك مع الرصيد الجاري. «مدفوعات المنصة» من تصدير منصة إيجار (اسم المستأجر والعقار وحالة الدفع). قد يختلف توقيت تسوية المنصة في البنك عن تاريخ الدفع في المنصة بيوم أو أكثر.</div>
   </section>
-</main>
+</div>
 
-<!-- نافذة تفاصيل -->
-<div class="ov" id="ov"><div class="ovbox"><h3><span id="ovT">—</span><button class="x" onclick="closeOv()">×</button></h3><div id="ovB"></div></div></div>
+<!-- نافذة الإعدادات والرفع -->
+<div class="ov" id="setOv"><div class="ovbox">
+  <h3><span>الرفع والإعدادات</span><button class="x" onclick="closeOv('setOv')">×</button></h3>
+  <div class="up">
+    <h4>🏦 كشف حساب الإنماء (Excel)</h4>
+    <p>يُقرأ التاريخ والمبلغ والرصيد واسم المُحوِّل، وتُصنَّف الإيداعات: وارد بلا اسم مُحوِّل = منصة إيجار، وبِاسم فرد = تحويل مباشر. المسحوبات تُسجَّل لحساب الرصيد.</p>
+    <input type="file" id="fileBank" accept=".xlsx,.xls" hidden>
+    <button class="btn" onclick="document.getElementById('fileBank').click()">اختر كشف البنك</button>
+    <div class="msg" id="msgBank"></div>
+  </div>
+  <div class="up">
+    <h4>🧾 تصدير منصة إيجار (Excel)</h4>
+    <p>يُنشئ العقارات والمستأجرين تلقائيًا، ويسجّل مدفوعات كل مستأجر (الاسم، العقار، المبلغ، الحالة).</p>
+    <input type="file" id="fileEjar" accept=".xlsx,.xls" hidden>
+    <button class="btn" onclick="document.getElementById('fileEjar').click()">اختر ملف منصة إيجار</button>
+    <div class="msg" id="msgEjar"></div>
+  </div>
+  <div class="cardbox">
+    <div class="row" style="justify-content:space-between"><b>العقارات والمستأجرون</b>
+      <div class="row"><button class="btn sm ghost" onclick="addProp()">+ عقار</button><button class="btn sm ghost" onclick="addTen()">+ مستأجر</button></div></div>
+    <div id="manageList" style="margin-top:12px"></div>
+  </div>
+  <div class="cardbox" style="margin-bottom:0">
+    <div class="row" style="justify-content:space-between;align-items:center">
+      <div><b>مسح البيانات</b><div class="note" style="margin:4px 0 0">يمسح كل البيانات من التطبيق والسحابة. لا يمكن التراجع.</div></div>
+      <button class="btn danger sm" onclick="wipeAll()">مسح الكل</button>
+    </div>
+  </div>
+</div></div>
+
+<!-- نافذة تفاصيل عامة -->
+<div class="ov" id="ov"><div class="ovbox"><h3><span id="ovT">—</span><button class="x" onclick="closeOv('ov')">×</button></h3><div id="ovB"></div></div></div>
 
 <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
 <script>
@@ -162,18 +191,24 @@ var LOGO='logo_green.png';
 var FB={apiKey:"AIzaSyBnbzqr2VL-oa9fENHF53thIXrdzDzqEaA",authDomain:"my-apps-4544f.firebaseapp.com",projectId:"my-apps-4544f",storageBucket:"my-apps-4544f.appspot.com",messagingSenderId:"956890008527",appId:"1:956890008527:web:c862fe7f1da7b62f62e0ba"};
 var FB_COL='bank_analytics_db', FB_DOC='main', LS_KEY='BANKAPP_MAIN_V1';
 var db=null; try{ if(!firebase.apps.length)firebase.initializeApp(FB); db=firebase.firestore(); }catch(e){ console.warn('fb',e); }
-var APP={properties:[],tenants:[],bank:[],ejar:[],savedAt:0};
-var _cloudBaseAt=0, _saveT=null;
+var APP={properties:[],tenants:[],bank:[],ejar:[],acctBalance:null,acctBalanceDate:'',savedAt:0};
+var _cloudBaseAt=0,_saveT=null;
+var MONTHS=['يناير','فبراير','مارس','أبريل','مايو','يونيو','يوليو','أغسطس','سبتمبر','أكتوبر','نوفمبر','ديسمبر'];
+var EXCLUDE='سعيد بن مزهر';
 
-/* ---------- أدوات ---------- */
+/* أدوات */
 function uid(){ return Date.now().toString(36)+Math.random().toString(36).slice(2,7); }
 function g(id){ return document.getElementById(id); }
 function fmt(n){ n=Math.round((+n||0)); return n.toLocaleString('en-US'); }
+function fmt2(n){ return (+n||0).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2}); }
 function esc(s){ return String(s==null?'':s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];}); }
 function norm(s){ return String(s==null?'':s).replace(/[ً-ْـ]/g,'').replace(/[إأآا]/g,'ا').replace(/ى/g,'ي').replace(/ة/g,'ه').replace(/\s+/g,' ').trim(); }
 function ym(d){ return String(d||'').slice(0,7); }
+function notSaeed(p){ return norm(p&&p.name).indexOf(norm(EXCLUDE))<0; }
+function tenant(id){ return APP.tenants.find(function(t){return t.id===id;}); }
+function propName(id){ var p=APP.properties.find(function(x){return x.id===id;}); return p?p.name:'—'; }
 
-/* ---------- تحليل كشف البنك ---------- */
+/* تحليل كشف البنك */
 function _bn(v){ if(typeof v==='number')return v; var x=parseFloat(String(v==null?'':v).replace(/[,٬\s]/g,'').replace(/[^0-9.\-]/g,'')); return isNaN(x)?0:x; }
 function _bclean(s){ return String(s==null?'':s).replace(/#/g,' ').replace(/\s+/g,' ').trim(); }
 function _bISO(v){
@@ -189,10 +224,6 @@ function _bSender(desc){
   return '';
 }
 function _bIban(desc){ var m=String(desc||'').match(/from\s+(SA\d{10,})/i); return m?m[1]:''; }
-/* التصنيف — المنطقان معًا (القديم والجديد) حتى لا نفقد أي بيانات سابقة:
-   1) المنطق القديم: وجود علامة «منصة إيجار» النصية في الوصف.
-   2) تحويل فردي مُسمّى = تحويل مباشر.
-   3) المنطق الجديد: تسوية إيجار = وارد عبر «إدارة المدفوعات/الراجحي» أو وارد SARIE بلا اسم مُحوِّل فرد. */
 function _bClass(desc){
   var d=String(desc||'');
   if(/منصة\s*ايجار|منصة\s*إيجار|\bEJAR\b/i.test(d)) return 'ejar';
@@ -202,27 +233,29 @@ function _bClass(desc){
   return 'other';
 }
 
-/* ---------- حفظ/تحميل سحابي ---------- */
+/* حفظ/تحميل */
 function setSync(s,t){ var el=g('sync'); if(!el)return; el.className=s; el.textContent=t; }
 function saveLocal(){ try{ localStorage.setItem(LS_KEY,JSON.stringify(APP)); }catch(e){} }
 function scheduleSave(){ saveLocal(); if(_saveT)clearTimeout(_saveT); _saveT=setTimeout(saveCloud,1200); }
 function saveCloud(){
-  if(!db){ setSync('off','بدون اتصال — محفوظ محلياً'); return; }
+  if(!db){ setSync('off','بدون اتصال — محفوظ محليًا'); return; }
   setSync('sv','جارٍ الحفظ…'); APP.savedAt=Date.now();
   db.collection(FB_COL).doc(FB_DOC).set(APP).then(function(){ _cloudBaseAt=APP.savedAt; setSync('on','محفوظ ومُزامَن ✓'); })
     .catch(function(e){ console.warn(e); setSync('off','تعذّر الحفظ السحابي'); });
 }
 function loadCloud(cb){
   var loc=null; try{ loc=JSON.parse(localStorage.getItem(LS_KEY)||'null'); }catch(e){}
-  if(loc){ APP=loc; }
-  if(!db){ setSync('off','بدون اتصال — محفوظ محلياً'); cb&&cb(); return; }
+  if(loc){ APP=Object.assign({acctBalance:null,acctBalanceDate:''},loc); }
+  if(!db){ setSync('off','بدون اتصال — محفوظ محليًا'); cb&&cb(); return; }
   db.collection(FB_COL).doc(FB_DOC).get().then(function(d){
-    if(d.exists){ var v=d.data()||{}; if(!loc || (v.savedAt||0)>=(loc.savedAt||0)){ APP={properties:v.properties||[],tenants:v.tenants||[],bank:v.bank||[],ejar:v.ejar||[],savedAt:v.savedAt||0}; _cloudBaseAt=v.savedAt||0; saveLocal(); } }
+    if(d.exists){ var v=d.data()||{}; if(!loc || (v.savedAt||0)>=(loc.savedAt||0)){
+      APP={properties:v.properties||[],tenants:v.tenants||[],bank:v.bank||[],ejar:v.ejar||[],acctBalance:(v.acctBalance==null?null:v.acctBalance),acctBalanceDate:v.acctBalanceDate||'',savedAt:v.savedAt||0};
+      _cloudBaseAt=v.savedAt||0; saveLocal(); } }
     setSync('on','محفوظ ومُزامَن ✓'); cb&&cb();
-  }).catch(function(e){ console.warn(e); setSync('off','بدون اتصال — محفوظ محلياً'); cb&&cb(); });
+  }).catch(function(e){ console.warn(e); setSync('off','بدون اتصال — محفوظ محليًا'); cb&&cb(); });
 }
 
-/* ---------- استيراد البنك ---------- */
+/* استيراد البنك */
 function importBank(file){
   var msg=g('msgBank'); msg.style.color='var(--muted)'; msg.textContent='جارٍ القراءة…';
   var rd=new FileReader();
@@ -231,29 +264,44 @@ function importBank(file){
     var ws=wb.Sheets[wb.SheetNames[0]];
     var rows=XLSX.utils.sheet_to_json(ws,{header:1,raw:true});
     var hi=-1; for(var i=0;i<rows.length;i++){ if(rows[i]&&rows[i].some(function(c){return /دائن|Credit/i.test(String(c==null?'':c));})){hi=i;break;} }
-    var ai=0,bi=1,ci=2,di=3;
-    if(hi>=0){ rows[hi].forEach(function(c,ix){ c=String(c==null?'':c); if(/دائن|Credit/i.test(c))ci=ix; if(/مدين|Debit/i.test(c))di=ix; if(/تاريخ|Date/i.test(c))ai=ix; if(/تفاصيل|Description/i.test(c))bi=ix; }); }
-    var added=0,skip=0;
+    var ai=0,bi=1,ci=2,di=3,bli=-1;
+    if(hi>=0){ rows[hi].forEach(function(c,ix){ c=String(c==null?'':c); if(/دائن|Credit/i.test(c))ci=ix; if(/مدين|Debit/i.test(c))di=ix; if(/تاريخ|Date/i.test(c))ai=ix; if(/تفاصيل|Description/i.test(c))bi=ix; if(/الرصيد|Balance/i.test(c))bli=ix; }); }
+    var added=0,addedD=0,skip=0, parsed=[];
     for(var r=(hi>=0?hi+1:0);r<rows.length;r++){ var row=rows[r]; if(!row)continue;
       var dt=_bISO(row[ai]); if(!dt)continue;
-      var cr=_bn(row[ci]); if(!(cr>0)){ if(_bn(row[di]))skip++; continue; }
+      var cr=_bn(row[ci]), dr=_bn(row[di]), bal=(bli>=0?_bn(row[bli]):null);
       var ds=String(row[bi]==null?'':row[bi]);
-      var cls=_bClass(ds), sender=_bSender(ds), iban=_bIban(ds);
-      var ref=(ds.match(/Reference N?umber\s*(\w+)/i)||[])[1]||'';
-      var key=ref?('REF:'+ref):(dt+'_'+cr+'_'+(iban||sender||ds.slice(0,20)));
-      if(APP.bank.some(function(b){return b.key===key;}))continue;
-      var rec={id:uid(),key:key,date:dt,amount:cr,desc:ds,cls:cls,sender:sender,iban:iban,tenantId:''};
-      if(cls==='direct'&&sender) rec.tenantId=matchTenant(sender)||'';
-      APP.bank.push(rec); added++;
+      if(bal!=null) parsed.push({date:dt,bal:bal,seq:r});
+      if(cr>0){
+        var cls=_bClass(ds), sender=_bSender(ds), iban=_bIban(ds);
+        var ref=(ds.match(/Reference N?umber\s*(\w+)/i)||[])[1]||'';
+        var key=ref?('REF:'+ref):(dt+'_'+cr+'_'+(iban||sender||ds.slice(0,20)));
+        if(APP.bank.some(function(b){return b.key===key;}))continue;
+        var rec={id:uid(),key:key,date:dt,amount:cr,bal:bal,dir:'in',desc:ds,cls:cls,sender:sender,iban:iban,tenantId:''};
+        if(cls==='direct'&&sender) rec.tenantId=matchTenant(sender)||'';
+        APP.bank.push(rec); added++;
+      } else if(dr>0){
+        var dkey='D:'+dt+'_'+dr+'_'+ds.slice(0,24);
+        if(APP.bank.some(function(b){return b.key===dkey;}))continue;
+        APP.bank.push({id:uid(),key:dkey,date:dt,amount:dr,bal:bal,dir:'out',desc:ds,cls:'debit',sender:'',iban:'',tenantId:''}); addedD++;
+      } else { skip++; }
+    }
+    // الرصيد الحالي = رصيد آخر حركة زمنيًا في هذا الكشف
+    if(parsed.length){
+      var asc = parsed[parsed.length-1].date >= parsed[0].date;
+      var md=parsed.reduce(function(a,b){return b.date>a.date?b:a;},parsed[0]);
+      var same=parsed.filter(function(p){return p.date===md.date;});
+      var endRow= asc ? same[same.length-1] : same[0];
+      if(!APP.acctBalanceDate || endRow.date>=APP.acctBalanceDate){ APP.acctBalance=endRow.bal; APP.acctBalanceDate=endRow.date; }
     }
     APP.bank.sort(function(a,b){return a.date<b.date?1:-1;});
-    scheduleSave(); renderAll();
-    msg.style.color='var(--ok)'; msg.innerHTML='تمت إضافة <b>'+added+'</b> إيداعًا'+(skip?('، وتُجوهِلت '+skip+' حركة سحب'):'')+'.';
+    scheduleSave(); bootDefaults(); renderAll();
+    msg.style.color='var(--ok)'; msg.innerHTML='تمت إضافة <b>'+added+'</b> إيداعًا'+(addedD?(' و<b>'+addedD+'</b> حركة سحب'):'')+'.';
   }catch(err){ msg.style.color='var(--err)'; msg.textContent='تعذّرت القراءة: '+err.message; } };
   rd.readAsArrayBuffer(file);
 }
 
-/* ---------- استيراد منصة إيجار ---------- */
+/* استيراد منصة إيجار */
 function col(headers,names){ for(var i=0;i<headers.length;i++){ var h=norm(headers[i]); for(var j=0;j<names.length;j++){ if(h.indexOf(norm(names[j]))>=0)return i; } } return -1; }
 function importEjar(file){
   var msg=g('msgEjar'); msg.style.color='var(--muted)'; msg.textContent='جارٍ القراءة…';
@@ -267,20 +315,19 @@ function importEjar(file){
     var added=0,np=0,nt=0;
     for(var r=1;r<rows.length;r++){ var row=rows[r]; if(!row)continue;
       var amt=_bn(row[cAmt]); if(!(amt>0))continue;
-      var tenName=_bclean(row[cTen]), propName=_bclean(row[cProp])||'عقار غير محدد', con=_bclean(row[cCon]);
+      var tenName=_bclean(row[cTen]), propNm=_bclean(row[cProp])||'عقار غير محدد', con=_bclean(row[cCon]);
       var td=_bISO(row[cTd]), due=_bISO(row[cDue]), st=_bclean(row[cSt]), rec=_bclean(row[cRec]);
-      var p=findProp(propName); if(!p){ p={id:uid(),name:propName,note:''}; APP.properties.push(p); np++; }
+      var p=findProp(propNm); if(!p){ p={id:uid(),name:propNm,note:''}; APP.properties.push(p); np++; }
       var t=findTen(tenName,con,p.id); if(!t){ t={id:uid(),propId:p.id,name:tenName,unit:'',contract:con,rent:0,iban:''}; APP.tenants.push(t); nt++; }
       else if(con && !t.contract){ t.contract=con; }
       var key='EJ:'+(rec||(td+'_'+amt+'_'+con));
       if(APP.ejar.some(function(x){return x.key===key;}))continue;
-      APP.ejar.push({id:uid(),key:key,date:td,due:due,amount:amt,status:st,tenantId:t.id,contract:con,propId:p.id}); added++;
+      APP.ejar.push({id:uid(),key:key,date:td||due,due:due,amount:amt,status:st,tenantId:t.id,contract:con,propId:p.id}); added++;
     }
-    // تقدير الإيجار المعتاد = أكثر مبلغ تكرارًا لكل مستأجر (للناجحة)
     APP.tenants.forEach(function(t){ if(t.rent)return; var cnt={}; APP.ejar.forEach(function(x){ if(x.tenantId===t.id){ cnt[x.amount]=(cnt[x.amount]||0)+1; } }); var best=0,bc=0; for(var a in cnt){ if(cnt[a]>bc){bc=cnt[a];best=+a;} } if(best)t.rent=best; });
     APP.ejar.sort(function(a,b){return a.date<b.date?1:-1;});
-    scheduleSave(); renderAll();
-    msg.style.color='var(--ok)'; msg.innerHTML='تمت إضافة <b>'+added+'</b> تحويلًا، و<b>'+np+'</b> عقارًا و<b>'+nt+'</b> مستأجرًا جديدًا.';
+    scheduleSave(); bootDefaults(); renderAll();
+    msg.style.color='var(--ok)'; msg.innerHTML='تمت إضافة <b>'+added+'</b> دفعة، و<b>'+np+'</b> عقارًا و<b>'+nt+'</b> مستأجرًا جديدًا.';
   }catch(err){ msg.style.color='var(--err)'; msg.textContent='تعذّرت القراءة: '+err.message; } };
   rd.readAsArrayBuffer(file);
 }
@@ -288,138 +335,191 @@ function findProp(name){ var n=norm(name); return APP.properties.find(function(p
 function findTen(name,con,propId){ var n=norm(name); return APP.tenants.find(function(t){ return (con&&t.contract&&t.contract===con)||(norm(t.name)===n&&(!propId||t.propId===propId)); }); }
 function matchTenant(sender){ var n=norm(sender); var t=APP.tenants.find(function(t){return norm(t.name)===n;}); if(t)return t.id; t=APP.tenants.find(function(t){ var tn=norm(t.name); return tn&&(tn.indexOf(n)>=0||n.indexOf(tn)>=0); }); return t?t.id:''; }
 
-/* ---------- عرض: العقارات ---------- */
-function tenOf(propId){ return APP.tenants.filter(function(t){return t.propId===propId;}); }
-function renderHome(){
-  var tot=0,ej=0; APP.bank.forEach(function(b){ tot+=b.amount; if(b.cls==='ejar')ej+=b.amount; });
-  g('homeTiles').innerHTML=[['عدد العقارات',APP.properties.length,''],['عدد المستأجرين',APP.tenants.length,''],['إجمالي الوارد',fmt(tot)+' ر.س','info'],['منها عبر المنصة',fmt(ej)+' ر.س','ok']]
-    .map(function(t){return '<div class="tile"><div class="v '+t[2]+'">'+t[1]+'</div><div class="l">'+t[0]+'</div></div>';}).join('');
-  var gr=g('propGrid');
-  if(!APP.properties.length){ gr.innerHTML='<div class="empty">لا توجد عقارات بعد — ارفع تصدير منصة إيجار أو أضفها يدويًا من «الرفع والإعدادات».</div>'; return; }
-  gr.innerHTML=APP.properties.map(function(p){ var ts=tenOf(p.id); var rent=ts.reduce(function(s,t){return s+(+t.rent||0);},0);
-    return '<div class="pcard" onclick="openProp(\''+p.id+'\')"><div class="nm">🏢 '+esc(p.name)+'</div>'+
-      '<div class="st"><span>المستأجرون</span><b>'+ts.length+'</b></div>'+
-      '<div class="st"><span>إجمالي الإيجار</span><b>'+fmt(rent)+' ر.س</b></div></div>';
-  }).join('');
-}
-function openProp(pid){ var p=APP.properties.find(function(x){return x.id===pid;}); if(!p)return;
-  var ts=tenOf(pid);
-  var h='<div class="kv"><span>اسم العقار</span><b>'+esc(p.name)+'</b></div>'+
-    '<div class="kv"><span>عدد المستأجرين</span><b>'+ts.length+'</b></div>'+
-    '<h4 style="margin:14px 0 8px">المستأجرون</h4>';
-  h+= ts.length? '<table><thead><tr><th>المستأجر</th><th>العقد</th><th>الإيجار</th><th>الوارد</th></tr></thead><tbody>'+
-      ts.map(function(t){ var rcv=receivedFor(t.id); return '<tr style="cursor:pointer" onclick="openTen(\''+t.id+'\')"><td>'+esc(t.name)+'</td><td>'+esc(t.contract||'—')+'</td><td class="amt">'+fmt(t.rent)+'</td><td>'+fmt(rcv.total)+'</td></tr>';}).join('')+
-      '</tbody></table>' : '<div class="empty">لا مستأجرون.</div>';
-  showOv('🏢 '+esc(p.name),h);
-}
-function receivedFor(tid){ var ejar=0,direct=0; APP.ejar.forEach(function(x){ if(x.tenantId===tid)ejar+=x.amount; }); APP.bank.forEach(function(b){ if(b.tenantId===tid&&b.cls!=='ejar')direct+=b.amount; }); return {ejar:ejar,direct:direct,total:ejar+direct}; }
-function openTen(tid){ var t=APP.tenants.find(function(x){return x.id===tid;}); if(!t)return; var p=APP.properties.find(function(x){return x.id===t.propId;});
-  var rcv=receivedFor(tid);
-  var eh=APP.ejar.filter(function(x){return x.tenantId===tid;});
-  var bh=APP.bank.filter(function(b){return b.tenantId===tid&&b.cls!=='ejar';});
-  var h='<div class="kv"><span>العقار</span><b>'+esc(p?p.name:'—')+'</b></div>'+
-    '<div class="kv"><span>رقم العقد</span><b>'+esc(t.contract||'—')+'</b></div>'+
-    '<div class="kv"><span>الإيجار المعتاد</span><b>'+fmt(t.rent)+' ر.س</b></div>'+
-    '<div class="kv"><span>وارد المنصة</span><b style="color:var(--info)">'+fmt(rcv.ejar)+'</b></div>'+
-    '<div class="kv"><span>وارد مباشر</span><b style="color:var(--ok)">'+fmt(rcv.direct)+'</b></div>'+
-    '<div class="kv"><span>الإجمالي الوارد</span><b class="amt">'+fmt(rcv.total)+' ر.س</b></div>';
-  if(eh.length){ h+='<h4 style="margin:14px 0 8px">تحويلات المنصة</h4><table><thead><tr><th>التاريخ</th><th>المبلغ</th><th>الحالة</th></tr></thead><tbody>'+eh.map(function(x){return '<tr><td>'+esc(x.date)+'</td><td class="amt">'+fmt(x.amount)+'</td><td>'+esc(x.status||'')+'</td></tr>';}).join('')+'</tbody></table>'; }
-  if(bh.length){ h+='<h4 style="margin:14px 0 8px">تحويلات مباشرة مربوطة</h4><table><thead><tr><th>التاريخ</th><th>المبلغ</th><th>المُحوِّل</th></tr></thead><tbody>'+bh.map(function(b){return '<tr><td>'+esc(b.date)+'</td><td class="amt">'+fmt(b.amount)+'</td><td>'+esc(b.sender||'')+'</td></tr>';}).join('')+'</tbody></table>'; }
-  showOv('👤 '+esc(t.name),h);
+/* ===== سنوات متاحة + افتراضات ===== */
+function yearsAvail(){ var ys={}; APP.bank.forEach(function(b){if(b.date)ys[b.date.slice(0,4)]=1;}); APP.ejar.forEach(function(x){if(x.date)ys[x.date.slice(0,4)]=1;}); var a=Object.keys(ys).sort().reverse(); if(!a.length)a=[String(new Date().getFullYear())]; return a; }
+function lastDate(){ var d=''; APP.bank.forEach(function(b){if(b.date>d)d=b.date;}); APP.ejar.forEach(function(x){if(x.date>d)d=x.date;}); return d||new Date().toISOString().slice(0,10); }
+var txMode='year',txType='all',txYear='',txMonth='',txDay='';
+function bootDefaults(){
+  var ys=yearsAvail(); var ld=lastDate();
+  if(!txYear||ys.indexOf(txYear)<0) txYear=ys[0];
+  if(!txMonth) txMonth=ld.slice(0,7);
+  if(!txDay) txDay=ld;
+  var my=g('mtxYear'); if(my){ var cur=my.value; my.innerHTML=ys.map(function(y){return '<option>'+y+'</option>';}).join(''); my.value=(cur&&ys.indexOf(cur)>=0)?cur:ys[0]; }
 }
 
-/* ---------- عرض: البنك ---------- */
-var CLSLBL={ejar:['منصة إيجار','ejar'],direct:['تحويل مباشر','direct'],internal:['تحويل داخلي','other'],other:['وارد آخر','other']};
-function renderBank(){
-  var tot=0,ej=0,dr=0; APP.bank.forEach(function(b){ tot+=b.amount; if(b.cls==='ejar')ej+=b.amount; else if(b.cls==='direct')dr+=b.amount; });
-  g('bankTiles').innerHTML=[['عدد الإيداعات',APP.bank.length,''],['إجمالي الوارد',fmt(tot)+' ر.س','info'],['منصة إيجار',fmt(ej)+' ر.س','ok'],['تحويلات مباشرة',fmt(dr)+' ر.س','muted']]
-    .map(function(t){return '<div class="tile"><div class="v '+t[2]+'">'+t[1]+'</div><div class="l">'+t[0]+'</div></div>';}).join('');
-  drawBankRows('');
-}
-function drawBankRows(q){
-  q=norm(q); var body=g('bankBody');
-  var list=APP.bank.filter(function(b){ if(!q)return true; return norm(b.sender).indexOf(q)>=0||String(b.amount).indexOf(q)>=0||b.date.indexOf(q)>=0; });
-  if(!list.length){ body.innerHTML='<tr><td colspan="5" class="empty">لا معاملات — ارفع كشف البنك من «الرفع والإعدادات».</td></tr>'; return; }
-  var opts='<option value="">— بدون —</option>'+APP.tenants.map(function(t){return '<option value="'+t.id+'">'+esc(t.name)+(t.contract?(' ('+esc(t.contract)+')'):'')+'</option>';}).join('');
-  body.innerHTML=list.map(function(b){ var c=CLSLBL[b.cls]||CLSLBL.other;
-    var sel= b.cls==='ejar' ? '<span style="color:var(--muted)">—</span>'
-      : '<select class="tsel" onchange="assignTen(\''+b.id+'\',this.value)">'+opts.replace('value="'+b.tenantId+'"','value="'+b.tenantId+'" selected')+'</select>';
-    return '<tr><td>'+esc(b.date)+'</td><td class="amt">'+fmt(b.amount)+'</td><td><span class="tag '+c[1]+'">'+c[0]+'</span></td><td>'+esc(b.sender||(b.cls==='ejar'?'منصة إيجار':'—'))+'</td><td>'+sel+'</td></tr>';
-  }).join('');
-}
-function assignTen(bid,tid){ var b=APP.bank.find(function(x){return x.id===bid;}); if(!b)return; b.tenantId=tid; if(tid&&b.cls==='other')b.cls='direct'; scheduleSave(); renderRent(); renderHome(); }
-
-/* ---------- عرض: كشف الإيجار ---------- */
-function renderRent(){
-  var trent=0,trcv=0; APP.tenants.forEach(function(t){ trent+=(+t.rent||0); trcv+=receivedFor(t.id).total; });
-  g('rentTiles').innerHTML=[['إجمالي الإيجار',fmt(trent)+' ر.س','info'],['إجمالي الوارد',fmt(trcv)+' ر.س','ok'],['الفرق',fmt(trcv-trent)+' ر.س',(trcv-trent)<0?'muted':'']]
-    .map(function(t){return '<div class="tile"><div class="v '+t[2]+'">'+t[1]+'</div><div class="l">'+t[0]+'</div></div>';}).join('');
-  var body=g('rentBody');
-  if(!APP.tenants.length){ body.innerHTML='<tr><td colspan="8" class="empty">لا مستأجرون بعد.</td></tr>'; return; }
-  var byp={}; APP.properties.forEach(function(p){byp[p.id]=p.name;});
-  body.innerHTML=APP.tenants.slice().sort(function(a,b){return (byp[a.propId]||'').localeCompare(byp[b.propId]||'');}).map(function(t){
-    var r=receivedFor(t.id); var diff=r.total-(+t.rent||0);
-    return '<tr><td>'+esc(byp[t.propId]||'—')+'</td><td style="cursor:pointer" onclick="openTen(\''+t.id+'\')">'+esc(t.name)+'</td><td>'+esc(t.contract||t.unit||'—')+'</td><td class="amt">'+fmt(t.rent)+'</td><td style="color:var(--info)">'+fmt(r.ejar)+'</td><td style="color:var(--ok)">'+fmt(r.direct)+'</td><td class="amt">'+fmt(r.total)+'</td><td style="color:'+(diff<0?'var(--err)':'var(--ok)')+'">'+fmt(diff)+'</td></tr>';
-  }).join('');
-}
-
-/* ---------- عرض: الإجماليات ---------- */
-function renderTotals(){
-  var years={}; APP.bank.forEach(function(b){years[b.date.slice(0,4)]=1;}); APP.ejar.forEach(function(x){if(x.date)years[x.date.slice(0,4)]=1;});
-  var ys=Object.keys(years).sort().reverse(); if(!ys.length)ys=[String(new Date().getFullYear())];
-  var sel=g('totY'); if(sel.options.length!==ys.length){ sel.innerHTML=ys.map(function(y){return '<option>'+y+'</option>';}).join(''); }
-  var Y=sel.value||ys[0]; sel.value=Y;
-  var today=new Date().toISOString().slice(0,10), mon=today.slice(0,7);
-  function sumBank(f){ return APP.bank.filter(f).reduce(function(s,b){return s+b.amount;},0); }
-  function sumBankCls(f,cls){ return APP.bank.filter(function(b){return f(b)&&(cls==='ejar'?b.cls==='ejar':b.cls==='direct');}).reduce(function(s,b){return s+b.amount;},0); }
-  var rows=[
-    ['اليوم',function(b){return b.date===today;}],
-    ['هذا الشهر',function(b){return ym(b.date)===mon;}],
-    ['سنة '+Y,function(b){return b.date.slice(0,4)===Y;}],
-    ['الكل',function(b){return true;}]
+/* ===== لوحة: البطاقات ===== */
+function bankSum(pred){ var o={all:0,ejar:0,direct:0,debit:0}; APP.bank.forEach(function(b){ if(!pred(b))return; if(b.dir==='out'){o.debit+=b.amount;return;} o.all+=b.amount; if(b.cls==='ejar')o.ejar+=b.amount; else if(b.cls==='direct')o.direct+=b.amount; }); return o; }
+function renderTiles(){
+  var Y=(g('mtxYear')&&g('mtxYear').value)||txYear||yearsAvail()[0];
+  var ld=lastDate(), lm=ld.slice(0,7);
+  var sy=bankSum(function(b){return b.date.slice(0,4)===Y;});
+  var sm=bankSum(function(b){return ym(b.date)===lm;});
+  var tiles=[
+    ['c-green','دخل '+Y+' (الكل)',fmt(sy.all),'all','year'],
+    ['c-gold','دخل '+MONTHS[+lm.slice(5,7)-1]+' '+lm.slice(0,4),fmt(sm.all),'all','month'],
+    ['c-info','من منصة إيجار ('+Y+')',fmt(sy.ejar),'ejar','year'],
+    ['c-ok','تحويلات مباشرة ('+Y+')',fmt(sy.direct),'direct','year']
   ];
-  g('totBody').innerHTML=rows.map(function(r){
-    return '<tr><td><b>'+r[0]+'</b></td><td class="amt">'+fmt(sumBank(r[1]))+'</td><td style="color:var(--info)">'+fmt(sumBankCls(r[1],'ejar'))+'</td><td style="color:var(--ok)">'+fmt(sumBankCls(r[1],'direct'))+'</td></tr>';
+  g('tiles').innerHTML=tiles.map(function(t){
+    return '<div class="tile '+t[0]+'" onclick="openTx(\''+t[3]+'\',\''+t[4]+'\')"><div class="l">'+t[1]+'</div><div class="v">'+t[2]+' <small>ر.س</small></div><div class="go">عرض ›</div></div>';
   }).join('');
 }
 
-/* ---------- إدارة يدوية ---------- */
+/* ===== لوحة: المصفوفة ===== */
+function propMonthMatrix(Y){
+  var props=APP.properties.filter(notSaeed);
+  var M={}; props.forEach(function(p){ M[p.id]=new Array(12).fill(0); });
+  APP.ejar.forEach(function(x){ if(!x.date||x.date.slice(0,4)!==Y)return; var pid=x.propId; if(!pid){ var t=tenant(x.tenantId); pid=t&&t.propId; } if(M[pid]!=null) M[pid][+x.date.slice(5,7)-1]+=x.amount; });
+  APP.bank.forEach(function(b){ if(b.dir==='out'||b.cls==='ejar'||!b.tenantId)return; if(!b.date||b.date.slice(0,4)!==Y)return; var t=tenant(b.tenantId); if(!t)return; if(M[t.propId]!=null) M[t.propId][+b.date.slice(5,7)-1]+=b.amount; });
+  return {props:props,M:M};
+}
+function renderMatrix(){
+  var Y=(g('mtxYear')&&g('mtxYear').value)||txYear||yearsAvail()[0];
+  renderTiles();
+  var mm=propMonthMatrix(Y), props=mm.props, M=mm.M;
+  var wrap=g('mtxWrap');
+  if(!props.length){ wrap.innerHTML='<div class="empty">لا توجد عقارات بعد — ارفع تصدير منصة إيجار من ⚙︎ الرفع والإعدادات.</div>'; g('dashNote').textContent=''; return; }
+  // آخر شهر فيه بيانات (لحساب المتوسط)
+  var lastM=0; props.forEach(function(p){ M[p.id].forEach(function(v,i){ if(v>0&&i+1>lastM)lastM=i+1; }); });
+  if(!lastM) lastM=12;
+  var coltot=new Array(12).fill(0), ytot=0;
+  var head='<thead><tr><th class="col-p">العقار</th>'+MONTHS.map(function(m){return '<th>'+m+'</th>';}).join('')+'<th class="col-y">السنة</th><th class="col-a">المتوسط/شهر</th></tr></thead>';
+  var body=props.map(function(p){
+    var arr=M[p.id], y=arr.reduce(function(s,v){return s+v;},0); ytot+=y;
+    var cells=arr.map(function(v,i){ coltot[i]+=v; return '<td class="cell'+(v?'':' z')+'" onclick="monthDetail(\''+p.id+'\','+i+',\''+Y+'\')">'+(v?fmt(v):'·')+'</td>'; }).join('');
+    return '<tr><th class="col-p">'+esc(p.name)+'</th>'+cells+'<td class="col-y">'+fmt(y)+'</td><td class="col-a">'+fmt(y/lastM)+'</td></tr>';
+  }).join('');
+  var foot='<tfoot><tr><th class="col-p">الإجمالي</th>'+coltot.map(function(v){return '<td>'+(v?fmt(v):'·')+'</td>';}).join('')+'<td class="col-y">'+fmt(ytot)+'</td><td class="col-a">'+fmt(ytot/lastM)+'</td></tr></tfoot>';
+  wrap.innerHTML='<table>'+head+'<tbody>'+body+'</tbody>'+foot+'</table>';
+  g('dashNote').innerHTML='• عقار «'+esc(EXCLUDE)+'» مُستبعَد (قاعدة دائمة). • جدول العقارات من تصدير منصة إيجار + التحويلات المباشرة المربوطة، والمتوسط على '+lastM+' أشهر. • بطاقات الأعلى من حركة البنك الفعلية (الحقيقة النقدية)، وقد تختلف قليلًا عن مجموع الجدول بسبب فارق توقيت تسوية المنصة.';
+}
+
+/* نقر خانة شهر → مَن دفع / مَن تأخّر */
+function monthDetail(pid,mi,Y){
+  var p=APP.properties.find(function(x){return x.id===pid;}); if(!p)return;
+  var mkey=Y+'-'+('0'+(mi+1)).slice(-2);
+  var ts=APP.tenants.filter(function(t){return t.propId===pid;});
+  var rows=ts.map(function(t){
+    var ej=0,dr=0;
+    APP.ejar.forEach(function(x){ if(x.tenantId===t.id && ym(x.date)===mkey) ej+=x.amount; });
+    APP.bank.forEach(function(b){ if(b.dir!=='out'&&b.cls!=='ejar'&&b.tenantId===t.id && ym(b.date)===mkey) dr+=b.amount; });
+    var got=ej+dr, rent=+t.rent||0;
+    var cls= got<=0?'no':(rent&&got<rent*0.9?'part':'paid'), lbl= got<=0?'لم يدفع':(rent&&got<rent*0.9?'جزئي':'دفع');
+    return {name:t.name,rent:rent,ej:ej,dr:dr,got:got,cls:cls,lbl:lbl};
+  }).sort(function(a,b){return b.got-a.got;});
+  var totGot=rows.reduce(function(s,r){return s+r.got;},0);
+  var h='<div class="note" style="margin:0 0 10px">إجمالي وارد العقار هذا الشهر: <b>'+fmt(totGot)+' ر.س</b> · عدد المستأجرين: '+ts.length+'</div>';
+  h+= ts.length? '<table><thead><tr><th style="text-align:right">المستأجر</th><th>الإيجار</th><th>المنصة</th><th>مباشر</th><th>الوارد</th><th>الحالة</th></tr></thead><tbody>'+
+     rows.map(function(r){ return '<tr><td style="text-align:right">'+esc(r.name)+'</td><td>'+fmt(r.rent)+'</td><td style="color:var(--info)">'+(r.ej?fmt(r.ej):'·')+'</td><td style="color:var(--ok)">'+(r.dr?fmt(r.dr):'·')+'</td><td class="amt">'+fmt(r.got)+'</td><td><span class="tag '+r.cls+'">'+r.lbl+'</span></td></tr>'; }).join('')+
+     '</tbody></table>' : '<div class="empty">لا مستأجرون مسجّلون لهذا العقار.</div>';
+  showOv('🏢 '+esc(p.name)+' — '+MONTHS[mi]+' '+Y,h);
+}
+
+/* ===== شاشة المعاملات ===== */
+function showDash(){ g('view-tx').hidden=true; g('view-dash').hidden=false; }
+function openTx(type,mode){ txType=type||'all'; if(mode)txMode=mode; bootDefaults(); syncTxControls(); g('view-dash').hidden=true; g('view-tx').hidden=false; renderTx(); window.scrollTo(0,0); }
+function setTxMode(m){ txMode=m; syncTxControls(); renderTx(); }
+function setTxType(t){ txType=t; syncTxControls(); renderTx(); }
+function syncTxControls(){
+  document.querySelectorAll('#txSeg button').forEach(function(b){ b.classList.toggle('on',b.getAttribute('data-m')===txMode); });
+  document.querySelectorAll('#txTypeSeg button').forEach(function(b){ b.classList.toggle('on',b.getAttribute('data-t')===txType); });
+  var ys=yearsAvail(), pk=g('txPicker');
+  if(txMode==='year'){ pk.innerHTML='<select class="f" id="txPick" onchange="txPickChange(this.value)">'+ys.map(function(y){return '<option'+(y===txYear?' selected':'')+'>'+y+'</option>';}).join('')+'</select>'; }
+  else if(txMode==='month'){ pk.innerHTML='<input class="f" id="txPick" type="month" value="'+txMonth+'" onchange="txPickChange(this.value)">'; }
+  else { pk.innerHTML='<input class="f" id="txPick" type="date" value="'+txDay+'" onchange="txPickChange(this.value)">'; }
+}
+function txPickChange(v){ if(txMode==='year')txYear=v; else if(txMode==='month')txMonth=v; else txDay=v; renderTx(); }
+function inPeriod(d){ if(!d)return false; if(txMode==='year')return d.slice(0,4)===txYear; if(txMode==='month')return d.slice(0,7)===txMonth; return d.slice(0,10)===txDay; }
+function periodLabel(){ if(txMode==='year')return 'سنة '+txYear; if(txMode==='month'){var p=txMonth.split('-');return MONTHS[+p[1]-1]+' '+p[0];} return txDay; }
+function renderTx(){
+  var s=bankSum(function(b){return inPeriod(b.date);});
+  g('txSums').innerHTML=[
+    ['الوارد الكلي',fmt(s.all),'var(--green2)'],
+    ['منصة إيجار',fmt(s.ejar),'var(--info)'],
+    ['تحويلات مباشرة',fmt(s.direct),'var(--ok)'],
+    ['المسحوبات',fmt(s.debit),'var(--err)']
+  ].map(function(x){return '<div class="sum"><div class="v" style="color:'+x[2]+'">'+x[1]+'</div><div class="l">'+x[0]+' — '+periodLabel()+'</div></div>';}).join('');
+  // حركات الحساب
+  var list=APP.bank.filter(function(b){ if(!inPeriod(b.date))return false; if(txType==='ejar')return b.cls==='ejar'; if(txType==='direct')return b.cls==='direct'; return true; });
+  g('txOpsTitle').textContent='حركات الحساب — '+periodLabel()+' ('+list.length+')';
+  var CLS={ejar:['منصة إيجار','ejar'],direct:['تحويل مباشر','direct'],internal:['داخلي','internal'],other:['وارد آخر','other'],debit:['سحب','debit']};
+  var ops=g('txOps');
+  if(!list.length){ ops.innerHTML='<div class="empty">لا حركات في هذه الفترة.</div>'; }
+  else{
+    var opts='<option value="">— بدون —</option>'+APP.tenants.map(function(t){return '<option value="'+t.id+'">'+esc(t.name)+'</option>';}).join('');
+    ops.innerHTML='<table><thead><tr><th style="text-align:right">التاريخ</th><th>النوع</th><th>المستأجر / المُحوِّل</th><th>المبلغ</th><th>الرصيد</th></tr></thead><tbody>'+
+      list.map(function(b){ var c=CLS[b.cls]||CLS.other;
+        var who;
+        if(b.dir==='out') who='<span style="color:var(--muted)">—</span>';
+        else if(b.cls==='ejar') who=ejarNamesFor(b)||'<span style="color:var(--muted)">منصة إيجار</span>';
+        else who='<select class="tsel" onchange="assignTen(\''+b.id+'\',this.value)">'+opts.replace('value="'+b.tenantId+'"','value="'+b.tenantId+'" selected')+'</select>'+(b.sender?('<div style="font-size:11px;color:var(--muted);margin-top:2px">'+esc(b.sender)+'</div>'):'');
+        var amtC=b.dir==='out'?'var(--err)':'var(--green2)', sign=b.dir==='out'?'−':'';
+        return '<tr><td style="text-align:right">'+esc(b.date)+'</td><td><span class="tag '+c[1]+'">'+c[0]+'</span></td><td style="text-align:right">'+who+'</td><td class="amt" style="color:'+amtC+'">'+sign+fmt(b.amount)+'</td><td style="color:var(--muted)">'+(b.bal!=null?fmt2(b.bal):'—')+'</td></tr>';
+      }).join('')+'</tbody></table>';
+  }
+  // مدفوعات المنصة (مَن دفع) — مع استبعاد العقار المستبعَد
+  var ej=ejarRows().filter(function(x){return inPeriod(x.date);}).slice().sort(function(a,b){return a.date<b.date?1:-1;});
+  var te=g('txEjar');
+  if(!ej.length){ te.innerHTML='<div class="empty">لا مدفوعات منصة في هذه الفترة.</div>'; }
+  else{
+    te.innerHTML='<table><thead><tr><th style="text-align:right">التاريخ</th><th style="text-align:right">المستأجر</th><th style="text-align:right">العقار</th><th>المبلغ</th><th>الحالة</th></tr></thead><tbody>'+
+      ej.map(function(x){ var t=tenant(x.tenantId); var ok=/success|نجاح|مكتمل|transferred|تم/i.test(x.status||'');
+        return '<tr><td style="text-align:right">'+esc(x.date||'—')+'</td><td style="text-align:right">'+esc(t?t.name:'—')+'</td><td style="text-align:right">'+esc(propName(x.propId))+'</td><td class="amt" style="color:var(--info)">'+fmt(x.amount)+'</td><td><span class="tag '+(ok?'paid':'part')+'">'+esc(x.status||'—')+'</span></td></tr>';
+      }).join('')+'</tbody></table>';
+  }
+}
+function ejarRows(){ return APP.ejar.filter(function(x){ var p=APP.properties.find(function(pp){return pp.id===x.propId;}); return !p||notSaeed(p); }); }
+function ejarNamesFor(b){
+  // محاولة ربط إيداع المنصة بأسماء دفعات المنصة بنفس اليوم/المبلغ (تقريبي)
+  var same=ejarRows().filter(function(x){ return x.date===b.date; });
+  var exact=same.filter(function(x){ return Math.abs(x.amount-b.amount)<1; });
+  var pick=exact.length?exact:same;
+  if(!pick.length)return '';
+  var names={}; pick.forEach(function(x){ var t=tenant(x.tenantId); if(t)names[t.name]=1; });
+  var arr=Object.keys(names); if(!arr.length)return '';
+  if(arr.length<=2) return esc(arr.join('، '));
+  return esc(arr.slice(0,2).join('، '))+' <span style="color:var(--muted)">+'+(arr.length-2)+'</span>';
+}
+function assignTen(bid,tid){ var b=APP.bank.find(function(x){return x.id===bid;}); if(!b)return; b.tenantId=tid; if(tid&&b.cls==='other')b.cls='direct'; scheduleSave(); renderTx(); renderMatrix(); }
+
+/* ===== إدارة يدوية ===== */
+function tenOf(pid){ return APP.tenants.filter(function(t){return t.propId===pid;}); }
 function renderManage(){
-  var el=g('manageList'); if(!APP.properties.length&&!APP.tenants.length){ el.innerHTML='<div class="empty">لا بيانات بعد.</div>'; return; }
+  var el=g('manageList'); if(!el)return; if(!APP.properties.length&&!APP.tenants.length){ el.innerHTML='<div class="empty">لا بيانات بعد.</div>'; return; }
   el.innerHTML=APP.properties.map(function(p){ var ts=tenOf(p.id);
-    return '<div style="margin-bottom:10px;border:1px solid var(--line);border-radius:10px;padding:10px">'+
+    return '<div style="margin-bottom:10px;border:1px solid var(--line);border-radius:10px;padding:10px;background:#fff">'+
       '<div class="row" style="justify-content:space-between"><b>🏢 '+esc(p.name)+'</b><div class="row"><button class="btn sm ghost" onclick="addTen(\''+p.id+'\')">+ مستأجر</button><button class="btn sm danger" onclick="delProp(\''+p.id+'\')">حذف</button></div></div>'+
-      (ts.length?('<div style="margin-top:8px">'+ts.map(function(t){return '<div class="row" style="justify-content:space-between;padding:4px 0;border-top:1px solid #16351f"><span>'+esc(t.name)+' · إيجار '+fmt(t.rent)+'</span><button class="btn sm danger" onclick="delTen(\''+t.id+'\')">حذف</button></div>';}).join('')+'</div>'):'')+
+      (ts.length?('<div style="margin-top:8px">'+ts.map(function(t){return '<div class="row" style="justify-content:space-between;padding:4px 0;border-top:1px solid var(--line)"><span>'+esc(t.name)+' · إيجار '+fmt(t.rent)+'</span><button class="btn sm danger" onclick="delTen(\''+t.id+'\')">حذف</button></div>';}).join('')+'</div>'):'')+
     '</div>';
   }).join('');
 }
 function addProp(){ var n=prompt('اسم العقار:'); if(!n)return; APP.properties.push({id:uid(),name:n.trim(),note:''}); scheduleSave(); renderAll(); }
-function addTen(pid){ if(!APP.properties.length){ alert('أضف عقارًا أولًا'); return; } if(!pid)pid=APP.properties[0].id;
+function addTen(pid){ if(!APP.properties.length){ alert('أضف عقارًا أولًا'); return; } if(!pid||typeof pid!=='string')pid=APP.properties[0].id;
   var n=prompt('اسم المستأجر:'); if(!n)return; var rent=prompt('الإيجار الشهري (رقم):','0'); var con=prompt('رقم العقد (اختياري):','');
   APP.tenants.push({id:uid(),propId:pid,name:n.trim(),unit:'',contract:(con||'').trim(),rent:_bn(rent),iban:''}); scheduleSave(); renderAll(); }
 function delProp(pid){ if(!confirm('حذف العقار وكل مستأجريه؟'))return; APP.properties=APP.properties.filter(function(p){return p.id!==pid;}); APP.tenants=APP.tenants.filter(function(t){return t.propId!==pid;}); scheduleSave(); renderAll(); }
 function delTen(tid){ if(!confirm('حذف المستأجر؟'))return; APP.tenants=APP.tenants.filter(function(t){return t.id!==tid;}); scheduleSave(); renderAll(); }
-function wipeAll(){ if(!confirm('مسح كل البيانات (عقارات، مستأجرون، بنك، منصة) من التطبيق والسحابة؟ لا يمكن التراجع.'))return; APP={properties:[],tenants:[],bank:[],ejar:[],savedAt:Date.now()}; saveLocal(); saveCloud(); renderAll(); }
+function wipeAll(){ if(!confirm('مسح كل البيانات من التطبيق والسحابة؟ لا يمكن التراجع.'))return; APP={properties:[],tenants:[],bank:[],ejar:[],acctBalance:null,acctBalanceDate:'',savedAt:Date.now()}; saveLocal(); saveCloud(); renderAll(); }
 
-/* ---------- نافذة + تبويبات ---------- */
+/* ===== عام ===== */
+function renderBalance(){ g('balVal').textContent=(APP.acctBalance==null?'—':fmt2(APP.acctBalance)+' ر.س'); g('balNote').textContent=APP.acctBalanceDate?('حتى '+APP.acctBalanceDate+' · يُحوَّل دوريًا للحساب الرئيسي'):'ارفع كشف البنك لعرض الرصيد'; }
 function showOv(t,h){ g('ovT').innerHTML=t; g('ovB').innerHTML=h; g('ov').classList.add('op'); }
-function closeOv(){ g('ov').classList.remove('op'); }
-function renderAll(){ renderHome(); renderBank(); renderRent(); renderTotals(); renderManage(); }
-function go(pg,btn){ document.querySelectorAll('.page').forEach(function(p){p.classList.remove('on');}); g('pg-'+pg).classList.add('on'); document.querySelectorAll('nav button').forEach(function(b){b.classList.remove('on');}); btn.classList.add('on'); }
+function openSettings(){ renderManage(); g('setOv').classList.add('op'); }
+function closeOv(id){ g(id||'ov').classList.remove('op'); }
+function renderAll(){ bootDefaults(); renderBalance(); renderMatrix(); renderManage(); if(!g('view-tx').hidden)renderTx(); }
 
 window.__APP_BOOT__=function(){
-  document.querySelectorAll('nav button').forEach(function(b){ b.addEventListener('click',function(){ go(b.getAttribute('data-pg'),b); }); });
   g('fileBank').addEventListener('change',function(e){ if(e.target.files[0])importBank(e.target.files[0]); e.target.value=''; });
   g('fileEjar').addEventListener('change',function(e){ if(e.target.files[0])importEjar(e.target.files[0]); e.target.value=''; });
-  g('bankSrch').addEventListener('input',function(e){ drawBankRows(e.target.value); });
+  document.querySelectorAll('.ov').forEach(function(o){ o.addEventListener('click',function(e){ if(e.target===o)o.classList.remove('op'); }); });
   setSync('sv','جارٍ التحميل…');
   loadCloud(function(){ renderAll(); });
 };
 </script>
 
 <!-- شاشة الدخول الموحّدة -->
-<div id="authGate" style="position:fixed;inset:0;z-index:1000000;display:flex;align-items:center;justify-content:center;background:radial-gradient(1200px 600px at 50% -10%,#06240c 0%,#06240c 55%);direction:rtl;font-family:'Cairo',system-ui,sans-serif">
-  <div style="width:min(92vw,380px);background:#11331c;border:1px solid #1d4a2c;border-radius:16px;padding:30px 24px;text-align:center;box-shadow:0 22px 60px rgba(0,0,0,.5)">
+<div id="authGate" style="position:fixed;inset:0;z-index:1000000;display:flex;align-items:center;justify-content:center;background:radial-gradient(1200px 600px at 50% -10%,#0b3d1e 0%,#06240c 55%);direction:rtl;font-family:'Cairo',system-ui,sans-serif">
+  <div style="width:min(92vw,380px);background:#0f3a20;border:1px solid #1d4a2c;border-radius:16px;padding:30px 24px;text-align:center;box-shadow:0 22px 60px rgba(0,0,0,.5)">
     <img id="authLogo" alt="" style="height:88px;margin-bottom:8px;display:none">
     <h2 style="color:#f3ead0;margin:6px 0 2px;font-size:19px;font-weight:800">المكتب الإداري للشيخ سعد علي آل عوضه</h2>
     <div style="color:#9db3a3;font-size:13px;margin-bottom:20px">تسجيل الدخول للمتابعة</div>
