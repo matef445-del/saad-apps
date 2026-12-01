@@ -76,6 +76,7 @@ tfoot .col-a{background:#0c4a26;color:var(--gold2);z-index:5}
 .tag.part{background:rgba(199,154,51,.18);color:var(--gold)}
 .tag.no{background:rgba(217,103,78,.14);color:var(--err)}
 .amt{font-weight:800;white-space:nowrap}
+.multi{display:inline-block;font-size:10.5px;font-weight:700;color:var(--gold);background:#fff7e0;border:1px solid #f0e2b8;border-radius:999px;padding:1px 7px;margin-right:4px;cursor:help;vertical-align:middle}
 .sect-h{font-size:14px;font-weight:800;margin:20px 2px 8px}
 .empty{text-align:center;color:var(--muted);padding:34px 10px;font-size:14px}
 .ov{position:fixed;inset:0;background:rgba(10,25,15,.5);display:none;align-items:center;justify-content:center;z-index:200;padding:16px}
@@ -402,12 +403,12 @@ function monthDetail(pid,mi,Y){
   var mkey=Y+'-'+('0'+(mi+1)).slice(-2);
   var ts=APP.tenants.filter(function(t){return t.propId===pid;});
   var rows=ts.map(function(t){
-    var ej=0,dr=0;
-    APP.ejar.forEach(function(x){ if(x.tenantId===t.id && ym(x.date)===mkey) ej+=x.amount; });
-    APP.bank.forEach(function(b){ if(b.dir!=='out'&&b.cls!=='ejar'&&b.tenantId===t.id && ym(b.date)===mkey) dr+=b.amount; });
+    var ej=0,dr=0,parts=[];
+    APP.ejar.forEach(function(x){ if(x.tenantId===t.id && ym(x.date)===mkey){ ej+=x.amount; parts.push({a:x.amount,s:'منصة',d:x.date||''}); } });
+    APP.bank.forEach(function(b){ if(b.dir!=='out'&&b.cls!=='ejar'&&b.tenantId===t.id && ym(b.date)===mkey){ dr+=b.amount; parts.push({a:b.amount,s:'مباشر',d:b.date||''}); } });
     var got=ej+dr;
     var cls= got>0?'paid':'no', lbl= got>0?'دفع':'لم يدفع';
-    return {name:t.name,ej:ej,dr:dr,got:got,cls:cls,lbl:lbl};
+    return {name:t.name,ej:ej,dr:dr,got:got,cls:cls,lbl:lbl,parts:parts,cnt:parts.length};
   }).sort(function(a,b){return b.got-a.got;});
   var totGot=rows.reduce(function(s,r){return s+r.got;},0);
   var showS=SHOW_PAY_STATUS;
@@ -416,7 +417,7 @@ function monthDetail(pid,mi,Y){
     '<label style="display:flex;align-items:center;gap:6px;font-size:12.5px;color:var(--muted);cursor:pointer;white-space:nowrap"><input type="checkbox" '+(showS?'checked':'')+' onchange="togglePayStatus(\''+pid+'\','+mi+',\''+Y+'\',this.checked)"> إظهار حالة الدفع</label>'+
     '</div>';
   h+= ts.length? '<table><thead><tr><th style="text-align:right">المستأجر</th><th>المنصة</th><th>مباشر</th><th>الوارد</th>'+(showS?'<th>الحالة</th>':'')+'</tr></thead><tbody>'+
-     rows.map(function(r){ return '<tr><td style="text-align:right">'+esc(r.name)+'</td><td style="color:var(--info)">'+(r.ej?fmt(r.ej):'·')+'</td><td style="color:var(--ok)">'+(r.dr?fmt(r.dr):'·')+'</td><td class="amt">'+fmt(r.got)+'</td>'+(showS?('<td><span class="tag '+r.cls+'">'+r.lbl+'</span></td>'):'')+'</tr>'; }).join('')+
+     rows.map(function(r){ return '<tr><td style="text-align:right">'+esc(r.name)+'</td><td style="color:var(--info)">'+(r.ej?fmt(r.ej):'·')+'</td><td style="color:var(--ok)">'+(r.dr?fmt(r.dr):'·')+'</td><td class="amt">'+fmt(r.got)+(r.cnt>1?(' <span class="multi" title="'+esc(r.parts.map(function(p){return fmt(p.a)+' ('+p.s+(p.d?(' '+p.d):'')+')';}).join('  +  '))+'">'+(r.cnt===2?'حوالتان':(r.cnt+' حوالات'))+'</span>'):'')+'</td>'+(showS?('<td><span class="tag '+r.cls+'">'+r.lbl+'</span></td>'):'')+'</tr>'; }).join('')+
      '</tbody></table>' : '<div class="empty">لا مستأجرون مسجّلون لهذا العقار.</div>';
   showOv('🏢 '+esc(p.name)+' — '+MONTHS[mi]+' '+Y,h);
 }
