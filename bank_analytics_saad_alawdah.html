@@ -395,6 +395,8 @@ function renderMatrix(){
 }
 
 /* نقر خانة شهر → مَن دفع / مَن تأخّر */
+var SHOW_PAY_STATUS=false; try{ SHOW_PAY_STATUS=localStorage.getItem('BANKAPP_SHOW_STATUS')==='1'; }catch(e){}
+function togglePayStatus(pid,mi,Y,on){ SHOW_PAY_STATUS=!!on; try{ localStorage.setItem('BANKAPP_SHOW_STATUS',on?'1':'0'); }catch(e){} monthDetail(pid,mi,Y); }
 function monthDetail(pid,mi,Y){
   var p=APP.properties.find(function(x){return x.id===pid;}); if(!p)return;
   var mkey=Y+'-'+('0'+(mi+1)).slice(-2);
@@ -408,9 +410,13 @@ function monthDetail(pid,mi,Y){
     return {name:t.name,rent:rent,ej:ej,dr:dr,got:got,cls:cls,lbl:lbl};
   }).sort(function(a,b){return b.got-a.got;});
   var totGot=rows.reduce(function(s,r){return s+r.got;},0);
-  var h='<div class="note" style="margin:0 0 10px">إجمالي وارد العقار هذا الشهر: <b>'+fmt(totGot)+' ر.س</b> · عدد المستأجرين: '+ts.length+'</div>';
-  h+= ts.length? '<table><thead><tr><th style="text-align:right">المستأجر</th><th>الإيجار</th><th>المنصة</th><th>مباشر</th><th>الوارد</th><th>الحالة</th></tr></thead><tbody>'+
-     rows.map(function(r){ return '<tr><td style="text-align:right">'+esc(r.name)+'</td><td>'+fmt(r.rent)+'</td><td style="color:var(--info)">'+(r.ej?fmt(r.ej):'·')+'</td><td style="color:var(--ok)">'+(r.dr?fmt(r.dr):'·')+'</td><td class="amt">'+fmt(r.got)+'</td><td><span class="tag '+r.cls+'">'+r.lbl+'</span></td></tr>'; }).join('')+
+  var showS=SHOW_PAY_STATUS;
+  var h='<div class="row" style="justify-content:space-between;align-items:center;gap:10px;margin:0 0 10px">'+
+    '<div class="note" style="margin:0">إجمالي وارد العقار هذا الشهر: <b>'+fmt(totGot)+' ر.س</b> · عدد المستأجرين: '+ts.length+'</div>'+
+    '<label style="display:flex;align-items:center;gap:6px;font-size:12.5px;color:var(--muted);cursor:pointer;white-space:nowrap"><input type="checkbox" '+(showS?'checked':'')+' onchange="togglePayStatus(\''+pid+'\','+mi+',\''+Y+'\',this.checked)"> إظهار حالة الدفع</label>'+
+    '</div>';
+  h+= ts.length? '<table><thead><tr><th style="text-align:right">المستأجر</th><th>الإيجار</th><th>المنصة</th><th>مباشر</th><th>الوارد</th>'+(showS?'<th>الحالة</th>':'')+'</tr></thead><tbody>'+
+     rows.map(function(r){ return '<tr><td style="text-align:right">'+esc(r.name)+'</td><td>'+fmt(r.rent)+'</td><td style="color:var(--info)">'+(r.ej?fmt(r.ej):'·')+'</td><td style="color:var(--ok)">'+(r.dr?fmt(r.dr):'·')+'</td><td class="amt">'+fmt(r.got)+'</td>'+(showS?('<td><span class="tag '+r.cls+'">'+r.lbl+'</span></td>'):'')+'</tr>'; }).join('')+
      '</tbody></table>' : '<div class="empty">لا مستأجرون مسجّلون لهذا العقار.</div>';
   showOv('🏢 '+esc(p.name)+' — '+MONTHS[mi]+' '+Y,h);
 }
