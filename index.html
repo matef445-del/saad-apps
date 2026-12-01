@@ -224,4 +224,18 @@ render();
 initFB();
 </script>
 <script src="localsave.js" defer></script>
+<script>
+/* كسر الذاكرة المؤقتة: عند فتح أي تطبيق من المكتبة يُضاف وسم نسخة (v=الوقت) حتى يُحمَّل أحدث إصدار دائمًا */
+(function(){
+  document.addEventListener('click', function(e){
+    var a = e.target && e.target.closest ? e.target.closest('a[href]') : null;
+    if(!a) return;
+    var h = a.getAttribute('href') || '';
+    if(/^(https?:|\/\/|#|mailto:|tel:|javascript:)/i.test(h)) return;
+    if(!/\.html(\?|#|$)/i.test(h)) return;
+    var base = h.replace(/([?&])v=\d+/g,'$1').replace(/[?&]$/,'');
+    a.setAttribute('href', base + (base.indexOf('?')>=0?'&':'?') + 'v=' + Date.now());
+  }, true);
+})();
+</script>
 </body></html>
