@@ -1,617 +1,180 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="ar" dir="rtl">
 <head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>الحساب البنكي العقاري — سعد آل عوضة</title>
 <link rel="icon" type="image/png" href="favicon.png">
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>الحساب البنكي العقاري — سعد آل عوضة · المكتب الإداري</title>
 <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap" rel="stylesheet">
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-auth-compat.js"></script>
 <style>
-:root{
-  --green:#06240c; --grad1:#06240c; --grad2:#06240c;
-  --panel:#11331c; --line:#1d4a2c;
-  --gold:#b8921a; --gold2:#d8b441;
-  --cream:#f3ead0; --muted:#9db3a3;
-  --ok:#4bbf73; --warn:#d8b441; --bad:#e06a5a; --info:#5aa0e0;
-  --r:16px;
-}
-*{box-sizing:border-box;margin:0;padding:0}
-html,body{background:linear-gradient(160deg,var(--grad1),var(--grad2));color:var(--cream);
-  font-family:'Cairo',system-ui,sans-serif;min-height:100vh}
-body{padding:0 0 60px}
-@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
-
-header{display:flex;align-items:center;gap:16px;padding:18px 22px;border-bottom:1px solid var(--line);
-  position:sticky;top:0;z-index:30;background:linear-gradient(160deg,var(--grad1),var(--grad2));}
-header img{height:54px;width:auto;filter:drop-shadow(0 2px 6px rgba(0,0,0,.5))}
-header .ttl{display:flex;flex-direction:column;gap:2px}
-header h1{font-size:18px;font-weight:800;color:var(--cream)}
+:root{--green:#06240c;--green2:#0f2a16;--panel:#11331c;--line:#1d4a2c;--gold:#d8b441;--gold2:#b8921a;--cream:#f3ead0;--muted:#9db3a3;--ok:#4bbf73;--info:#5aa0e0;--err:#d9674e;--chip:#0a2a12}
+*{box-sizing:border-box}
+body{margin:0;background:radial-gradient(1200px 700px at 50% -10%,#082b11 0%,#06240c 60%);color:var(--cream);font-family:'Cairo',system-ui,sans-serif;min-height:100vh;direction:rtl}
+header{display:flex;align-items:center;gap:12px;padding:14px 20px;border-bottom:1px solid var(--line);background:linear-gradient(180deg,#0b3016,#07250e)}
+header img{height:40px}
+header h1{margin:0;font-size:18px;font-weight:800;color:var(--cream)}
 header .sub{font-size:12px;color:var(--muted)}
-header .sync{margin-inline-start:auto;font-size:12px;color:var(--muted);display:flex;align-items:center;gap:7px;
-  border:1px solid var(--line);padding:6px 12px;border-radius:30px}
-header .dot{width:9px;height:9px;border-radius:50%;background:var(--muted)}
-header .dot.on{background:var(--ok)} header .dot.off{background:var(--bad)}
-.divider{height:2px;background:linear-gradient(90deg,transparent,var(--gold),transparent)}
-
-nav{display:flex;gap:6px;flex-wrap:wrap;padding:14px 22px;position:sticky;top:91px;z-index:20;
-  background:linear-gradient(160deg,var(--grad1),var(--grad2));border-bottom:1px solid var(--line)}
-nav button{font-family:inherit;font-size:14px;font-weight:600;color:var(--muted);background:transparent;
-  border:1px solid transparent;padding:9px 16px;border-radius:30px;cursor:pointer;transition:.18s}
-nav button:hover{color:var(--cream);border-color:var(--line)}
-nav button.on{color:var(--green);background:linear-gradient(180deg,var(--gold2),var(--gold));border-color:var(--gold);font-weight:700}
-nav button:focus-visible{outline:2px solid var(--gold2);outline-offset:2px}
-
-main{padding:22px;max-width:1100px;margin:0 auto}
-.page{display:none;animation:fade .25s ease}
-.page.on{display:block} .dirrow{background:rgba(216,180,65,.055)} #st-tbl td{vertical-align:top} #st-q{min-width:260px;flex:1}
-@keyframes fade{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
-h2.sec{font-size:20px;font-weight:800;margin-bottom:4px}
-p.lead{color:var(--muted);font-size:13px;margin-bottom:18px;line-height:1.7}
-
-.grid{display:grid;gap:14px}
-.kpis{grid-template-columns:repeat(auto-fit,minmax(180px,1fr))}
-.card{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:18px}
-.kpi .lbl{font-size:12px;color:var(--muted);margin-bottom:8px}
-.kpi .val{font-size:26px;font-weight:800;letter-spacing:-.5px}
-.kpi .val.gold{color:var(--gold2)} .kpi .val.ok{color:var(--ok)}
-.kpi .val.info{color:var(--info)} .kpi .val.bad{color:var(--bad)}
-.unit{font-size:13px;font-weight:600;color:var(--muted);margin-inline-start:4px}
-
-.panel{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:20px;margin-top:16px}
-.panel h3{font-size:16px;font-weight:700;margin-bottom:14px;display:flex;align-items:center;gap:8px}
-.panel h3 .acc{width:4px;height:18px;background:var(--gold2);border-radius:3px;display:inline-block}
-
-/* source breakdown bars */
-.bars{display:flex;flex-direction:column;gap:12px}
-.bar-row{display:flex;align-items:center;gap:12px;font-size:13px}
-.bar-row .nm{width:120px;color:var(--muted)}
-.bar-row .track{flex:1;height:14px;background:var(--green);border-radius:8px;overflow:hidden;border:1px solid var(--line)}
-.bar-row .fill{height:100%;border-radius:8px}
-.bar-row .amt{width:120px;text-align:left;font-variant-numeric:tabular-nums;direction:ltr}
-
+#sync{margin-right:auto;font-size:12px;font-weight:700;padding:5px 11px;border-radius:9px;border:1px solid var(--line);background:rgba(10,32,16,.6)}
+#sync.on{color:var(--ok)}#sync.off{color:var(--muted)}#sync.sv{color:var(--gold)}
+nav{display:flex;gap:6px;padding:10px 16px;flex-wrap:wrap;border-bottom:1px solid var(--line);background:rgba(7,37,14,.5);position:sticky;top:0;z-index:50}
+nav button{flex:1;min-width:120px;padding:11px 10px;border:1px solid var(--line);border-radius:11px;background:var(--green2);color:var(--muted);font-family:inherit;font-weight:700;font-size:13.5px;cursor:pointer;transition:.15s;display:flex;align-items:center;justify-content:center;gap:7px}
+nav button.on{background:linear-gradient(180deg,var(--gold),var(--gold2));color:var(--green);border-color:var(--gold)}
+main{padding:18px 16px 60px;max-width:1150px;margin:0 auto}
+.page{display:none}.page.on{display:block;animation:fi .2s}
+@keyframes fi{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+h2.sec{font-size:17px;margin:0 0 4px;color:var(--cream)}
+.lead{color:var(--muted);font-size:13px;margin:0 0 16px;line-height:1.7}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:12px}
+.pcard{background:linear-gradient(170deg,#123a1f,#0d2d18);border:1px solid var(--line);border-radius:14px;padding:16px;cursor:pointer;transition:.15s}
+.pcard:hover{border-color:var(--gold);transform:translateY(-2px)}
+.pcard .nm{font-size:16px;font-weight:800;color:var(--cream);margin-bottom:8px}
+.pcard .st{display:flex;justify-content:space-between;font-size:12.5px;color:var(--muted);margin-top:4px}
+.pcard .st b{color:var(--gold)}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:16px}
+.tile{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:13px 15px;text-align:center}
+.tile .v{font-size:21px;font-weight:800;color:var(--gold)}
+.tile .v.info{color:var(--info)}.tile .v.ok{color:var(--ok)}.tile .v.muted{color:var(--muted)}
+.tile .l{font-size:12px;color:var(--muted);margin-top:3px}
 table{width:100%;border-collapse:collapse;font-size:13px}
-th,td{padding:10px 12px;text-align:right;border-bottom:1px solid var(--line);vertical-align:middle}
-th{color:var(--muted);font-weight:700;font-size:12px;position:sticky;top:0;background:var(--panel)}
-td{color:var(--cream)}
-tr:hover td{background:rgba(216,180,65,.05)}
-.num{font-variant-numeric:tabular-nums;direction:ltr;text-align:left;unicode-bidi:plaintext}
-.tbl-wrap{overflow:auto;max-height:600px;border-radius:12px;border:1px solid var(--line)}
-.iban{font-size:11px;color:var(--muted);direction:ltr;unicode-bidi:plaintext}
-
-.tag{display:inline-block;font-size:11px;font-weight:700;padding:3px 9px;border-radius:20px;white-space:nowrap}
-.tag.pers{background:rgba(75,191,115,.16);color:var(--ok)}
-.tag.intr{background:rgba(216,180,65,.16);color:var(--gold2)}
-.tag.unmatched{background:rgba(224,106,90,.16);color:var(--bad)}
-.tag.matched{background:rgba(75,191,115,.16);color:var(--ok)}
-
-.btn{font-family:inherit;font-size:13px;font-weight:700;cursor:pointer;border-radius:10px;padding:9px 16px;
-  border:1px solid var(--gold);background:linear-gradient(180deg,var(--gold2),var(--gold));color:var(--green);transition:.15s}
-.btn:hover{filter:brightness(1.08)} .btn:focus-visible{outline:2px solid var(--cream);outline-offset:2px}
-.btn.ghost{background:transparent;color:var(--cream);border-color:var(--line)}
-.btn.ghost:hover{border-color:var(--gold2);color:var(--gold2)}
-.btn.sm{padding:5px 11px;font-size:12px;border-radius:8px}
-.row-actions{display:flex;gap:6px;flex-wrap:wrap}
-
-select,input{font-family:inherit;font-size:13px;background:var(--green);color:var(--cream);
-  border:1px solid var(--line);border-radius:10px;padding:9px 12px}
-select:focus,input:focus{outline:none;border-color:var(--gold2)}
-.searchbar{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:8px}
-.searchbar input{min-width:220px}
-.searchbar .hint{font-size:12px;color:var(--muted)}
-.count{font-size:12px;color:var(--muted);margin:6px 0 14px}
-
-.empty{text-align:center;color:var(--muted);padding:40px 20px;font-size:14px}
-.banner{background:rgba(216,180,65,.08);border:1px solid var(--line);border-radius:12px;padding:12px 16px;
-  font-size:13px;color:var(--cream);line-height:1.7;margin-bottom:16px}
-.banner b{color:var(--gold2)}
-
-.modal-bg{display:none;position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:50;align-items:center;justify-content:center;padding:20px}
-.modal-bg.on{display:flex}
-.modal{background:var(--panel);border:1px solid var(--gold);border-radius:var(--r);padding:22px;max-width:480px;width:100%;max-height:82vh;overflow:auto}
-.modal h3{margin-bottom:6px;font-size:17px}
-.modal .msub{font-size:12px;color:var(--muted);margin-bottom:14px;line-height:1.6}
-.modal .list{display:flex;flex-direction:column;gap:6px;max-height:42vh;overflow:auto;margin:10px 0}
-.modal .list button{text-align:right;font-family:inherit;font-size:13px;color:var(--cream);background:var(--green);
-  border:1px solid var(--line);border-radius:9px;padding:9px 12px;cursor:pointer}
-.modal .list button:hover{border-color:var(--gold2);color:var(--gold2)}
-.modal .or{font-size:12px;color:var(--muted);text-align:center;margin:8px 0}
-.modal.wide{max-width:700px}
-.namelink{font-family:inherit;font-size:13px;font-weight:700;color:var(--ok);background:transparent;border:none;
-  cursor:pointer;padding:0;text-decoration:underline;text-underline-offset:3px;text-decoration-color:var(--line)}
-.namelink:hover{color:var(--gold2)}
-.dt-h{font-size:14px;font-weight:700;margin:16px 0 8px;color:var(--gold2);display:flex;align-items:center;gap:7px}
-.dt-h::before{content:'';width:4px;height:15px;background:var(--gold2);border-radius:3px;display:inline-block}
-
-.drop{border:2px dashed var(--line);border-radius:var(--r);padding:36px;text-align:center;color:var(--muted);
-  cursor:pointer;transition:.18s}
-.drop:hover{border-color:var(--gold2);color:var(--cream)}
-
-.pagehead{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:4px}
-.print-head{display:none}
-footer{text-align:center;color:var(--muted);font-size:12px;padding:24px}
-@media print{
-  nav,header,.sync,.btn,.searchbar,.drop,.noprint,footer{display:none!important}
-  body{background:#fff;color:#000;padding:0}
-  main{padding:0;max-width:none}
-  .card,.panel{border-color:#ccc;background:#fff;color:#000;break-inside:avoid}
-  .page{display:none!important}
-  .page.on{display:block!important}
-  p.lead{color:#444}
-  .tbl-wrap{max-height:none!important;overflow:visible!important;border:1px solid #ccc}
-  th{background:#f2f2f2;color:#000} td{color:#000}
-  .iban,.bar-row .nm{color:#444}
-  .print-head{display:block!important;text-align:center;margin-bottom:18px;border-bottom:2px solid #b8921a;padding-bottom:12px}
-  .print-head .ph-office{font-weight:800;font-size:17px;color:#06240c}
-  .print-head .ph-title{font-size:14px;margin-top:5px;color:#222}
-  .print-head .ph-date{font-size:11px;color:#666;margin-top:5px}
-  .tag{border:1px solid #ccc}
-}
-@media (max-width:640px){ header h1{font-size:15px}.kpi .val{font-size:22px}main{padding:16px}
-  .bar-row .nm,.bar-row .amt{width:90px} }
+th,td{padding:9px 10px;text-align:right;border-bottom:1px solid #16351f}
+th{color:var(--muted);font-weight:700;font-size:12px;position:sticky;top:0;background:#0d2d18}
+tbody tr:hover{background:rgba(216,180,65,.05)}
+.tag{display:inline-block;padding:2px 9px;border-radius:999px;font-size:11px;font-weight:700}
+.tag.ejar{background:rgba(90,160,224,.16);color:var(--info)}
+.tag.direct{background:rgba(75,191,115,.16);color:var(--ok)}
+.tag.other{background:rgba(157,179,163,.16);color:var(--muted)}
+.amt{font-weight:800;color:var(--gold);white-space:nowrap}
+select,input{font-family:inherit}
+select.tsel{background:#06240c;color:var(--cream);border:1px solid var(--line);border-radius:8px;padding:6px 8px;font-size:12.5px;max-width:190px}
+.btn{display:inline-flex;align-items:center;gap:7px;border:1px solid var(--gold);border-radius:11px;background:var(--gold);color:var(--green);font-family:inherit;font-weight:800;font-size:13.5px;padding:10px 16px;cursor:pointer}
+.btn.ghost{background:transparent;color:var(--gold)}
+.btn.danger{background:transparent;border-color:var(--err);color:var(--err)}
+.btn.sm{padding:6px 11px;font-size:12px}
+.up{border:2px dashed var(--line);border-radius:14px;padding:22px;text-align:center;background:rgba(10,32,16,.4);margin-bottom:14px}
+.up h3{margin:0 0 4px;font-size:15px}.up p{margin:0 0 12px;color:var(--muted);font-size:12.5px}
+.msg{font-size:13px;margin-top:10px;min-height:18px;color:var(--ok)}
+.ov{position:fixed;inset:0;background:rgba(0,0,0,.6);display:none;align-items:center;justify-content:center;z-index:200;padding:16px}
+.ov.op{display:flex}
+.ovbox{background:var(--panel);border:1px solid var(--line);border-radius:16px;max-width:680px;width:100%;max-height:88vh;overflow:auto;padding:20px}
+.ovbox h3{margin:0 0 12px;font-size:17px;display:flex;justify-content:space-between;align-items:center}
+.x{cursor:pointer;color:var(--muted);font-size:22px;line-height:1;border:none;background:none}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.kv{display:flex;justify-content:space-between;padding:7px 0;border-bottom:1px solid #16351f;font-size:13px}
+.kv span:first-child{color:var(--muted)}
+.empty{text-align:center;color:var(--muted);padding:34px 10px;font-size:14px}
+.fld{margin-bottom:10px}.fld label{display:block;font-size:12px;color:var(--muted);margin-bottom:4px}
+.fld input,.fld select{width:100%;padding:9px;border-radius:9px;border:1px solid var(--line);background:#06240c;color:var(--cream);font-size:13px}
+.srch{width:100%;padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:#06240c;color:var(--cream);font-size:13px;margin-bottom:12px}
+.scroll{overflow:auto;max-height:62vh;border:1px solid var(--line);border-radius:12px}
 </style>
-<style>/* حد أقصى لحجم الشعار الموحّد لمنع تضخّمه في شاشات التحميل والطباعة */
-img[src*="logo_green"],img[src*="logo_badge"]{max-height:96px;max-width:150px;height:auto;object-fit:contain}
-@media print{img[src*="logo_green"],img[src*="logo_badge"]{max-height:70px}}</style>
 </head>
 <body>
 <header>
-  <img id="logo" alt="شعار المكتب" src="logo_green.png?v=4">
-  <div class="ttl">
-    <h1>الحساب البنكي العقاري</h1>
-    <span class="sub">المكتب الإداري للشيخ سعد علي آل عوضه</span>
-  </div>
-  <div class="sync"><span class="dot" id="syncDot"></span><span id="syncTxt">جارٍ الاتصال…</span></div>
+  <img id="brandLogo" src="logo_green.png" alt="" onerror="this.style.display='none'">
+  <div><h1>الحساب البنكي العقاري</h1><div class="sub">المكتب الإداري للشيخ سعد علي آل عوضه</div></div>
+  <div id="sync" class="off">…</div>
 </header>
-<div class="divider"></div>
-
-<nav id="nav">
-  <button data-pg="statement" class="on">كشف الحساب</button>
-  <button data-pg="overview">كم دخل ومن أين</button>
-  <button data-pg="direct">التحويلات المباشرة</button>
-  <button data-pg="ident">المصادر المعروفة</button>
-  <button data-pg="import">استيراد وحفظ</button>
+<nav>
+  <button class="on" data-pg="home">🏢 العقارات</button>
+  <button data-pg="bank">🏦 البنك</button>
+  <button data-pg="rent">🧾 كشف الإيجار</button>
+  <button data-pg="totals">📊 الإجماليات</button>
+  <button data-pg="upload">⬆️ الرفع والإعدادات</button>
 </nav>
-
 <main>
-  <div class="print-head" id="printHead"></div>
-  <!-- OVERVIEW -->
-  <!-- STATEMENT (الإنماء) -->
-  <section class="page on" id="p-statement">
-    <div class="pagehead"><h2 class="sec">كشف الحساب البنكي — الإنماء</h2>
-      <div class="row-actions noprint">
-        <button class="btn sm" onclick="document.getElementById('file').click()">⬆️ استرداد كشف من ملف</button>
-        <button class="btn ghost sm" onclick="printPage()">🖨️ طباعة</button>
+
+  <!-- 1) العقارات -->
+  <section class="page on" id="pg-home">
+    <h2 class="sec">العقارات والمستأجرون</h2>
+    <p class="lead">اضغط أي عقار لعرض بياناته ومستأجريه. تُضاف العقارات والمستأجرون تلقائيًا عند رفع تصدير منصة إيجار، أو يدويًا من تبويب «الرفع والإعدادات».</p>
+    <div id="homeTiles" class="tiles"></div>
+    <div id="propGrid" class="grid"></div>
+  </section>
+
+  <!-- 2) البنك -->
+  <section class="page" id="pg-bank">
+    <h2 class="sec">معاملات البنك</h2>
+    <p class="lead">كل إيداع وارد للحساب، مُصنَّفًا بين منصة إيجار والتحويلات المباشرة. للتحويل المباشر الذي لا يُطابق مستأجرًا تلقائيًا، اختر المستأجر من القائمة المنسدلة — يُحفظ الربط ويُطبَّق على كشف الإيجار.</p>
+    <div id="bankTiles" class="tiles"></div>
+    <input id="bankSrch" class="srch" placeholder="بحث بالاسم أو المبلغ أو التاريخ…">
+    <div class="scroll"><table><thead><tr><th>التاريخ</th><th>المبلغ</th><th>النوع</th><th>اسم المُحوِّل</th><th>المستأجر</th></tr></thead><tbody id="bankBody"></tbody></table></div>
+  </section>
+
+  <!-- 3) كشف الإيجار -->
+  <section class="page" id="pg-rent">
+    <h2 class="sec">كشف الإيجار والتحويلات</h2>
+    <p class="lead">الإيجار المستحق لكل مستأجر مقابل ما ورد فعليًا (من المنصة + التحويلات المباشرة المربوطة به).</p>
+    <div id="rentTiles" class="tiles"></div>
+    <div class="scroll"><table><thead><tr><th>العقار</th><th>المستأجر</th><th>الوحدة/العقد</th><th>الإيجار</th><th>وارد المنصة</th><th>وارد مباشر</th><th>الإجمالي الوارد</th><th>الفرق</th></tr></thead><tbody id="rentBody"></tbody></table></div>
+  </section>
+
+  <!-- 4) الإجماليات -->
+  <section class="page" id="pg-totals">
+    <h2 class="sec">أداة الإجماليات</h2>
+    <p class="lead">إجمالي الوارد للبنك وإجمالي منصة إيجار — يوميًا وشهريًا وسنويًا — ومجموع كلٍّ منهما.</p>
+    <div class="card" style="margin-bottom:14px"><div class="row"><div class="fld" style="margin:0"><label>السنة</label><select id="totY" onchange="renderTotals()"></select></div></div></div>
+    <div class="scroll"><table><thead><tr><th>الفترة</th><th>وارد البنك</th><th>منصة إيجار</th><th>تحويلات مباشرة</th></tr></thead><tbody id="totBody"></tbody></table></div>
+    <p class="lead" style="margin-top:12px">ملاحظة: «وارد البنك» هو كل ما دخل الحساب فعليًا؛ منه إيداعات منصة إيجار والتحويلات المباشرة. أمّا «منصة إيجار» في العمود الثالث فهو ما سجّله البنك كتسويات من المنصة (قد يختلف عن تصدير المنصة بسبب فارق توقيت التسوية).</p>
+  </section>
+
+  <!-- 5) الرفع والإعدادات -->
+  <section class="page" id="pg-upload">
+    <h2 class="sec">الرفع والإعدادات</h2>
+    <p class="lead">ارفع كشف حساب الإنماء وتصدير منصة إيجار. تُحفظ البيانات سحابيًا وتتزامن على كل أجهزتك.</p>
+    <div class="up">
+      <h3>🏦 كشف حساب الإنماء (Excel)</h3>
+      <p>يُقرأ التاريخ والمبلغ واسم المُحوِّل، وتُصنَّف الإيداعات: تحويل وارد بلا اسم مُحوِّل = منصة إيجار، وبِاسم فرد = تحويل مباشر.</p>
+      <input type="file" id="fileBank" accept=".xlsx,.xls" hidden>
+      <button class="btn" onclick="document.getElementById('fileBank').click()">اختر ملف كشف البنك</button>
+      <div class="msg" id="msgBank"></div>
+    </div>
+    <div class="up">
+      <h3>🧾 تصدير منصة إيجار (Excel)</h3>
+      <p>يُنشئ العقارات والمستأجرين تلقائيًا، ويسجّل تحويلات المنصة لكل مستأجر.</p>
+      <input type="file" id="fileEjar" accept=".xlsx,.xls" hidden>
+      <button class="btn" onclick="document.getElementById('fileEjar').click()">اختر ملف منصة إيجار</button>
+      <div class="msg" id="msgEjar"></div>
+    </div>
+    <div class="card" style="margin-bottom:14px">
+      <div class="row" style="justify-content:space-between"><b>العقارات والمستأجرون (إضافة يدوية)</b>
+        <div class="row"><button class="btn sm ghost" onclick="addProp()">+ عقار</button><button class="btn sm ghost" onclick="addTen()">+ مستأجر</button></div></div>
+      <div id="manageList" style="margin-top:12px"></div>
+    </div>
+    <div class="card">
+      <div class="row" style="justify-content:space-between;align-items:center">
+        <div><b>مسح البيانات</b><div class="lead" style="margin:4px 0 0">يمسح كل البيانات (العقارات، المستأجرين، البنك، المنصة) من هذا التطبيق ومن السحابة.</div></div>
+        <button class="btn danger sm" onclick="wipeAll()">مسح كل البيانات</button>
       </div>
-    </div>
-    <p class="lead">كامل الوارد للحساب خلال الفترة المختارة، موزّعاً بين منصة إيجار والتحويلات المباشرة من المستأجرين — اضغط اسم المُحوِّل لعرض تحويلاته أو نسبته لمستأجر.</p>
-    <div class="searchbar">
-      <input id="st-q" placeholder="ابحث بالاسم، المبلغ، رقم المرجع، أو الوصف…">
-      <select id="st-src"></select>
-      <select id="st-month"></select>
-      <select id="st-year"></select>
-    </div>
-    <div class="grid kpis" id="st-kpis"></div>
-    <div class="count" id="st-count"></div>
-    <div class="tbl-wrap"><table id="st-tbl"><thead><tr><th>التاريخ</th><th>المبلغ</th><th>المُحوِّل</th><th>المصدر</th><th>رقم المرجع</th><th>الوصف</th></tr></thead><tbody></tbody></table></div>
-    <div class="count" style="margin-top:8px">الصفوف المظلّلة = تحويلات مباشرة (قد تخصّ إيجاراً — انسبها للمستأجر من «حدّد صاحبه»).</div>
-  </section>
-
-  <!-- OVERVIEW -->
-  <section class="page" id="p-overview">
-    <div class="pagehead"><h2 class="sec">كم دخل الحساب ومن أين</h2><button class="btn ghost sm noprint" onclick="printPage()">🖨️ طباعة</button></div>
-    <p class="lead">إجمالي ما دخل الحساب خلال الفترة المختارة، موزّعاً بين منصة إيجار والتحويلات المباشرة من المستأجرين.</p>
-    <div class="searchbar">
-      <label class="hint">السنة:</label>
-      <select id="ov-year"></select>
-      <label class="hint">الشهر:</label>
-      <select id="ov-month"></select>
-    </div>
-    <div class="grid kpis" id="ov-kpis"></div>
-    <div class="panel">
-      <h3><span class="acc"></span>المصادر</h3>
-      <div class="bars" id="ov-bars"></div>
-    </div>
-  </section>
-
-  <!-- DIRECT -->
-  <section class="page" id="p-direct">
-    <div class="pagehead"><h2 class="sec">التحويلات المباشرة</h2><button class="btn ghost sm noprint" onclick="printPage()">🖨️ طباعة</button></div>
-    <p class="lead">تحويلات وصلت للحساب خارج منصة إيجار. اقرأ اسم المُحوِّل من رسالة جوّالك، ابحث هنا بتاريخ الرسالة لتجد التحويل المطابق، ثم اربطه بالمستأجر مرة واحدة — يتذكّره النظام للأبد عبر الآيبان.</p>
-    <div class="searchbar">
-      <input id="dr-q" placeholder="ابحث بالتاريخ أو المبلغ أو الآيبان…">
-      <span class="hint">من تاريخ:</span><span id="dr-from"></span>
-      <span class="hint">إلى تاريخ:</span><span id="dr-to"></span>
-      <button class="btn ghost sm" onclick="drFrom='';drTo='';rDirect(true)">مسح التاريخ</button>
-      <select id="dr-filter">
-        <option value="unmatched">غير المنسوبة</option>
-        <option value="all">الكل</option>
-        <option value="matched">المنسوبة</option>
-      </select>
-    </div>
-    <div class="grid kpis" id="dr-kpis" style="margin-bottom:14px"></div>
-    <div class="count" id="dr-count"></div>
-    <div class="tbl-wrap">
-      <table id="dr-tbl"><thead><tr>
-        <th>التاريخ</th><th>المبلغ</th><th>النوع</th><th>اسم المُحوِّل / الآيبان</th><th>صاحب التحويل</th><th>إجراء</th>
-      </tr></thead><tbody></tbody></table>
-    </div>
-  </section>
-
-  <!-- IDENT -->
-  <section class="page" id="p-ident">
-    <div class="pagehead"><h2 class="sec">المصادر المعروفة</h2><button class="btn ghost sm noprint" onclick="printPage()">🖨️ طباعة</button></div>
-    <p class="lead">ذاكرة النظام: كل آيبان (أو رمز تحويل) ربطتَه بصاحبه مرة واحدة، وعدد التحويلات التي ينسبها تلقائياً. هذه القائمة تنمو مع كل ربط، فيقلّ عملك شهراً بعد شهر.</p>
-    <div class="searchbar"><input id="id-q" placeholder="بحث بالاسم أو الآيبان…" style="min-width:240px"></div>
-    <div class="grid kpis" id="id-kpis" style="margin-bottom:14px"></div>
-    <div class="tbl-wrap">
-      <table id="id-tbl"><thead><tr>
-        <th>صاحب التحويل</th><th>الآيبان / الرمز</th><th>عدد التحويلات</th><th>إجمالي المبلغ</th><th>إجراء</th>
-      </tr></thead><tbody></tbody></table>
-    </div>
-  </section>
-
-  <!-- IMPORT -->
-  <section class="page" id="p-import">
-    <div class="pagehead"><h2 class="sec">استيراد وحفظ</h2><button class="btn ghost sm noprint" onclick="printPage()">🖨️ طباعة</button></div>
-    <p class="lead">استورد كشف حساب جديداً من البنك، واحفظ المصادر المعروفة إلى قاعدة بيانات المكتب.</p>
-    <div class="panel">
-      <h3><span class="acc"></span>استيراد كشف بنكي (Excel)</h3>
-      <div class="drop" id="drop">اسحب ملف Excel هنا، أو اضغط للاختيار<br><span style="font-size:12px">يُقرأ ويُصنَّف، وتُنسب تحويلاته تلقائياً من المصادر المعروفة</span></div>
-      <input type="file" id="file" accept=".xlsx,.xls" hidden>
-      <div id="imp-msg" style="margin-top:12px;font-size:13px;color:var(--muted)"></div>
-    </div>
-    <div class="panel">
-      <h3><span class="acc"></span>الحفظ والمزامنة</h3>
-      <p style="font-size:13px;color:var(--muted);line-height:1.8;margin-bottom:14px">
-        تُحفظ المصادر المعروفة تلقائياً في المتصفح، وتُزامَن مع قاعدة بيانات المكتب عند توفّر الاتصال.</p>
-      <div class="row-actions">
-        <button class="btn" id="btn-save">حفظ ومزامنة الآن</button>
-        <button class="btn ghost" id="btn-export">تصدير المصادر (JSON)</button>
-        <button class="btn ghost" id="btn-clear" onclick="clearImport()">🗑️ مسح المستورد وإعادة الاستيراد</button>
-      </div>
-      <div id="save-msg" style="margin-top:12px;font-size:13px;color:var(--muted)"></div>
     </div>
   </section>
 </main>
 
-<footer>المكتب الإداري للشيخ سعد علي آل عوضه — الحساب البنكي العقاري</footer>
-
-<div class="modal-bg" id="modal-bg">
-  <div class="modal">
-    <h3>من صاحب هذا التحويل؟</h3>
-    <div class="msub" id="modal-sub"></div>
-    <input id="modal-custom" placeholder="اكتب اسم المُحوِّل كما في الرسالة…" style="width:100%;margin-bottom:6px">
-    <button class="btn sm" id="modal-savecustom" style="width:100%">حفظ هذا الاسم</button>
-    <div class="or">— أو اختر مستأجراً معروفاً —</div>
-    <input id="modal-search" placeholder="بحث في المستأجرين…" style="width:100%;margin-bottom:8px">
-    <div class="list" id="modal-list"></div>
-    <div class="row-actions">
-      <button class="btn ghost sm" id="modal-clear">إلغاء النسبة</button>
-      <button class="btn ghost sm" id="modal-cancel">إغلاق</button>
-    </div>
-  </div>
-</div>
-
-<div class="modal-bg" id="detail-bg">
-  <div class="modal wide">
-    <h3 id="detail-title"></h3>
-    <div class="msub" id="detail-sub"></div>
-    <div id="detail-body"></div>
-    <div class="row-actions" style="margin-top:16px">
-      <button class="btn ghost sm" id="detail-close">إغلاق</button>
-    </div>
-  </div>
-</div>
+<!-- نافذة تفاصيل -->
+<div class="ov" id="ov"><div class="ovbox"><h3><span id="ovT">—</span><button class="x" onclick="closeOv()">×</button></h3><div id="ovB"></div></div></div>
 
 <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
 <script>
-var IJAAR_SEED=[{"receipt":"40495646","amount":3000,"date":"2026-05-31","tenant":"محمد احمد كمال عوض","prop":"عمارة سعد القحطاني","invoice":"2509098392450","contract":"10933010966","status":"pending","src":"ijaar"},{"receipt":"40489039","amount":3000,"date":"2026-05-31","tenant":"مصطفى محمد نجيب محمد","prop":"عمارة سعد القحطاني","invoice":"2602198223565","contract":"10097654320","status":"pending","src":"ijaar"},{"receipt":"40459996","amount":4000,"date":"2026-05-31","tenant":"AHAMED ASLAM MOHAMED HUSSAIN","prop":"عمارة سعد القحطاني","invoice":"2602040669325","contract":"10907692408","status":"inprogress","src":"ijaar"},{"receipt":"40443800","amount":30000,"date":"2026-05-29","tenant":"HASSAN AHMED","prop":"سعد القحطاني المونسيه","invoice":"2604026113679","contract":"10428697770","status":"pending","src":"ijaar"},{"receipt":"40411735","amount":2000,"date":"2026-05-30","tenant":"شذى شيخ الدين محمد عبد القادر","prop":"عمارة سعد القحطاني","invoice":"2505208571656","contract":"10519396734","status":"inprogress","src":"ijaar"},{"receipt":"40390553","amount":3000,"date":"2026-05-28","tenant":"YUSUF - - MASOOD","prop":"عمارة سعد القحطاني","invoice":"2512126485080","contract":"10992605667","status":"success","src":"ijaar"},{"receipt":"40385475","amount":4000,"date":"2026-05-28","tenant":"محمد رضا محمد زهران","prop":"عمارة سعد القحطاني","invoice":"2601288950798","contract":"10823753573","status":"success","src":"ijaar"},{"receipt":"40354938","amount":3000,"date":"2026-05-26","tenant":"طيف نايف بن فهد الدعجانى","prop":"عمارة سعد القحطاني","invoice":"2512242019286","contract":"10333756712","status":"success","src":"ijaar"},{"receipt":"40196507","amount":4000,"date":"2026-05-25","tenant":"محمد ابراهيم محمد النشار","prop":"عمارة سعد القحطاني","invoice":"2602020060770","contract":"10013634542","status":"success","src":"ijaar"},{"receipt":"40020055","amount":4200,"date":"2026-05-17","tenant":"ميس جمعه علي ابو شاويش","prop":"عمارة سعد القحطاني","invoice":"2602261775002","contract":"10151312599","status":"success","src":"ijaar"},{"receipt":"39968773","amount":3000,"date":"2026-05-17","tenant":"مصطفى جمال الدين محمد الشريف","prop":"عمارة سعد القحطاني","invoice":"2601156773966","contract":"10866535373","status":"success","src":"ijaar"},{"receipt":"39961660","amount":2975,"date":"2026-05-17","tenant":"عبدالمحسن محمد بن علي الراشد","prop":"عمارة سعد القحطاني","invoice":"2602173107214","contract":"10733264079","status":"success","src":"ijaar"},{"receipt":"39848109","amount":4000,"date":"2026-05-12","tenant":"خالد اشرف محمد ابو المجد","prop":"عمارة سعد القحطاني","invoice":"2511052900737","contract":"10047901775","status":"success","src":"ijaar"},{"receipt":"39812027","amount":20250,"date":"2026-05-11","tenant":"حسان ثابت يحي القحطاني","prop":"سعيد بن مزهر","invoice":"2306278761271","contract":"20641595009","status":"success","src":"ijaar"},{"receipt":"39787055","amount":3000,"date":"2026-05-10","tenant":"عبدالملك خالد على الشهرى","prop":"عمارة سعد القحطاني","invoice":"2512249381987","contract":"10957604932","status":"success","src":"ijaar"},{"receipt":"39781173","amount":4000,"date":"2026-05-10","tenant":"رباح انور العريضي","prop":"عمارة سعد القحطاني","invoice":"2604039182386","contract":"10394399539","status":"success","src":"ijaar"},{"receipt":"39595052","amount":3000,"date":"2026-05-07","tenant":"عبدالله عبدالعزيز محمد الصالح","prop":"عمارة سعد القحطاني","invoice":"2601067451548","contract":"10254701620","status":"success","src":"ijaar"},{"receipt":"39508958","amount":3000,"date":"2026-05-05","tenant":"محمود اسماعيل شمس اسماعيل","prop":"عمارة سعد القحطاني","invoice":"2602197812109","contract":"10344459823","status":"success","src":"ijaar"},{"receipt":"39427953","amount":3000,"date":"2026-05-05","tenant":"مصطفى محمد نجيب محمد","prop":"عمارة سعد القحطاني","invoice":"2602198223565","contract":"10097654320","status":"success","src":"ijaar"},{"receipt":"39304442","amount":2100,"date":"2026-05-03","tenant":"شذى شيخ الدين محمد عبد القادر","prop":"عمارة سعد القحطاني","invoice":"2505208571656","contract":"10519396734","status":"success","src":"ijaar"},{"receipt":"39251009","amount":3000,"date":"2026-05-01","tenant":"محمد احمد كمال عوض","prop":"عمارة سعد القحطاني","invoice":"2509098392450","contract":"10933010966","status":"success","src":"ijaar"},{"receipt":"39227881","amount":3000,"date":"2026-04-30","tenant":"طيف نايف بن فهد الدعجانى","prop":"عمارة سعد القحطاني","invoice":"2512242019286","contract":"10333756712","status":"success","src":"ijaar"},{"receipt":"39147353","amount":3000,"date":"2026-04-29","tenant":"YUSUF - - MASOOD","prop":"عمارة سعد القحطاني","invoice":"2512126485080","contract":"10992605667","status":"success","src":"ijaar"},{"receipt":"39054099","amount":4000,"date":"2026-04-27","tenant":"محمد رضا محمد زهران","prop":"عمارة سعد القحطاني","invoice":"2601288950798","contract":"10823753573","status":"success","src":"ijaar"},{"receipt":"38887240","amount":4000,"date":"2026-04-21","tenant":"AHAMED ASLAM MOHAMED HUSSAIN","prop":"عمارة سعد القحطاني","invoice":"2602040669325","contract":"10907692408","status":"success","src":"ijaar"},{"receipt":"38789663","amount":4200,"date":"2026-04-19","tenant":"ميس جمعه علي ابو شاويش","prop":"عمارة سعد القحطاني","invoice":"2602261775002","contract":"10151312599","status":"success","src":"ijaar"},{"receipt":"38715779","amount":3000,"date":"2026-04-16","tenant":"مصطفى جمال الدين محمد الشريف","prop":"عمارة سعد القحطاني","invoice":"2601156773966","contract":"10866535373","status":"success","src":"ijaar"},{"receipt":"38698692","amount":4000,"date":"2026-04-15","tenant":"خالد اشرف محمد ابو المجد","prop":"عمارة سعد القحطاني","invoice":"2511052900737","contract":"10047901775","status":"success","src":"ijaar"},{"receipt":"38697172","amount":2975,"date":"2026-04-14","tenant":"عبدالمحسن محمد بن علي الراشد","prop":"عمارة سعد القحطاني","invoice":"2602173107214","contract":"10733264079","status":"success","src":"ijaar"},{"receipt":"38613225","amount":3000,"date":"2026-04-12","tenant":"عبدالملك خالد على الشهرى","prop":"عمارة سعد القحطاني","invoice":"2512249381987","contract":"10957604932","status":"success","src":"ijaar"},{"receipt":"38418035","amount":4000,"date":"2026-04-07","tenant":"محمد ابراهيم محمد النشار","prop":"عمارة سعد القحطاني","invoice":"2602020060770","contract":"10013634542","status":"success","src":"ijaar"},{"receipt":"38413890","amount":3000,"date":"2026-04-07","tenant":"عبدالله عبدالعزيز محمد الصالح","prop":"عمارة سعد القحطاني","invoice":"2601067451548","contract":"10254701620","status":"success","src":"ijaar"},{"receipt":"38369313","amount":4000,"date":"2026-04-05","tenant":"رباح انور العريضي","prop":"عمارة سعد القحطاني","invoice":"2604039182386","contract":"10394399539","status":"success","src":"ijaar"},{"receipt":"38330570","amount":3000,"date":"2026-04-05","tenant":"محمد احمد كمال عوض","prop":"عمارة سعد القحطاني","invoice":"2509098392450","contract":"10933010966","status":"success","src":"ijaar"},{"receipt":"38296463","amount":3000,"date":"2026-04-04","tenant":"محمود اسماعيل شمس اسماعيل","prop":"عمارة سعد القحطاني","invoice":"2602197812109","contract":"10344459823","status":"success","src":"ijaar"},{"receipt":"38293668","amount":40250,"date":"2026-04-07","tenant":"عائشه سعيد مسعود القحطاني","prop":"سعيد بن مزهر","invoice":"2510082201445","contract":"20741951685","status":"success","src":"ijaar"},{"receipt":"38245101","amount":92000,"date":"2026-04-04","tenant":"خوله سالم ثابت القحطاني","prop":"سعيد بن مزهر","invoice":"2501157733895","contract":"20826037119","status":"success","src":"ijaar"},{"receipt":"38230627","amount":9250,"date":"2026-04-04","tenant":"سلمان هلال هلال الثبيتي","prop":"شقة سعد القحطاني","invoice":"2506173489325","contract":"10102876829","status":"success","src":"ijaar"},{"receipt":"38086255","amount":3000,"date":"2026-04-02","tenant":"مصطفى محمد نجيب محمد","prop":"عمارة سعد القحطاني","invoice":"2602198223565","contract":"10097654320","status":"success","src":"ijaar"},{"receipt":"38027232","amount":3000,"date":"2026-03-30","tenant":"طيف نايف بن فهد الدعجانى","prop":"عمارة سعد القحطاني","invoice":"2512242019286","contract":"10333756712","status":"success","src":"ijaar"},{"receipt":"37982896","amount":2100,"date":"2026-03-30","tenant":"شذى شيخ الدين محمد عبد القادر","prop":"عمارة سعد القحطاني","invoice":"2505208571656","contract":"10519396734","status":"success","src":"ijaar"},{"receipt":"37937705","amount":3000,"date":"2026-03-29","tenant":"YUSUF - - MASOOD","prop":"عمارة سعد القحطاني","invoice":"2512126485080","contract":"10992605667","status":"success","src":"ijaar"},{"receipt":"37930238","amount":4000,"date":"2026-03-29","tenant":"محمد رضا محمد زهران","prop":"عمارة سعد القحطاني","invoice":"2601288950798","contract":"10823753573","status":"success","src":"ijaar"},{"receipt":"37791713","amount":4000,"date":"2026-03-24","tenant":"عادل محمد حسن راضى","prop":"عمارة سعد القحطاني","invoice":"2601264823870","contract":"10575508781","status":"success","src":"ijaar"},{"receipt":"37721042","amount":4200,"date":"2026-03-17","tenant":"ميس جمعه علي ابو شاويش","prop":"عمارة سعد القحطاني","invoice":"2602261775002","contract":"10151312599","status":"success","src":"ijaar"},{"receipt":"37718466","amount":3000,"date":"2026-03-17","tenant":"SEYFETTIN CEYHAN","prop":"عمارة سعد القحطاني","invoice":"2505159247040","contract":"10305776362","status":"success","src":"ijaar"},{"receipt":"37713731","amount":4000,"date":"2026-03-17","tenant":"AHAMED ASLAM MOHAMED HUSSAIN","prop":"عمارة سعد القحطاني","invoice":"2602040669325","contract":"10907692408","status":"success","src":"ijaar"},{"receipt":"37712456","amount":2975,"date":"2026-03-17","tenant":"عبدالمحسن محمد بن علي الراشد","prop":"عمارة سعد القحطاني","invoice":"2602173107214","contract":"10733264079","status":"success","src":"ijaar"},{"receipt":"37636270","amount":4000,"date":"2026-03-16","tenant":"خالد اشرف محمد ابو المجد","prop":"عمارة سعد القحطاني","invoice":"2511052900737","contract":"10047901775","status":"success","src":"ijaar"},{"receipt":"37476712","amount":3000,"date":"2026-03-10","tenant":"مصطفى جمال الدين محمد الشريف","prop":"عمارة سعد القحطاني","invoice":"2601156773966","contract":"10866535373","status":"success","src":"ijaar"},{"receipt":"37454108","amount":3000,"date":"2026-03-08","tenant":"عبدالملك خالد على الشهرى","prop":"عمارة سعد القحطاني","invoice":"2512249381987","contract":"10957604932","status":"success","src":"ijaar"},{"receipt":"37450671","amount":3000,"date":"2026-03-08","tenant":"محمود اسماعيل شمس اسماعيل","prop":"عمارة سعد القحطاني","invoice":"2505020097242","contract":"10344459823","status":"success","src":"ijaar"},{"receipt":"37443996","amount":3000,"date":"2026-03-08","tenant":"محمد احمد كمال عوض","prop":"عمارة سعد القحطاني","invoice":"2509098392450","contract":"10933010966","status":"success","src":"ijaar"},{"receipt":"37331143","amount":3000,"date":"2026-03-04","tenant":"عبدالله عبدالعزيز محمد الصالح","prop":"عمارة سعد القحطاني","invoice":"2601067451548","contract":"10254701620","status":"success","src":"ijaar"},{"receipt":"37222509","amount":4000,"date":"2026-03-06","tenant":"محمد ابراهيم محمد النشار","prop":"عمارة سعد القحطاني","invoice":"2602020060770","contract":"10013634542","status":"success","src":"ijaar"},{"receipt":"37122872","amount":2100,"date":"2026-03-06","tenant":"شذى شيخ الدين محمد عبد القادر","prop":"عمارة سعد القحطاني","invoice":"2505208571656","contract":"10519396734","status":"success","src":"ijaar"},{"receipt":"37080317","amount":3000,"date":"2026-03-03","tenant":"مصطفى محمد نجيب محمد","prop":"عمارة سعد القحطاني","invoice":"2602198223565","contract":"10097654320","status":"success","src":"ijaar"},{"receipt":"37045972","amount":3000,"date":"2026-03-01","tenant":"طيف نايف بن فهد الدعجانى","prop":"عمارة سعد القحطاني","invoice":"2512242019286","contract":"10333756712","status":"success","src":"ijaar"},{"receipt":"37009021","amount":4000,"date":"2026-02-28","tenant":"خالد اشرف محمد ابو المجد","prop":"عمارة سعد القحطاني","invoice":"2511052900737","contract":"10047901775","status":"success","src":"ijaar"},{"receipt":"37009015","amount":4000,"date":"2026-02-28","tenant":"AHAMED ASLAM MOHAMED HUSSAIN","prop":"عمارة سعد القحطاني","invoice":"2602040669325","contract":"10907692408","status":"success","src":"ijaar"},{"receipt":"37005186","amount":3000,"date":"2026-02-28","tenant":"YUSUF - - MASOOD","prop":"عمارة سعد القحطاني","invoice":"2512126485080","contract":"10992605667","status":"success","src":"ijaar"},{"receipt":"36949266","amount":4000,"date":"2026-02-28","tenant":"محمد رضا محمد زهران","prop":"عمارة سعد القحطاني","invoice":"2601288950798","contract":"10823753573","status":"success","src":"ijaar"},{"receipt":"36868458","amount":4000,"date":"2026-02-25","tenant":"عادل محمد حسن راضى","prop":"عمارة سعد القحطاني","invoice":"2601264823870","contract":"10575508781","status":"success","src":"ijaar"},{"receipt":"36757122","amount":4000,"date":"2026-02-24","tenant":"خالد اشرف محمد ابو المجد","prop":"عمارة سعد القحطاني","invoice":"2511052900737","contract":"10047901775","status":"success","src":"ijaar"},{"receipt":"36675802","amount":3000,"date":"2026-02-18","tenant":"مصطفى جمال الدين محمد الشريف","prop":"عمارة سعد القحطاني","invoice":"2601156773966","contract":"10866535373","status":"success","src":"ijaar"},{"receipt":"36654122","amount":2975,"date":"2026-02-17","tenant":"عبدالمحسن محمد بن علي الراشد","prop":"عمارة سعد القحطاني","invoice":"2602173107214","contract":"10733264079","status":"success","src":"ijaar"},{"receipt":"36584187","amount":3000,"date":"2026-02-15","tenant":"SEYFETTIN CEYHAN","prop":"عمارة سعد القحطاني","invoice":"2505159247040","contract":"10305776362","status":"success","src":"ijaar"},{"receipt":"36476227","amount":3000,"date":"2026-02-11","tenant":"عبدالله عبدالعزيز محمد الصالح","prop":"عمارة سعد القحطاني","invoice":"2601067451548","contract":"10254701620","status":"success","src":"ijaar"},{"receipt":"36413764","amount":3000,"date":"2026-02-10","tenant":"عبدالملك خالد على الشهرى","prop":"عمارة سعد القحطاني","invoice":"2512249381987","contract":"10957604932","status":"success","src":"ijaar"},{"receipt":"36375307","amount":3000,"date":"2026-02-09","tenant":"محمود اسماعيل شمس اسماعيل","prop":"عمارة سعد القحطاني","invoice":"2505020097242","contract":"10344459823","status":"success","src":"ijaar"},{"receipt":"36224976","amount":3000,"date":"2026-02-05","tenant":"محمد احمد كمال عوض","prop":"عمارة سعد القحطاني","invoice":"2509098392450","contract":"10933010966","status":"success","src":"ijaar"},{"receipt":"36092574","amount":3000,"date":"2026-02-04","tenant":"طيف نايف بن فهد الدعجانى","prop":"عمارة سعد القحطاني","invoice":"2512242019286","contract":"10333756712","status":"success","src":"ijaar"},{"receipt":"36040929","amount":4000,"date":"2026-02-03","tenant":"محمد ابراهيم محمد النشار","prop":"عمارة سعد القحطاني","invoice":"2602020060770","contract":"10013634542","status":"success","src":"ijaar"},{"receipt":"35936952","amount":3000,"date":"2026-02-01","tenant":"YUSUF - - MASOOD","prop":"عمارة سعد القحطاني","invoice":"2512126485080","contract":"10992605667","status":"success","src":"ijaar"},{"receipt":"35864380","amount":3000,"date":"2026-02-02","tenant":"مصطفى محمد نجيب محمد","prop":"عمارة سعد القحطاني","invoice":"2505022518143","contract":"10097654320","status":"success","src":"ijaar"},{"receipt":"35850752","amount":3000,"date":"2026-01-31","tenant":"احمد فوزي محمد عبداللطيف","prop":"عمارة سعد القحطاني","invoice":"2601056525018","contract":"10363686295","status":"success","src":"ijaar"},{"receipt":"35814181","amount":2100,"date":"2026-01-30","tenant":"شذى شيخ الدين محمد عبد القادر","prop":"عمارة سعد القحطاني","invoice":"2505208571656","contract":"10519396734","status":"success","src":"ijaar"},{"receipt":"35747727","amount":4000,"date":"2026-01-28","tenant":"محمد رضا محمد زهران","prop":"عمارة سعد القحطاني","invoice":"2601288950798","contract":"10823753573","status":"success","src":"ijaar"},{"receipt":"35629656","amount":4000,"date":"2026-01-25","tenant":"عادل محمد حسن راضى","prop":"عمارة سعد القحطاني","invoice":"2601264823870","contract":"10575508781","status":"success","src":"ijaar"},{"receipt":"35629656","amount":4000,"date":"2026-01-27","tenant":"عادل محمد حسن راضى","prop":"عمارة سعد القحطاني","invoice":"2601264823870","contract":"10575508781","status":"success","src":"ijaar"},{"receipt":"35410531","amount":4200,"date":"2026-01-19","tenant":"ميس جمعه علي ابو شاويش","prop":"عمارة سعد القحطاني","invoice":"2505022492174","contract":"10151312599","status":"success","src":"ijaar"},{"receipt":"35406027","amount":3000,"date":"2026-01-18","tenant":"محمود اسماعيل شمس اسماعيل","prop":"عمارة سعد القحطاني","invoice":"2505020097242","contract":"10344459823","status":"success","src":"ijaar"},{"receipt":"35395425","amount":3000,"date":"2026-01-18","tenant":"مصطفى جمال الدين محمد الشريف","prop":"عمارة سعد القحطاني","invoice":"2601156773966","contract":"10866535373","status":"success","src":"ijaar"},{"receipt":"35384775","amount":3000,"date":"2026-01-16","tenant":"SEYFETTIN CEYHAN","prop":"عمارة سعد القحطاني","invoice":"2505159247040","contract":"10305776362","status":"success","src":"ijaar"},{"receipt":"35384775","amount":3000,"date":"2026-01-18","tenant":"SEYFETTIN CEYHAN","prop":"عمارة سعد القحطاني","invoice":"2505159247040","contract":"10305776362","status":"success","src":"ijaar"},{"receipt":"35312575","amount":18500,"date":"2026-01-15","tenant":"عبدالرحمن علي حسين الحارثي","prop":"شقة سعد القحطاني 2","invoice":"2506171065369","contract":"10899271407","status":"success","src":"ijaar"},{"receipt":"35304694","amount":120750,"date":"2026-01-15","tenant":"عبدالعزيز علي محمد القحطاني","prop":"سعيد بن مزهر","invoice":"2301092779255","contract":"20312098610","status":"success","src":"ijaar"},{"receipt":"35209336","amount":3000,"date":"2026-01-12","tenant":"عبدالملك خالد على الشهرى","prop":"عمارة سعد القحطاني","invoice":"2512249381987","contract":"10957604932","status":"success","src":"ijaar"},{"receipt":"35156693","amount":3000,"date":"2026-01-11","tenant":"SHOAIB ALI MUHAMMAD INAYAT","prop":"عمارة سعد القحطاني","invoice":"2601093818476","contract":"10535255527","status":"success","src":"ijaar"},{"receipt":"35121904","amount":3000,"date":"2026-01-08","tenant":"عبدالله عبدالعزيز محمد الصالح","prop":"عمارة سعد القحطاني","invoice":"2601067451548","contract":"10254701620","status":"success","src":"ijaar"},{"receipt":"35121904","amount":3000,"date":"2026-01-11","tenant":"عبدالله عبدالعزيز محمد الصالح","prop":"عمارة سعد القحطاني","invoice":"2601067451548","contract":"10254701620","status":"success","src":"ijaar"},{"receipt":"34955334","amount":3000,"date":"2026-01-06","tenant":"احمد فوزي محمد عبداللطيف","prop":"عمارة سعد القحطاني","invoice":"2601056525018","contract":"10363686295","status":"success","src":"ijaar"},{"receipt":"34858051","amount":3000,"date":"2026-01-04","tenant":"محمد احمد كمال عوض","prop":"عمارة سعد القحطاني","invoice":"2509098392450","contract":"10933010966","status":"success","src":"ijaar"},{"receipt":"34796041","amount":9250,"date":"2026-01-04","tenant":"سلمان هلال هلال الثبيتي","prop":"شقة سعد القحطاني","invoice":"2506173489325","contract":"10102876829","status":"success","src":"ijaar"},{"receipt":"34716429","amount":4000,"date":"2026-01-03","tenant":"ZIKRIA HAMEED ABDUL HAMEED","prop":"عمارة سعد القحطاني","invoice":"2511051153818","contract":"10898494118","status":"success","src":"ijaar"},{"receipt":"34714279","amount":4000,"date":"2026-01-03","tenant":"خالد اشرف محمد ابو المجد","prop":"عمارة سعد القحطاني","invoice":"2511052900737","contract":"10047901775","status":"success","src":"ijaar"},{"receipt":"34685271","amount":3000,"date":"2025-12-31","tenant":"YUSUF - - MASOOD","prop":"عمارة سعد القحطاني","invoice":"2512126485080","contract":"10992605667","status":"success","src":"ijaar"},{"receipt":"34627097","amount":3000,"date":"2025-12-31","tenant":"طيف نايف بن فهد الدعجانى","prop":"عمارة سعد القحطاني","invoice":"2512242019286","contract":"10333756712","status":"success","src":"ijaar"},{"receipt":"34595652","amount":3000,"date":"2025-12-31","tenant":"مصطفى محمد نجيب محمد","prop":"عمارة سعد القحطاني","invoice":"2505022518143","contract":"10097654320","status":"success","src":"ijaar"},{"receipt":"34551734","amount":3000,"date":"2025-12-31","tenant":"مصطفى جمال الدين محمد الشريف","prop":"عمارة سعد القحطاني","invoice":"2505023850976","contract":"10866535373","status":"success","src":"ijaar"},{"receipt":"34550702","amount":2100,"date":"2025-12-31","tenant":"شذى شيخ الدين محمد عبد القادر","prop":"عمارة سعد القحطاني","invoice":"2505208571656","contract":"10519396734","status":"success","src":"ijaar"},{"receipt":"34374172","amount":4000,"date":"2025-12-25","tenant":"عادل محمد حسن راضى","prop":"عمارة سعد القحطاني","invoice":"2510278432179","contract":"10575508781","status":"success","src":"ijaar"},{"receipt":"34374172","amount":4000,"date":"2025-12-25","tenant":"عادل محمد حسن راضى","prop":"عمارة سعد القحطاني","invoice":"2510278432179","contract":"10575508781","status":"success","src":"ijaar"},{"receipt":"34374172","amount":4000,"date":"2025-12-25","tenant":"عادل محمد حسن راضى","prop":"عمارة سعد القحطاني","invoice":"2510278432179","contract":"10575508781","status":"success","src":"ijaar"},{"receipt":"34303665","amount":4000,"date":"2025-12-24","tenant":"صلاح احمد ابراهيم متولى","prop":"عمارة سعد القحطاني","invoice":"2508204063913","contract":"10686431832","status":"success","src":"ijaar"},{"receipt":"34168728","amount":4200,"date":"2025-12-17","tenant":"ميس جمعه علي ابو شاويش","prop":"عمارة سعد القحطاني","invoice":"2505022492174","contract":"10151312599","status":"success","src":"ijaar"},{"receipt":"34164494","amount":3000,"date":"2025-12-17","tenant":"عبدالملك خالد على الشهرى","prop":"عمارة سعد القحطاني","invoice":"2505024811130","contract":"10957604932","status":"success","src":"ijaar"},{"receipt":"34148640","amount":46000,"date":"2025-12-17","tenant":"علي محمد ابن سعد القحطاني","prop":"سعيد بن مزهر","invoice":"2412129787423","contract":"20061857216","status":"success","src":"ijaar"},{"receipt":"34106046","amount":3000,"date":"2025-12-15","tenant":"SEYFETTIN CEYHAN","prop":"عمارة سعد القحطاني","invoice":"2505159247040","contract":"10305776362","status":"success","src":"ijaar"},{"receipt":"34104187","amount":4000,"date":"2025-12-15","tenant":"رامى احمد كمال حسنين","prop":"عمارة سعد القحطاني","invoice":"2505026820482","contract":"10049153303","status":"success","src":"ijaar"},{"receipt":"34080412","amount":4000,"date":"2025-12-14","tenant":"MEHMET EMIN METIN","prop":"عمارة سعد القحطاني","invoice":"2505022404926","contract":"10007236323","status":"success","src":"ijaar"},{"receipt":"33960863","amount":20000,"date":"2025-12-10","tenant":"حسان ثابت يحي القحطاني","prop":"سعيد بن مزهر","invoice":"2306278761271","contract":"20641595009","status":"success","src":"ijaar"},{"receipt":"33903413","amount":3000,"date":"2025-12-08","tenant":"محمد احمد كمال عوض","prop":"عمارة سعد القحطاني","invoice":"2509098392450","contract":"10933010966","status":"success","src":"ijaar"},{"receipt":"33812415","amount":3000,"date":"2025-12-06","tenant":"عبدالله عبدالعزيز محمد الصالح","prop":"عمارة سعد القحطاني","invoice":"2505021286810","contract":"10481175504","status":"success","src":"ijaar"},{"receipt":"33804379","amount":3000,"date":"2025-12-06","tenant":"محمود اسماعيل شمس اسماعيل","prop":"عمارة سعد القحطاني","invoice":"2505020097242","contract":"10344459823","status":"success","src":"ijaar"},{"receipt":"33783896","amount":4000,"date":"2025-12-04","tenant":"AHAMED ASLAM MOHAMED HUSSAIN","prop":"عمارة سعد القحطاني","invoice":"2508063551031","contract":"10907692408","status":"success","src":"ijaar"},{"receipt":"33761736","amount":3000,"date":"2025-12-04","tenant":"شعبان ابراهيم محمود الشترى","prop":"عمارة سعد القحطاني","invoice":"2509307942943","contract":"10261199832","status":"success","src":"ijaar"},{"receipt":"33519506","amount":30000,"date":"2025-12-02","tenant":"HASSAN AHMED","prop":"سعد القحطاني المونسيه","invoice":"2505191230501","contract":"10428697770","status":"success","src":"ijaar"},{"receipt":"33488940","amount":2100,"date":"2025-11-30","tenant":"شذى شيخ الدين محمد عبد القادر","prop":"عمارة سعد القحطاني","invoice":"2505208571656","contract":"10519396734","status":"success","src":"ijaar"},{"receipt":"33467164","amount":3000,"date":"2025-11-30","tenant":"طيف نايف بن فهد الدعجانى","prop":"عمارة سعد القحطاني","invoice":"2505029596512","contract":"10333756712","status":"success","src":"ijaar"},{"receipt":"33442553","amount":3000,"date":"2025-11-30","tenant":"محمد غريب طه نصر","prop":"عمارة سعد القحطاني","invoice":"2505021127708","contract":"10377439250","status":"success","src":"ijaar"},{"receipt":"33434794","amount":3000,"date":"2025-12-02","tenant":"مصطفى محمد نجيب محمد","prop":"عمارة سعد القحطاني","invoice":"2505022518143","contract":"10097654320","status":"success","src":"ijaar"},{"receipt":"33303604","amount":4000,"date":"2025-11-25","tenant":"عادل محمد حسن راضى","prop":"عمارة سعد القحطاني","invoice":"2510278432179","contract":"10575508781","status":"success","src":"ijaar"},{"receipt":"33251304","amount":4000,"date":"2025-11-24","tenant":"صلاح احمد ابراهيم متولى","prop":"عمارة سعد القحطاني","invoice":"2508204063913","contract":"10686431832","status":"success","src":"ijaar"},{"receipt":"33250495","amount":3000,"date":"2025-11-23","tenant":"مصطفى جمال الدين محمد الشريف","prop":"عمارة سعد القحطاني","invoice":"2505023850976","contract":"10866535373","status":"success","src":"ijaar"},{"receipt":"33116931","amount":3000,"date":"2025-11-17","tenant":"SEYFETTIN CEYHAN","prop":"عمارة سعد القحطاني","invoice":"2505159247040","contract":"10305776362","status":"success","src":"ijaar"},{"receipt":"33116367","amount":4200,"date":"2025-11-17","tenant":"ميس جمعه علي ابو شاويش","prop":"عمارة سعد القحطاني","invoice":"2505022492174","contract":"10151312599","status":"success","src":"ijaar"},{"receipt":"33083783","amount":3000,"date":"2025-11-16","tenant":"عبدالملك خالد على الشهرى","prop":"عمارة سعد القحطاني","invoice":"2505024811130","contract":"10957604932","status":"success","src":"ijaar"},{"receipt":"33036328","amount":4000,"date":"2025-11-13","tenant":"MEHMET EMIN METIN","prop":"عمارة سعد القحطاني","invoice":"2505022404926","contract":"10007236323","status":"success","src":"ijaar"},{"receipt":"32916717","amount":4000,"date":"2025-11-09","tenant":"AHAMED ASLAM MOHAMED HUSSAIN","prop":"عمارة سعد القحطاني","invoice":"2508063551031","contract":"10907692408","status":"success","src":"ijaar"},{"receipt":"32895283","amount":3000,"date":"2025-11-09","tenant":"عبدالله عبدالعزيز محمد الصالح","prop":"عمارة سعد القحطاني","invoice":"2505021286810","contract":"10481175504","status":"success","src":"ijaar"},{"receipt":"32861725","amount":4000,"date":"2025-11-10","tenant":"ZIKRIA HAMEED ABDUL HAMEED","prop":"عمارة سعد القحطاني","invoice":"2511051153818","contract":"10898494118","status":"success","src":"ijaar"},{"receipt":"32860139","amount":3200,"date":"2025-11-08","tenant":"جمال كميل حمزه","prop":"عمارة سعد القحطاني","invoice":"2505052205700","contract":"10350460091","status":"success","src":"ijaar"},{"receipt":"32856232","amount":3000,"date":"2025-11-08","tenant":"شعبان ابراهيم محمود الشترى","prop":"عمارة سعد القحطاني","invoice":"2509307942943","contract":"10261199832","status":"success","src":"ijaar"},{"receipt":"32853904","amount":4000,"date":"2025-11-06","tenant":"رامى احمد كمال حسنين","prop":"عمارة سعد القحطاني","invoice":"2505026820482","contract":"10049153303","status":"success","src":"ijaar"},{"receipt":"32834268","amount":4000,"date":"2025-11-08","tenant":"خالد اشرف محمد ابو المجد","prop":"عمارة سعد القحطاني","invoice":"2511052900737","contract":"10047901775","status":"success","src":"ijaar"},{"receipt":"32819605","amount":3000,"date":"2025-11-06","tenant":"محمد احمد كمال عوض","prop":"عمارة سعد القحطاني","invoice":"2509098392450","contract":"10933010966","status":"success","src":"ijaar"},{"receipt":"32810936","amount":3000,"date":"2025-11-06","tenant":"طيف نايف بن فهد الدعجانى","prop":"عمارة سعد القحطاني","invoice":"2505029596512","contract":"10333756712","status":"success","src":"ijaar"},{"receipt":"32784601","amount":3000,"date":"2025-11-06","tenant":"محمود اسماعيل شمس اسماعيل","prop":"عمارة سعد القحطاني","invoice":"2505020097242","contract":"10344459823","status":"success","src":"ijaar"},{"receipt":"32685698","amount":3000,"date":"2025-11-04","tenant":"ابراهيم كامل عبد المنعم عطيه","prop":"عمارة سعد القحطاني","invoice":"2508298038007","contract":"10359836368","status":"success","src":"ijaar"},{"receipt":"32633015","amount":4000,"date":"2025-11-02","tenant":"معتز محمد احمد خضر","prop":"عمارة سعد القحطاني","invoice":"2510012092134","contract":"10253426176","status":"success","src":"ijaar"},{"receipt":"32511991","amount":4000,"date":"2025-11-04","tenant":"صلاح احمد ابراهيم متولى","prop":"عمارة سعد القحطاني","invoice":"2508204063913","contract":"10686431832","status":"success","src":"ijaar"},{"receipt":"32462137","amount":3000,"date":"2025-11-01","tenant":"مصطفى محمد نجيب محمد","prop":"عمارة سعد القحطاني","invoice":"2505022518143","contract":"10097654320","status":"success","src":"ijaar"},{"receipt":"32436709","amount":2100,"date":"2025-10-29","tenant":"شذى شيخ الدين محمد عبد القادر","prop":"عمارة سعد القحطاني","invoice":"2505208571656","contract":"10519396734","status":"success","src":"ijaar"},{"receipt":"32436612","amount":3000,"date":"2025-10-29","tenant":"محمد غريب طه نصر","prop":"عمارة سعد القحطاني","invoice":"2505021127708","contract":"10377439250","status":"success","src":"ijaar"},{"receipt":"32306933","amount":4000,"date":"2025-10-27","tenant":"عادل محمد حسن راضى","prop":"عمارة سعد القحطاني","invoice":"2510278432179","contract":"10575508781","status":"success","src":"ijaar"},{"receipt":"32165461","amount":3000,"date":"2025-10-21","tenant":"عبدالله عبدالعزيز محمد الصالح","prop":"عمارة سعد القحطاني","invoice":"2505021286810","contract":"10481175504","status":"success","src":"ijaar"},{"receipt":"32132810","amount":4000,"date":"2025-10-19","tenant":"رامى احمد كمال حسنين","prop":"عمارة سعد القحطاني","invoice":"2505026820482","contract":"10049153303","status":"success","src":"ijaar"},{"receipt":"32089298","amount":4200,"date":"2025-10-17","tenant":"ميس جمعه علي ابو شاويش","prop":"عمارة سعد القحطاني","invoice":"2505022492174","contract":"10151312599","status":"success","src":"ijaar"},{"receipt":"32076093","amount":3000,"date":"2025-10-16","tenant":"عبدالملك خالد على الشهرى","prop":"عمارة سعد القحطاني","invoice":"2505024811130","contract":"10957604932","status":"success","src":"ijaar"},{"receipt":"32075623","amount":3000,"date":"2025-10-16","tenant":"SEYFETTIN CEYHAN","prop":"عمارة سعد القحطاني","invoice":"2505159247040","contract":"10305776362","status":"success","src":"ijaar"},{"receipt":"32008067","amount":4000,"date":"2025-10-14","tenant":"MEHMET EMIN METIN","prop":"عمارة سعد القحطاني","invoice":"2505022404926","contract":"10007236323","status":"success","src":"ijaar"},{"receipt":"31954092","amount":3000,"date":"2025-10-13","tenant":"مصطفى جمال الدين محمد الشريف","prop":"عمارة سعد القحطاني","invoice":"2505023850976","contract":"10866535373","status":"success","src":"ijaar"},{"receipt":"31916334","amount":40250,"date":"2025-10-14","tenant":"عائشه سعيد مسعود القحطاني","prop":"سعيد بن مزهر","invoice":"2510082201445","contract":"20741951685","status":"success","src":"ijaar"},{"receipt":"31842864","amount":4000,"date":"2025-10-08","tenant":"AHAMED ASLAM MOHAMED HUSSAIN","prop":"عمارة سعد القحطاني","invoice":"2508063551031","contract":"10907692408","status":"success","src":"ijaar"},{"receipt":"31760209","amount":3000,"date":"2025-10-06","tenant":"محمود اسماعيل شمس اسماعيل","prop":"عمارة سعد القحطاني","invoice":"2505020097242","contract":"10344459823","status":"success","src":"ijaar"},{"receipt":"31756412","amount":3000,"date":"2025-10-06","tenant":"محمد احمد كمال عوض","prop":"عمارة سعد القحطاني","invoice":"2509098392450","contract":"10933010966","status":"success","src":"ijaar"},{"receipt":"31696890","amount":3200,"date":"2025-10-05","tenant":"جمال كميل حمزه","prop":"عمارة سعد القحطاني","invoice":"2505052205700","contract":"10350460091","status":"success","src":"ijaar"},{"receipt":"31650809","amount":3000,"date":"2025-10-04","tenant":"ابراهيم كامل عبد المنعم عطيه","prop":"عمارة سعد القحطاني","invoice":"2508298038007","contract":"10359836368","status":"success","src":"ijaar"},{"receipt":"31627972","amount":3000,"date":"2025-10-05","tenant":"مصطفى محمد نجيب محمد","prop":"عمارة سعد القحطاني","invoice":"2505022518143","contract":"10097654320","status":"success","src":"ijaar"},{"receipt":"31600370","amount":3000,"date":"2025-10-02","tenant":"شعبان ابراهيم محمود الشترى","prop":"عمارة سعد القحطاني","invoice":"2509307942943","contract":"10261199832","status":"success","src":"ijaar"},{"receipt":"31597316","amount":4000,"date":"2025-10-02","tenant":"معتز محمد احمد خضر","prop":"عمارة سعد القحطاني","invoice":"2510012092134","contract":"10253426176","status":"success","src":"ijaar"},{"receipt":"31485000","amount":3000,"date":"2025-10-01","tenant":"محمد غريب طه نصر","prop":"عمارة سعد القحطاني","invoice":"2505021127708","contract":"10377439250","status":"success","src":"ijaar"},{"receipt":"31474605","amount":2100,"date":"2025-10-01","tenant":"شذى شيخ الدين محمد عبد القادر","prop":"عمارة سعد القحطاني","invoice":"2505208571656","contract":"10519396734","status":"success","src":"ijaar"},{"receipt":"31422293","amount":3000,"date":"2025-09-30","tenant":"طيف نايف بن فهد الدعجانى","prop":"عمارة سعد القحطاني","invoice":"2505029596512","contract":"10333756712","status":"success","src":"ijaar"},{"receipt":"31324755","amount":4000,"date":"2025-09-30","tenant":"نهيان سلطان سعيد النيادى","prop":"عمارة سعد القحطاني","invoice":"2507245322651","contract":"10075266217","status":"success","src":"ijaar"},{"receipt":"31299926","amount":9250,"date":"2025-09-27","tenant":"سلمان هلال هلال الثبيتي","prop":"شقة سعد القحطاني","invoice":"2506173489325","contract":"10102876829","status":"success","src":"ijaar"},{"receipt":"31271158","amount":4000,"date":"2025-09-25","tenant":"صلاح احمد ابراهيم متولى","prop":"عمارة سعد القحطاني","invoice":"2508204063913","contract":"10686431832","status":"success","src":"ijaar"},{"receipt":"31266252","amount":4000,"date":"2025-09-24","tenant":"عادل محمد حسن راضى","prop":"عمارة سعد القحطاني","invoice":"2507255920950","contract":"10293332128","status":"success","src":"ijaar"},{"receipt":"31244757","amount":3000,"date":"2025-09-24","tenant":"محمد محمد على طافش","prop":"عمارة سعد القحطاني","invoice":"2507213985127","contract":"10401323934","status":"success","src":"ijaar"},{"receipt":"31141020","amount":4000,"date":"2025-09-18","tenant":"AHAMED ASLAM MOHAMED HUSSAIN","prop":"عمارة سعد القحطاني","invoice":"2508063551031","contract":"10907692408","status":"success","src":"ijaar"},{"receipt":"31115810","amount":4200,"date":"2025-09-17","tenant":"ميس جمعه علي ابو شاويش","prop":"عمارة سعد القحطاني","invoice":"2505022492174","contract":"10151312599","status":"success","src":"ijaar"},{"receipt":"31106468","amount":3000,"date":"2025-09-16","tenant":"SEYFETTIN CEYHAN","prop":"عمارة سعد القحطاني","invoice":"2505159247040","contract":"10305776362","status":"success","src":"ijaar"},{"receipt":"31086503","amount":4000,"date":"2025-09-16","tenant":"MEHMET EMIN METIN","prop":"عمارة سعد القحطاني","invoice":"2505022404926","contract":"10007236323","status":"success","src":"ijaar"},{"receipt":"31033719","amount":5000,"date":"2025-09-14","tenant":"محمد سالم احمد برديس","prop":"عمارة سعد القحطاني","invoice":"2508116025826","contract":"10797535053","status":"success","src":"ijaar"},{"receipt":"30965535","amount":3000,"date":"2025-09-11","tenant":"عبدالله عبدالعزيز محمد الصالح","prop":"عمارة سعد القحطاني","invoice":"2505021286810","contract":"10481175504","status":"success","src":"ijaar"},{"receipt":"30930897","amount":3000,"date":"2025-09-10","tenant":"مصطفى جمال الدين محمد الشريف","prop":"عمارة سعد القحطاني","invoice":"2505023850976","contract":"10866535373","status":"success","src":"ijaar"},{"receipt":"30913341","amount":4000,"date":"2025-09-09","tenant":"رامى احمد كمال حسنين","prop":"عمارة سعد القحطاني","invoice":"2505026820482","contract":"10049153303","status":"success","src":"ijaar"},{"receipt":"30906751","amount":3000,"date":"2025-09-09","tenant":"عبدالملك خالد على الشهرى","prop":"عمارة سعد القحطاني","invoice":"2505024811130","contract":"10957604932","status":"success","src":"ijaar"},{"receipt":"30905940","amount":3000,"date":"2025-09-09","tenant":"محمد احمد كمال عوض","prop":"عمارة سعد القحطاني","invoice":"2509098392450","contract":"10933010966","status":"success","src":"ijaar"},{"receipt":"30895134","amount":4000,"date":"2025-09-09","tenant":"انطونيو بركات يمين","prop":"عمارة سعد القحطاني","invoice":"2505020703688","contract":"10681269310","status":"success","src":"ijaar"},{"receipt":"30886928","amount":3000,"date":"2025-09-09","tenant":"محمود اسماعيل شمس اسماعيل","prop":"عمارة سعد القحطاني","invoice":"2505020097242","contract":"10344459823","status":"success","src":"ijaar"},{"receipt":"30863278","amount":3000,"date":"2025-09-09","tenant":"مصطفى محمد نجيب محمد","prop":"عمارة سعد القحطاني","invoice":"2505022518143","contract":"10097654320","status":"success","src":"ijaar"},{"receipt":"30802757","amount":3000,"date":"2025-09-07","tenant":"عبد الرحمن عبد المنعم محمد عبد العليم","prop":"عمارة سعد القحطاني","invoice":"2505022449741","contract":"10531747835","status":"success","src":"ijaar"},{"receipt":"30797749","amount":20000,"date":"2025-09-07","tenant":"عبد الرحمن عبد المنعم محمد عبد العليم","prop":"عمارة سعد القحطاني","invoice":"2505022449741","contract":"10531747835","status":"success","src":"ijaar"},{"receipt":"30765690","amount":3000,"date":"2025-09-06","tenant":"ابراهيم كامل عبد المنعم عطيه","prop":"عمارة سعد القحطاني","invoice":"2508298038007","contract":"10359836368","status":"success","src":"ijaar"},{"receipt":"30622780","amount":3200,"date":"2025-09-02","tenant":"جمال كميل حمزه","prop":"عمارة سعد القحطاني","invoice":"2505052205700","contract":"10350460091","status":"success","src":"ijaar"},{"receipt":"30459354","amount":2100,"date":"2025-08-31","tenant":"شذى شيخ الدين محمد عبد القادر","prop":"عمارة سعد القحطاني","invoice":"2505208571656","contract":"10519396734","status":"success","src":"ijaar"},{"receipt":"30409339","amount":3000,"date":"2025-08-30","tenant":"طيف نايف بن فهد الدعجانى","prop":"عمارة سعد القحطاني","invoice":"2505029596512","contract":"10333756712","status":"success","src":"ijaar"},{"receipt":"30400291","amount":3000,"date":"2025-08-30","tenant":"محمد غريب طه نصر","prop":"عمارة سعد القحطاني","invoice":"2505021127708","contract":"10377439250","status":"success","src":"ijaar"},{"receipt":"30338575","amount":4000,"date":"2025-08-31","tenant":"نهيان سلطان سعيد النيادى","prop":"عمارة سعد القحطاني","invoice":"2507245322651","contract":"10075266217","status":"success","src":"ijaar"},{"receipt":"30194320","amount":4000,"date":"2025-08-24","tenant":"محمد محمود السيد فرغلى","prop":"عمارة سعد القحطاني","invoice":"2507241950475","contract":"10458574417","status":"success","src":"ijaar"},{"receipt":"30177257","amount":3900,"date":"2025-08-24","tenant":"محمد محمد على طافش","prop":"عمارة سعد القحطاني","invoice":"2507213985127","contract":"10401323934","status":"success","src":"ijaar"},{"receipt":"30160480","amount":4000,"date":"2025-08-24","tenant":"عادل محمد حسن راضى","prop":"عمارة سعد القحطاني","invoice":"2507255920950","contract":"10293332128","status":"success","src":"ijaar"},{"receipt":"30134685","amount":3000,"date":"2025-08-26","tenant":"هاني عبد الحميد عبد العزيز حسن","prop":"عمارة سعد القحطاني","invoice":"2507210172403","contract":"10574740177","status":"success","src":"ijaar"},{"receipt":"30113139","amount":4000,"date":"2025-08-26","tenant":"صلاح احمد ابراهيم متولى","prop":"عمارة سعد القحطاني","invoice":"2508204063913","contract":"10686431832","status":"success","src":"ijaar"},{"receipt":"30058649","amount":3000,"date":"2025-08-18","tenant":"SEYFETTIN CEYHAN","prop":"عمارة سعد القحطاني","invoice":"2505159247040","contract":"10305776362","status":"success","src":"ijaar"},{"receipt":"30055508","amount":4000,"date":"2025-08-18","tenant":"MEHMET EMIN METIN","prop":"عمارة سعد القحطاني","invoice":"2505022404926","contract":"10007236323","status":"success","src":"ijaar"},{"receipt":"30033509","amount":4200,"date":"2025-08-17","tenant":"ميس جمعه علي ابو شاويش","prop":"عمارة سعد القحطاني","invoice":"2505022492174","contract":"10151312599","status":"success","src":"ijaar"},{"receipt":"30027216","amount":3000,"date":"2025-08-17","tenant":"مصطفى جمال الدين محمد الشريف","prop":"عمارة سعد القحطاني","invoice":"2505023850976","contract":"10866535373","status":"success","src":"ijaar"},{"receipt":"29921022","amount":4000,"date":"2025-08-13","tenant":"انطونيو بركات يمين","prop":"عمارة سعد القحطاني","invoice":"2505020703688","contract":"10681269310","status":"success","src":"ijaar"},{"receipt":"29882507","amount":3000,"date":"2025-08-13","tenant":"عبدالله عبدالعزيز محمد الصالح","prop":"عمارة سعد القحطاني","invoice":"2505021286810","contract":"10481175504","status":"success","src":"ijaar"},{"receipt":"29857273","amount":5000,"date":"2025-08-16","tenant":"محمد سالم احمد برديس","prop":"عمارة سعد القحطاني","invoice":"2508116025826","contract":"10797535053","status":"success","src":"ijaar"},{"receipt":"29815231","amount":3000,"date":"2025-08-11","tenant":"طيف نايف بن فهد الدعجانى","prop":"عمارة سعد القحطاني","invoice":"2505029596512","contract":"10333756712","status":"success","src":"ijaar"},{"receipt":"29772914","amount":6400,"date":"2025-08-09","tenant":"جمال كميل حمزه","prop":"عمارة سعد القحطاني","invoice":"2505052205700","contract":"10350460091","status":"success","src":"ijaar"},{"receipt":"29764307","amount":3000,"date":"2025-08-09","tenant":"محمد فؤاد عبدالغنى بخيت","prop":"عمارة سعد القحطاني","invoice":"2505022413677","contract":"10181587362","status":"success","src":"ijaar"},{"receipt":"29757448","amount":8000,"date":"2025-08-07","tenant":"AHAMED ASLAM MOHAMED HUSSAIN","prop":"عمارة سعد القحطاني","invoice":"2508063551031","contract":"10907692408","status":"success","src":"ijaar"},{"receipt":"29756891","amount":3000,"date":"2025-08-07","tenant":"عبدالملك خالد على الشهرى","prop":"عمارة سعد القحطاني","invoice":"2505024811130","contract":"10957604932","status":"success","src":"ijaar"},{"receipt":"29706283","amount":4000,"date":"2025-08-06","tenant":"رامى احمد كمال حسنين","prop":"عمارة سعد القحطاني","invoice":"2505026820482","contract":"10049153303","status":"success","src":"ijaar"},{"receipt":"29697710","amount":3000,"date":"2025-08-05","tenant":"محمد غريب طه نصر","prop":"عمارة سعد القحطاني","invoice":"2505021127708","contract":"10377439250","status":"success","src":"ijaar"},{"receipt":"29695202","amount":3000,"date":"2025-08-05","tenant":"محمود اسماعيل شمس اسماعيل","prop":"عمارة سعد القحطاني","invoice":"2505020097242","contract":"10344459823","status":"success","src":"ijaar"},{"receipt":"29645358","amount":3000,"date":"2025-08-05","tenant":"مصطفى محمد نجيب محمد","prop":"عمارة سعد القحطاني","invoice":"2505022518143","contract":"10097654320","status":"success","src":"ijaar"},{"receipt":"29504231","amount":2100,"date":"2025-08-02","tenant":"شذى شيخ الدين محمد عبد القادر","prop":"عمارة سعد القحطاني","invoice":"2505208571656","contract":"10519396734","status":"success","src":"ijaar"},{"receipt":"29326537","amount":4000,"date":"2025-07-28","tenant":"نهيان سلطان سعيد النيادى","prop":"عمارة سعد القحطاني","invoice":"2507245322651","contract":"10075266217","status":"success","src":"ijaar"},{"receipt":"29249707","amount":4000,"date":"2025-07-27","tenant":"محمد محمود السيد فرغلى","prop":"عمارة سعد القحطاني","invoice":"2507241950475","contract":"10458574417","status":"success","src":"ijaar"},{"receipt":"29235181","amount":3000,"date":"2025-07-27","tenant":"سالم محمد ابن عوضه الغامدي","prop":"عمارة سعد القحطاني","invoice":"2507269137543","contract":"10838172941","status":"success","src":"ijaar"},{"receipt":"29213361","amount":4000,"date":"2025-07-26","tenant":"عادل محمد حسن راضى","prop":"عمارة سعد القحطاني","invoice":"2507255920950","contract":"10293332128","status":"success","src":"ijaar"},{"receipt":"29121406","amount":3900,"date":"2025-07-21","tenant":"محمد محمد على طافش","prop":"عمارة سعد القحطاني","invoice":"2507213985127","contract":"10401323934","status":"success","src":"ijaar"},{"receipt":"29117804","amount":3000,"date":"2025-07-21","tenant":"هاني عبد الحميد عبد العزيز حسن","prop":"عمارة سعد القحطاني","invoice":"2507210172403","contract":"10574740177","status":"success","src":"ijaar"},{"receipt":"29083038","amount":4200,"date":"2025-07-20","tenant":"ميس جمعه علي ابو شاويش","prop":"عمارة سعد القحطاني","invoice":"2505022492174","contract":"10151312599","status":"success","src":"ijaar"},{"receipt":"29080126","amount":4000,"date":"2025-07-20","tenant":"HUSEYIN BOYRAZ","prop":"عمارة سعد القحطاني","invoice":"2505024815173","contract":"10812366020","status":"success","src":"ijaar"},{"receipt":"28995900","amount":3000,"date":"2025-07-17","tenant":"SEYFETTIN CEYHAN","prop":"عمارة سعد القحطاني","invoice":"2505159247040","contract":"10305776362","status":"success","src":"ijaar"},{"receipt":"28994498","amount":4000,"date":"2025-07-17","tenant":"MEHMET EMIN METIN","prop":"عمارة سعد القحطاني","invoice":"2505022404926","contract":"10007236323","status":"success","src":"ijaar"},{"receipt":"28955259","amount":4000,"date":"2025-07-17","tenant":"رامى احمد كمال حسنين","prop":"عمارة سعد القحطاني","invoice":"2505026820482","contract":"10049153303","status":"success","src":"ijaar"},{"receipt":"28889892","amount":3000,"date":"2025-07-17","tenant":"مصطفى جمال الدين محمد الشريف","prop":"عمارة سعد القحطاني","invoice":"2505023850976","contract":"10866535373","status":"success","src":"ijaar"},{"receipt":"28862803","amount":4000,"date":"2025-07-17","tenant":"انطونيو بركات يمين","prop":"عمارة سعد القحطاني","invoice":"2505020703688","contract":"10681269310","status":"success","src":"ijaar"},{"receipt":"28799681","amount":4000,"date":"2025-07-17","tenant":"محمود رضوان المصرى","prop":"عمارة سعد القحطاني","invoice":"2507063403788","contract":"10690659629","status":"success","src":"ijaar"},{"receipt":"28756386","amount":20250,"date":"2025-07-17","tenant":"حسان ثابت يحي القحطاني","prop":"سعيد بن مزهر","invoice":"2306278761271","contract":"20641595009","status":"success","src":"ijaar"},{"receipt":"28747023","amount":3000,"date":"2025-07-08","tenant":"محمود اسماعيل شمس اسماعيل","prop":"عمارة سعد القحطاني","invoice":"2505020097242","contract":"10344459823","status":"success","src":"ijaar"},{"receipt":"28739319","amount":16000,"date":"2025-07-08","tenant":"سلطان معتوق عاتق الرحيلي","prop":"شقة تمليك سعد القحطاني","invoice":"2507028350557","contract":"10532199238","status":"success","src":"ijaar"},{"receipt":"28722544","amount":3000,"date":"2025-07-07","tenant":"عبدالله عبدالعزيز محمد الصالح","prop":"عمارة سعد القحطاني","invoice":"2505021286810","contract":"10481175504","status":"success","src":"ijaar"},{"receipt":"28691113","amount":3000,"date":"2025-07-06","tenant":"عبدالملك خالد على الشهرى","prop":"عمارة سعد القحطاني","invoice":"2505024811130","contract":"10957604932","status":"success","src":"ijaar"},{"receipt":"28690810","amount":3000,"date":"2025-07-06","tenant":"محمد فؤاد عبدالغنى بخيت","prop":"عمارة سعد القحطاني","invoice":"2505022413677","contract":"10181587362","status":"success","src":"ijaar"},{"receipt":"28624802","amount":3000,"date":"2025-07-05","tenant":"مصطفى محمد الطواب كمال محمد","prop":"عمارة سعد القحطاني","invoice":"2505029932445","contract":"10207659666","status":"success","src":"ijaar"},{"receipt":"28572889","amount":3000,"date":"2025-07-05","tenant":"مصطفى محمد نجيب محمد","prop":"عمارة سعد القحطاني","invoice":"2505022518143","contract":"10097654320","status":"success","src":"ijaar"},{"receipt":"28499873","amount":3000,"date":"2025-07-02","tenant":"محمد غريب طه نصر","prop":"عمارة سعد القحطاني","invoice":"2505021127708","contract":"10377439250","status":"success","src":"ijaar"},{"receipt":"28373574","amount":2300,"date":"2025-06-30","tenant":"شذى شيخ الدين محمد عبد القادر","prop":"عمارة سعد القحطاني","invoice":"2505208571656","contract":"10519396734","status":"success","src":"ijaar"},{"receipt":"28311600","amount":3000,"date":"2025-06-29","tenant":"طيف نايف بن فهد الدعجانى","prop":"عمارة سعد القحطاني","invoice":"2505029596512","contract":"10333756712","status":"success","src":"ijaar"},{"receipt":"28274149","amount":3900,"date":"2025-06-28","tenant":"اروى صالح محمد العميري","prop":"عمارة سعد القحطاني","invoice":"2505022530263","contract":"10905501341","status":"success","src":"ijaar"},{"receipt":"28075794","amount":3000,"date":"2025-06-22","tenant":"عبدالملك خالد على الشهرى","prop":"عمارة سعد القحطاني","invoice":"2505024811130","contract":"10957604932","status":"success","src":"ijaar"},{"receipt":"28068746","amount":4200,"date":"2025-06-22","tenant":"ميس جمعه علي ابو شاويش","prop":"عمارة سعد القحطاني","invoice":"2505022492174","contract":"10151312599","status":"success","src":"ijaar"},{"receipt":"28053165","amount":4000,"date":"2025-06-19","tenant":"ادهم ابراهيم السيد الشرقاوى","prop":"عمارة سعد القحطاني","invoice":"2506177010476","contract":"10912408261","status":"success","src":"ijaar"},{"receipt":"28032173","amount":4000,"date":"2025-06-18","tenant":"HUSEYIN BOYRAZ","prop":"عمارة سعد القحطاني","invoice":"2505024815173","contract":"10812366020","status":"success","src":"ijaar"},{"receipt":"28017490","amount":18500,"date":"2025-06-18","tenant":"عبدالرحمن علي حسين الحارثي","prop":"شقة سعد القحطاني 2","invoice":"2506171065369","contract":"10899271407","status":"success","src":"ijaar"},{"receipt":"28015294","amount":9250,"date":"2025-06-18","tenant":"سلمان هلال هلال الثبيتي","prop":"شقة سعد القحطاني","invoice":"2506173489325","contract":"10102876829","status":"success","src":"ijaar"},{"receipt":"28004931","amount":3200,"date":"2025-06-18","tenant":"جمال كميل حمزه","prop":"عمارة سعد القحطاني","invoice":"2505052205700","contract":"10350460091","status":"success","src":"ijaar"},{"receipt":"27960190","amount":20000,"date":"2025-06-17","tenant":"حسان ثابت يحي القحطاني","prop":"سعيد بن مزهر","invoice":"2306278761271","contract":"20641595009","status":"success","src":"ijaar"},{"receipt":"27931421","amount":4000,"date":"2025-06-15","tenant":"MEHMET EMIN METIN","prop":"عمارة سعد القحطاني","invoice":"2505022404926","contract":"10007236323","status":"success","src":"ijaar"},{"receipt":"27899292","amount":4000,"date":"2025-06-13","tenant":"رامى احمد كمال حسنين","prop":"عمارة سعد القحطاني","invoice":"2505026820482","contract":"10049153303","status":"success","src":"ijaar"},{"receipt":"27833762","amount":3000,"date":"2025-06-09","tenant":"محمود اسماعيل شمس اسماعيل","prop":"عمارة سعد القحطاني","invoice":"2505020097242","contract":"10344459823","status":"success","src":"ijaar"},{"receipt":"27828871","amount":3000,"date":"2025-06-08","tenant":"عبدالله عبدالعزيز محمد الصالح","prop":"عمارة سعد القحطاني","invoice":"2505021286810","contract":"10481175504","status":"success","src":"ijaar"},{"receipt":"27800468","amount":3000,"date":"2025-06-07","tenant":"SEYFETTIN CEYHAN","prop":"عمارة سعد القحطاني","invoice":"2505159247040","contract":"10305776362","status":"success","src":"ijaar"},{"receipt":"27737532","amount":3000,"date":"2025-06-04","tenant":"عبدالملك خالد على الشهرى","prop":"عمارة سعد القحطاني","invoice":"2505024811130","contract":"10957604932","status":"success","src":"ijaar"},{"receipt":"27686602","amount":3000,"date":"2025-06-04","tenant":"اسامه محمد - شريف","prop":"عمارة سعد القحطاني","invoice":"2505023656162","contract":"10918401728","status":"success","src":"ijaar"},{"receipt":"27602242","amount":4000,"date":"2025-06-02","tenant":"مصطفى محمد الطواب كمال محمد","prop":"عمارة سعد القحطاني","invoice":"2505029932445","contract":"10207659666","status":"success","src":"ijaar"},{"receipt":"27596872","amount":3000,"date":"2025-06-03","tenant":"مصطفى محمد نجيب محمد","prop":"عمارة سعد القحطاني","invoice":"2505022518143","contract":"10097654320","status":"success","src":"ijaar"},{"receipt":"27558525","amount":4000,"date":"2025-06-01","tenant":"انطونيو بركات يمين","prop":"عمارة سعد القحطاني","invoice":"2505020703688","contract":"10681269310","status":"success","src":"ijaar"},{"receipt":"27544413","amount":3000,"date":"2025-06-01","tenant":"مصطفى جمال الدين محمد الشريف","prop":"عمارة سعد القحطاني","invoice":"2505023850976","contract":"10866535373","status":"success","src":"ijaar"},{"receipt":"27501578","amount":3000,"date":"2025-05-31","tenant":"محمد فؤاد عبدالغنى بخيت","prop":"عمارة سعد القحطاني","invoice":"2505022413677","contract":"10181587362","status":"success","src":"ijaar"},{"receipt":"27490613","amount":3000,"date":"2025-05-31","tenant":"محمد غريب طه نصر","prop":"عمارة سعد القحطاني","invoice":"2505021127708","contract":"10377439250","status":"success","src":"ijaar"},{"receipt":"27462959","amount":4000,"date":"2025-05-31","tenant":"جواهر عبدالله بن عباس الادماوي","prop":"عمارة سعد القحطاني","invoice":"2505022835911","contract":"10872997404","status":"success","src":"ijaar"},{"receipt":"27425155","amount":3000,"date":"2025-05-28","tenant":"طيف نايف بن فهد الدعجانى","prop":"عمارة سعد القحطاني","invoice":"2505029596512","contract":"10333756712","status":"success","src":"ijaar"},{"receipt":"27408177","amount":3300,"date":"2025-05-28","tenant":"روي جهاد التغريني","prop":"عمارة سعد القحطاني","invoice":"2505029024755","contract":"10612802343","status":"success","src":"ijaar"},{"receipt":"27291615","amount":46000,"date":"2025-05-26","tenant":"علي محمد ابن سعد القحطاني","prop":"سعيد بن مزهر","invoice":"2412129787423","contract":"20061857216","status":"success","src":"ijaar"},{"receipt":"27218424","amount":4000,"date":"2025-05-20","tenant":"انطونيو بركات يمين","prop":"عمارة سعد القحطاني","invoice":"2505020703688","contract":"10681269310","status":"success","src":"ijaar"},{"receipt":"27194748","amount":2300,"date":"2025-05-20","tenant":"شذى شيخ الدين محمد عبد القادر","prop":"عمارة سعد القحطاني","invoice":"2505208571656","contract":"10519396734","status":"success","src":"ijaar"},{"receipt":"27192453","amount":30000,"date":"2025-05-20","tenant":"HASSAN AHMED","prop":"سعد القحطاني المونسيه","invoice":"2505191230501","contract":"10428697770","status":"success","src":"ijaar"},{"receipt":"27152831","amount":4000,"date":"2025-05-18","tenant":"MEHMET EMIN METIN","prop":"عمارة سعد القحطاني","invoice":"2505022404926","contract":"10007236323","status":"success","src":"ijaar"},{"receipt":"27145043","amount":4200,"date":"2025-05-18","tenant":"ميس جمعه علي ابو شاويش","prop":"عمارة سعد القحطاني","invoice":"2505022492174","contract":"10151312599","status":"success","src":"ijaar"},{"receipt":"27095090","amount":3000,"date":"2025-05-15","tenant":"SEYFETTIN CEYHAN","prop":"عمارة سعد القحطاني","invoice":"2505159247040","contract":"10305776362","status":"success","src":"ijaar"},{"receipt":"27093837","amount":4000,"date":"2025-05-15","tenant":"HUSEYIN BOYRAZ","prop":"عمارة سعد القحطاني","invoice":"2505024815173","contract":"10812366020","status":"success","src":"ijaar"},{"receipt":"27069182","amount":4000,"date":"2025-05-14","tenant":"رامى احمد كمال حسنين","prop":"عمارة سعد القحطاني","invoice":"2505026820482","contract":"10049153303","status":"success","src":"ijaar"},{"receipt":"27050575","amount":3000,"date":"2025-05-13","tenant":"مصطفى جمال الدين محمد الشريف","prop":"عمارة سعد القحطاني","invoice":"2505023850976","contract":"10866535373","status":"success","src":"ijaar"},{"receipt":"27005986","amount":4000,"date":"2025-05-12","tenant":"مصطفى محمد الطواب كمال محمد","prop":"عمارة سعد القحطاني","invoice":"2505029932445","contract":"10207659666","status":"success","src":"ijaar"},{"receipt":"26991050","amount":4000,"date":"2025-05-11","tenant":"شادى مجدى زكى الشاعر","prop":"عمارة سعد القحطاني","invoice":"2505028296168","contract":"10368371672","status":"success","src":"ijaar"},{"receipt":"26925842","amount":3000,"date":"2025-05-09","tenant":"محمد فؤاد عبدالغنى بخيت","prop":"عمارة سعد القحطاني","invoice":"2505022413677","contract":"10181587362","status":"success","src":"ijaar"},{"receipt":"26859638","amount":3000,"date":"2025-05-09","tenant":"مصطفى محمد نجيب محمد","prop":"عمارة سعد القحطاني","invoice":"2505022518143","contract":"10097654320","status":"success","src":"ijaar"},{"receipt":"26822800","amount":3000,"date":"2025-05-07","tenant":"عبدالله عبدالعزيز محمد الصالح","prop":"عمارة سعد القحطاني","invoice":"2505021286810","contract":"10481175504","status":"success","src":"ijaar"},{"receipt":"26790573","amount":3200,"date":"2025-05-05","tenant":"جمال كميل حمزه","prop":"عمارة سعد القحطاني","invoice":"2505052205700","contract":"10350460091","status":"success","src":"ijaar"},{"receipt":"26753726","amount":3000,"date":"2025-05-04","tenant":"محمود اسماعيل شمس اسماعيل","prop":"عمارة سعد القحطاني","invoice":"2505020097242","contract":"10344459823","status":"success","src":"ijaar"},{"receipt":"26726662","amount":3900,"date":"2025-05-04","tenant":"اروى صالح محمد العميري","prop":"عمارة سعد القحطاني","invoice":"2505022530263","contract":"10905501341","status":"success","src":"ijaar"},{"receipt":"26699374","amount":3000,"date":"2025-05-03","tenant":"اسامه محمد - شريف","prop":"عمارة سعد القحطاني","invoice":"2505023656162","contract":"10918401728","status":"success","src":"ijaar"},{"receipt":"26182023","amount":2200,"date":"2025-04-17","tenant":"على محمد على خليل","prop":"عمارة سعد القحطاني","invoice":"2504154890431","contract":"10530562068","status":"success","src":"ijaar"},{"receipt":"26167463","amount":4000,"date":"2025-04-16","tenant":"HUSEYIN BOYRAZ","prop":"عمارة سعد القحطاني","invoice":"2501211095519","contract":"10812366020","status":"success","src":"ijaar"},{"receipt":"26163605","amount":4000,"date":"2025-04-16","tenant":"MEHMET EMIN METIN","prop":"عمارة سعد القحطاني","invoice":"2412262424595","contract":"10007236323","status":"success","src":"ijaar"},{"receipt":"26138634","amount":3000,"date":"2025-04-15","tenant":"محمود اسماعيل شمس اسماعيل","prop":"عمارة سعد القحطاني","invoice":"2504158521660","contract":"10344459823","status":"success","src":"ijaar"},{"receipt":"26136898","amount":2000,"date":"2025-04-15","tenant":"ناديه جويعد سعيد الحارثي","prop":"عمارة سعد القحطاني","invoice":"2504150763838","contract":"10509094824","status":"success","src":"ijaar"},{"receipt":"26080900","amount":4000,"date":"2025-04-13","tenant":"شادى مجدى زكى الشاعر","prop":"عمارة سعد القحطاني","invoice":"2501121694486","contract":"10368371672","status":"success","src":"ijaar"},{"receipt":"26040492","amount":4000,"date":"2025-04-10","tenant":"رامى احمد كمال حسنين","prop":"عمارة سعد القحطاني","invoice":"2412284868016","contract":"10049153303","status":"success","src":"ijaar"},{"receipt":"26031912","amount":3000,"date":"2025-04-12","tenant":"عبد الرحمن يحيي على شريف","prop":"عمارة سعد القحطاني","invoice":"2501086158525","contract":"10064147845","status":"success","src":"ijaar"},{"receipt":"26013048","amount":4000,"date":"2025-04-09","tenant":"مصطفى محمد الطواب كمال محمد","prop":"عمارة سعد القحطاني","invoice":"2412296344246","contract":"10207659666","status":"success","src":"ijaar"},{"receipt":"26010622","amount":3000,"date":"2025-04-09","tenant":"مصطفى جمال الدين محمد الشريف","prop":"عمارة سعد القحطاني","invoice":"2501107763255","contract":"10866535373","status":"success","src":"ijaar"},{"receipt":"25961466","amount":3000,"date":"2025-04-08","tenant":"محمد فؤاد عبدالغنى بخيت","prop":"عمارة سعد القحطاني","invoice":"2412264123933","contract":"10181587362","status":"success","src":"ijaar"},{"receipt":"25919270","amount":3000,"date":"2025-04-07","tenant":"اسامه محمد - شريف","prop":"عمارة سعد القحطاني","invoice":"2412251119260","contract":"10918401728","status":"success","src":"ijaar"},{"receipt":"25876133","amount":3900,"date":"2025-04-08","tenant":"اروى صالح محمد العميري","prop":"عمارة سعد القحطاني","invoice":"2412258064885","contract":"10905501341","status":"success","src":"ijaar"},{"receipt":"25862664","amount":40250,"date":"2025-04-05","tenant":"عائشه سعيد مسعود القحطاني","prop":"سعيد بن مزهر","invoice":"2202223936389","contract":"20936225449","status":"success","src":"ijaar"},{"receipt":"25834859","amount":3300,"date":"2025-04-08","tenant":"روي جهاد التغريني","prop":"عمارة سعد القحطاني","invoice":"2501127138471","contract":"10612802343","status":"success","src":"ijaar"},{"receipt":"25745651","amount":3000,"date":"2025-03-28","tenant":"عبدالله عبدالعزيز محمد الصالح","prop":"عمارة سعد القحطاني","invoice":"2501100459178","contract":"10481175504","status":"success","src":"ijaar"},{"receipt":"25724063","amount":3000,"date":"2025-03-28","tenant":"محمد غريب طه نصر","prop":"عمارة سعد القحطاني","invoice":"2501126452402","contract":"10377439250","status":"success","src":"ijaar"},{"receipt":"25723529","amount":4000,"date":"2025-03-28","tenant":"انطونيو بركات يمين","prop":"عمارة سعد القحطاني","invoice":"2501213905018","contract":"10681269310","status":"success","src":"ijaar"},{"receipt":"25721870","amount":4000,"date":"2025-04-04","tenant":"جواهر عبدالله بن عباس الادماوي","prop":"عمارة سعد القحطاني","invoice":"2412266848738","contract":"10872997404","status":"success","src":"ijaar"},{"receipt":"25662034","amount":3000,"date":"2025-03-26","tenant":"طيف نايف بن فهد الدعجانى","prop":"عمارة سعد القحطاني","invoice":"2412259881728","contract":"10333756712","status":"success","src":"ijaar"},{"receipt":"25531699","amount":4300,"date":"2025-03-20","tenant":"عبدالحميد زياد بن عبدالحميد الفهد","prop":"عمارة سعد القحطاني","invoice":"2501215885043","contract":"10080537432","status":"success","src":"ijaar"},{"receipt":"25457520","amount":4000,"date":"2025-03-17","tenant":"HUSEYIN BOYRAZ","prop":"عمارة سعد القحطاني","invoice":"2501211095519","contract":"10812366020","status":"success","src":"ijaar"},{"receipt":"25455820","amount":4200,"date":"2025-03-17","tenant":"ميس جمعه علي ابو شاويش","prop":"عمارة سعد القحطاني","invoice":"2502203338526","contract":"10151312599","status":"success","src":"ijaar"},{"receipt":"25455377","amount":4000,"date":"2025-03-17","tenant":"MEHMET EMIN METIN","prop":"عمارة سعد القحطاني","invoice":"2412262424595","contract":"10007236323","status":"success","src":"ijaar"},{"receipt":"25442019","amount":3000,"date":"2025-03-16","tenant":"عبدالملك خالد على الشهرى","prop":"عمارة سعد القحطاني","invoice":"2412269230267","contract":"10957604932","status":"success","src":"ijaar"},{"receipt":"25372754","amount":4000,"date":"2025-03-13","tenant":"انطونيو بركات يمين","prop":"عمارة سعد القحطاني","invoice":"2501213905018","contract":"10681269310","status":"success","src":"ijaar"},{"receipt":"25347114","amount":4000,"date":"2025-03-12","tenant":"محمود اسماعيل شمس اسماعيل","prop":"عمارة سعد القحطاني","invoice":"2501081609846","contract":"10971350539","status":"success","src":"ijaar"},{"receipt":"25341741","amount":3000,"date":"2025-03-12","tenant":"مصطفى جمال الدين محمد الشريف","prop":"عمارة سعد القحطاني","invoice":"2501107763255","contract":"10866535373","status":"success","src":"ijaar"},{"receipt":"25296276","amount":3000,"date":"2025-03-12","tenant":"عبد الرحمن يحيي على شريف","prop":"عمارة سعد القحطاني","invoice":"2501086158525","contract":"10064147845","status":"success","src":"ijaar"},{"receipt":"25256477","amount":4000,"date":"2025-03-09","tenant":"شادى مجدى زكى الشاعر","prop":"عمارة سعد القحطاني","invoice":"2501121694486","contract":"10368371672","status":"success","src":"ijaar"},{"receipt":"25249779","amount":4000,"date":"2025-03-09","tenant":"مصطفى محمد الطواب كمال محمد","prop":"عمارة سعد القحطاني","invoice":"2412296344246","contract":"10207659666","status":"success","src":"ijaar"},{"receipt":"25243706","amount":4000,"date":"2025-03-09","tenant":"رامى احمد كمال حسنين","prop":"عمارة سعد القحطاني","invoice":"2412284868016","contract":"10049153303","status":"success","src":"ijaar"},{"receipt":"25192298","amount":3000,"date":"2025-03-07","tenant":"عبد الرحمن عبد المنعم محمد عبد العليم","prop":"عمارة سعد القحطاني","invoice":"2412251874293","contract":"10531747835","status":"success","src":"ijaar"},{"receipt":"25180698","amount":3000,"date":"2025-03-06","tenant":"محمد فؤاد عبدالغنى بخيت","prop":"عمارة سعد القحطاني","invoice":"2412264123933","contract":"10181587362","status":"success","src":"ijaar"},{"receipt":"25177674","amount":3300,"date":"2025-03-06","tenant":"روي جهاد التغريني","prop":"عمارة سعد القحطاني","invoice":"2501127138471","contract":"10612802343","status":"success","src":"ijaar"},{"receipt":"25176682","amount":3000,"date":"2025-03-06","tenant":"عبدالله عبدالعزيز محمد الصالح","prop":"عمارة سعد القحطاني","invoice":"2501100459178","contract":"10481175504","status":"success","src":"ijaar"},{"receipt":"25164529","amount":20000,"date":"2025-03-06","tenant":"عبد الرحمن عبد المنعم محمد عبد العليم","prop":"عمارة سعد القحطاني","invoice":"2412251874293","contract":"10531747835","status":"success","src":"ijaar"},{"receipt":"25043045","amount":3000,"date":"2025-03-03","tenant":"احمد عبدالرحمن حميد الرفاعي","prop":"عمارة سعد القحطاني","invoice":"2412284433804","contract":"10695516480","status":"success","src":"ijaar"},{"receipt":"25029772","amount":3000,"date":"2025-03-03","tenant":"اسامه محمد - شريف","prop":"عمارة سعد القحطاني","invoice":"2412251119260","contract":"10918401728","status":"success","src":"ijaar"},{"receipt":"25001709","amount":3000,"date":"2025-03-03","tenant":"محمد غريب طه نصر","prop":"عمارة سعد القحطاني","invoice":"2501126452402","contract":"10377439250","status":"success","src":"ijaar"},{"receipt":"24922717","amount":3000,"date":"2025-03-02","tenant":"طيف نايف بن فهد الدعجانى","prop":"عمارة سعد القحطاني","invoice":"2412259881728","contract":"10333756712","status":"success","src":"ijaar"},{"receipt":"24907900","amount":3900,"date":"2025-03-01","tenant":"اروى صالح محمد العميري","prop":"عمارة سعد القحطاني","invoice":"2412258064885","contract":"10905501341","status":"success","src":"ijaar"},{"receipt":"24841853","amount":4000,"date":"2025-03-03","tenant":"جواهر عبدالله بن عباس الادماوي","prop":"عمارة سعد القحطاني","invoice":"2412266848738","contract":"10872997404","status":"success","src":"ijaar"},{"receipt":"24695668","amount":4000,"date":"2025-02-21","tenant":"محمود اسماعيل شمس اسماعيل","prop":"عمارة سعد القحطاني","invoice":"2502203299804","contract":"10010285597","status":"success","src":"ijaar"},{"receipt":"24689184","amount":4200,"date":"2025-02-20","tenant":"ميس جمعه علي ابو شاويش","prop":"عمارة سعد القحطاني","invoice":"2502203338526","contract":"10151312599","status":"success","src":"ijaar"},{"receipt":"24674476","amount":4000,"date":"2025-02-19","tenant":"HUSEYIN BOYRAZ","prop":"عمارة سعد القحطاني","invoice":"2501211095519","contract":"10812366020","status":"success","src":"ijaar"},{"receipt":"24595524","amount":4000,"date":"2025-02-16","tenant":"MEHMET EMIN METIN","prop":"عمارة سعد القحطاني","invoice":"2412262424595","contract":"10007236323","status":"success","src":"ijaar"},{"receipt":"24579485","amount":4300,"date":"2025-02-16","tenant":"عبدالحميد زياد بن عبدالحميد الفهد","prop":"عمارة سعد القحطاني","invoice":"2501215885043","contract":"10080537432","status":"success","src":"ijaar"},{"receipt":"24574101","amount":4000,"date":"2025-02-16","tenant":"رامى احمد كمال حسنين","prop":"عمارة سعد القحطاني","invoice":"2412284868016","contract":"10049153303","status":"success","src":"ijaar"},{"receipt":"24573677","amount":4000,"date":"2025-02-16","tenant":"انطونيو بركات يمين","prop":"عمارة سعد القحطاني","invoice":"2501213905018","contract":"10681269310","status":"success","src":"ijaar"},{"receipt":"24520548","amount":3000,"date":"2025-02-13","tenant":"مصطفى جمال الدين محمد الشريف","prop":"عمارة سعد القحطاني","invoice":"2501107763255","contract":"10866535373","status":"success","src":"ijaar"},{"receipt":"24460435","amount":3000,"date":"2025-02-11","tenant":"عبدالملك خالد على الشهرى","prop":"عمارة سعد القحطاني","invoice":"2412269230267","contract":"10957604932","status":"success","src":"ijaar"},{"receipt":"24445102","amount":4000,"date":"2025-02-10","tenant":"شادى مجدى زكى الشاعر","prop":"عمارة سعد القحطاني","invoice":"2501121694486","contract":"10368371672","status":"success","src":"ijaar"},{"receipt":"24444454","amount":4000,"date":"2025-02-10","tenant":"محمود اسماعيل شمس اسماعيل","prop":"عمارة سعد القحطاني","invoice":"2501081609846","contract":"10971350539","status":"success","src":"ijaar"},{"receipt":"24404414","amount":3000,"date":"2025-02-10","tenant":"عبد الرحمن يحيي على شريف","prop":"عمارة سعد القحطاني","invoice":"2501086158525","contract":"10064147845","status":"success","src":"ijaar"},{"receipt":"24374875","amount":4000,"date":"2025-02-09","tenant":"مصطفى محمد الطواب كمال محمد","prop":"عمارة سعد القحطاني","invoice":"2412296344246","contract":"10207659666","status":"success","src":"ijaar"},{"receipt":"24342027","amount":3000,"date":"2025-02-08","tenant":"عبدالله عبدالعزيز محمد الصالح","prop":"عمارة سعد القحطاني","invoice":"2501100459178","contract":"10481175504","status":"success","src":"ijaar"},{"receipt":"24341705","amount":3000,"date":"2025-02-08","tenant":"محمد فؤاد عبدالغنى بخيت","prop":"عمارة سعد القحطاني","invoice":"2412264123933","contract":"10181587362","status":"success","src":"ijaar"},{"receipt":"24341403","amount":3300,"date":"2025-02-08","tenant":"روي جهاد التغريني","prop":"عمارة سعد القحطاني","invoice":"2501127138471","contract":"10612802343","status":"success","src":"ijaar"},{"receipt":"24298399","amount":3000,"date":"2025-02-05","tenant":"جمال حسن محمد حسن","prop":"عمارة سعد القحطاني","invoice":"2501019382179","contract":"10000589459","status":"success","src":"ijaar"},{"receipt":"24179786","amount":3000,"date":"2025-02-03","tenant":"محمد غريب طه نصر","prop":"عمارة سعد القحطاني","invoice":"2501126452402","contract":"10377439250","status":"success","src":"ijaar"},{"receipt":"24175038","amount":3000,"date":"2025-02-03","tenant":"محمد صابر ابو العلا محمد","prop":"عمارة سعد القحطاني","invoice":"2501105056544","contract":"10481408033","status":"success","src":"ijaar"},{"receipt":"24138466","amount":3000,"date":"2025-02-02","tenant":"اسامه محمد - شريف","prop":"عمارة سعد القحطاني","invoice":"2412251119260","contract":"10918401728","status":"success","src":"ijaar"},{"receipt":"24051519","amount":3900,"date":"2025-02-02","tenant":"اروى صالح محمد العميري","prop":"عمارة سعد القحطاني","invoice":"2412258064885","contract":"10905501341","status":"success","src":"ijaar"},{"receipt":"23933299","amount":3000,"date":"2025-01-29","tenant":"احمد عبدالرحمن حميد الرفاعي","prop":"عمارة سعد القحطاني","invoice":"2412284433804","contract":"10695516480","status":"success","src":"ijaar"},{"receipt":"23915120","amount":3000,"date":"2025-01-28","tenant":"طيف نايف بن فهد الدعجانى","prop":"عمارة سعد القحطاني","invoice":"2412259881728","contract":"10333756712","status":"success","src":"ijaar"},{"receipt":"23865635","amount":4000,"date":"2025-01-30","tenant":"جواهر عبدالله بن عباس الادماوي","prop":"عمارة سعد القحطاني","invoice":"2412266848738","contract":"10872997404","status":"success","src":"ijaar"},{"receipt":"23798863","amount":4000,"date":"2025-01-25","tenant":"انطونيو بركات يمين","prop":"عمارة سعد القحطاني","invoice":"2501213905018","contract":"10681269310","status":"success","src":"ijaar"},{"receipt":"23768756","amount":2300,"date":"2025-01-23","tenant":"ادهم ابراهيم السيد الشرقاوى","prop":"عمارة سعد القحطاني","invoice":"2501227149131","contract":"10655571723","status":"success","src":"ijaar"},{"receipt":"23725805","amount":4300,"date":"2025-01-22","tenant":"عبدالحميد زياد بن عبدالحميد الفهد","prop":"عمارة سعد القحطاني","invoice":"2501215885043","contract":"10080537432","status":"success","src":"ijaar"},{"receipt":"23725758","amount":4000,"date":"2025-01-22","tenant":"HUSEYIN BOYRAZ","prop":"عمارة سعد القحطاني","invoice":"2501211095519","contract":"10812366020","status":"success","src":"ijaar"},{"receipt":"23607951","amount":4000,"date":"2025-01-16","tenant":"MEHMET EMIN METIN","prop":"عمارة سعد القحطاني","invoice":"2412262424595","contract":"10007236323","status":"success","src":"ijaar"},{"receipt":"23572509","amount":3000,"date":"2025-01-15","tenant":"مصطفى جمال الدين محمد الشريف","prop":"عمارة سعد القحطاني","invoice":"2501107763255","contract":"10866535373","status":"success","src":"ijaar"},{"receipt":"23494852","amount":4000,"date":"2025-01-12","tenant":"شادى مجدى زكى الشاعر","prop":"عمارة سعد القحطاني","invoice":"2501121694486","contract":"10368371672","status":"success","src":"ijaar"},{"receipt":"23479826","amount":3300,"date":"2025-01-12","tenant":"روي جهاد التغريني","prop":"عمارة سعد القحطاني","invoice":"2501127138471","contract":"10612802343","status":"success","src":"ijaar"},{"receipt":"23478866","amount":3000,"date":"2025-01-12","tenant":"محمد غريب طه نصر","prop":"عمارة سعد القحطاني","invoice":"2501126452402","contract":"10377439250","status":"success","src":"ijaar"},{"receipt":"23429396","amount":3000,"date":"2025-01-11","tenant":"محمد صابر ابو العلا محمد","prop":"عمارة سعد القحطاني","invoice":"2501105056544","contract":"10481408033","status":"success","src":"ijaar"},{"receipt":"23429123","amount":3000,"date":"2025-01-11","tenant":"عبدالله عبدالعزيز محمد الصالح","prop":"عمارة سعد القحطاني","invoice":"2501100459178","contract":"10481175504","status":"success","src":"ijaar"},{"receipt":"23412904","amount":4000,"date":"2025-01-09","tenant":"محمود اسماعيل شمس اسماعيل","prop":"عمارة سعد القحطاني","invoice":"2501081609846","contract":"10971350539","status":"success","src":"ijaar"},{"receipt":"23408499","amount":4000,"date":"2025-01-09","tenant":"محمد جمال سليمان بدران","prop":"عمارة سعد القحطاني","invoice":"2501084891010","contract":"10826002225","status":"success","src":"ijaar"},{"receipt":"23399935","amount":3000,"date":"2025-01-09","tenant":"عبدالملك خالد على الشهرى","prop":"عمارة سعد القحطاني","invoice":"2412269230267","contract":"10957604932","status":"success","src":"ijaar"},{"receipt":"23392937","amount":3000,"date":"2025-01-11","tenant":"عبد الرحمن يحيي على شريف","prop":"عمارة سعد القحطاني","invoice":"2501086158525","contract":"10064147845","status":"success","src":"ijaar"},{"receipt":"23388185","amount":3900,"date":"2025-01-09","tenant":"اروى صالح محمد العميري","prop":"عمارة سعد القحطاني","invoice":"2412258064885","contract":"10905501341","status":"success","src":"ijaar"},{"receipt":"23329813","amount":4000,"date":"2025-01-08","tenant":"مصطفى محمد الطواب كمال محمد","prop":"عمارة سعد القحطاني","invoice":"2412296344246","contract":"10207659666","status":"success","src":"ijaar"},{"receipt":"23313756","amount":3000,"date":"2025-01-06","tenant":"جمال حسن محمد حسن","prop":"عمارة سعد القحطاني","invoice":"2501019382179","contract":"10000589459","status":"success","src":"ijaar"},{"receipt":"23309112","amount":4000,"date":"2025-01-06","tenant":"رامى احمد كمال حسنين","prop":"عمارة سعد القحطاني","invoice":"2412284868016","contract":"10049153303","status":"success","src":"ijaar"},{"receipt":"23277463","amount":3000,"date":"2025-01-05","tenant":"محمد فؤاد عبدالغنى بخيت","prop":"عمارة سعد القحطاني","invoice":"2412264123933","contract":"10181587362","status":"success","src":"ijaar"},{"receipt":"23233942","amount":3000,"date":"2025-01-05","tenant":"طيف نايف بن فهد الدعجانى","prop":"عمارة سعد القحطاني","invoice":"2412259881728","contract":"10333756712","status":"success","src":"ijaar"},{"receipt":"23067939","amount":3000,"date":"2025-01-01","tenant":"اسامه محمد - شريف","prop":"عمارة سعد القحطاني","invoice":"2412251119260","contract":"10918401728","status":"success","src":"ijaar"},{"receipt":"23047455","amount":4000,"date":"2025-01-01","tenant":"جواهر عبدالله بن عباس الادماوي","prop":"عمارة سعد القحطاني","invoice":"2412266848738","contract":"10872997404","status":"success","src":"ijaar"},{"receipt":"22960297","amount":3000,"date":"2024-12-31","tenant":"احمد عبدالرحمن حميد الرفاعي","prop":"عمارة سعد القحطاني","invoice":"2412284433804","contract":"10695516480","status":"success","src":"ijaar"},{"receipt":"22620485","amount":40250,"date":"2024-12-18","tenant":"حسان ثابت يحي القحطاني","prop":"سعيد بن مزهر","invoice":"2306278761271","contract":"20641595009","status":"success","src":"ijaar"},{"receipt":"20592611","amount":40250,"date":"2024-10-08","tenant":"عائشه سعيد مسعود القحطاني","prop":"سعيد بن مزهر","invoice":"2202223936389","contract":"20936225449","status":"success","src":"ijaar"},{"receipt":"18102302","amount":40250,"date":"2024-07-09","tenant":"حسان ثابت يحي القحطاني","prop":"سعيد بن مزهر","invoice":"2306278761271","contract":"20641595009","status":"success","src":"ijaar"},{"receipt":"16289008","amount":40250,"date":"2024-04-25","tenant":"عائشه سعيد مسعود القحطاني","prop":"سعيد بن مزهر","invoice":"2202223936389","contract":"20936225449","status":"success","src":"ijaar"},{"receipt":"13379258","amount":40250,"date":"2023-12-19","tenant":"حسان ثابت يحي القحطاني","prop":"سعيد بن مزهر","invoice":"2306278761271","contract":"20641595009","status":"success","src":"ijaar"},{"receipt":"12042153","amount":40250,"date":"2023-10-03","tenant":"عائشه سعيد مسعود القحطاني","prop":"سعيد بن مزهر","invoice":"2202223936389","contract":"20936225449","status":"success","src":"ijaar"},{"receipt":"8889513","amount":40250,"date":"2023-03-24","tenant":"عائشه سعيد مسعود القحطاني","prop":"سعيد بن مزهر","invoice":"2202223936389","contract":"20936225449","status":"success","src":"ijaar"},{"receipt":"6445516","amount":40250,"date":"2022-10-09","tenant":"عائشه سعيد مسعود القحطاني","prop":"سعيد بن مزهر","invoice":"2202223936389","contract":"20936225449","status":"success","src":"ijaar"}];
-var BANK_SEED=[]; /* البيانات تأتي من استيراد كشوف البنك فقط — لتطابق أرصدة البنك تماماً */
-var PROPS_SEED={"سعد القحطاني المونسيه":{"loc":"","units":"","notes":""},"سعيد بن مزهر":{"loc":"","units":"","notes":""},"شقة تمليك سعد القحطاني":{"loc":"","units":"","notes":""},"شقة سعد القحطاني":{"loc":"","units":"","notes":""},"شقة سعد القحطاني 2":{"loc":"","units":"","notes":""},"عمارة سعد القحطاني":{"loc":"","units":"","notes":""}};
+var LOGO='logo_green.png';
+var FB={apiKey:"AIzaSyBnbzqr2VL-oa9fENHF53thIXrdzDzqEaA",authDomain:"my-apps-4544f.firebaseapp.com",projectId:"my-apps-4544f",storageBucket:"my-apps-4544f.appspot.com",messagingSenderId:"956890008527",appId:"1:956890008527:web:c862fe7f1da7b62f62e0ba"};
+var FB_COL='bank_analytics_db', FB_DOC='main', LS_KEY='BANKAPP_MAIN_V1';
+var db=null; try{ if(!firebase.apps.length)firebase.initializeApp(FB); db=firebase.firestore(); }catch(e){ console.warn('fb',e); }
+var APP={properties:[],tenants:[],bank:[],ejar:[],savedAt:0};
+var _cloudBaseAt=0, _saveT=null;
 
-</script>
-<script>
-var LOGO_HEADER='logo_green.png?v=4';
-</script>
-<script>
-/* ====== الحساب البنكي العقاري — نسخة مركّزة ====== */
-var FIREBASE_CONFIG={apiKey:"AIzaSyBnbzqr2VL-oa9fENHF53thIXrdzDzqEaA",authDomain:"my-apps-4544f.firebaseapp.com",projectId:"my-apps-4544f",storageBucket:"my-apps-4544f.appspot.com",messagingSenderId:"956890008527",appId:"1:956890008527:web:c862fe7f1da7b62f62e0ba"};
-var FB_COLLECTION="bank_analytics_db", FB_DOC="main";
-var LS_MAP="BANK_ATTR_MAP", LS_BANK="BANK_ROWS_EXTRA";
+/* ---------- أدوات ---------- */
+function uid(){ return Date.now().toString(36)+Math.random().toString(36).slice(2,7); }
+function g(id){ return document.getElementById(id); }
+function fmt(n){ n=Math.round((+n||0)); return n.toLocaleString('en-US'); }
+function esc(s){ return String(s==null?'':s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];}); }
+function norm(s){ return String(s==null?'':s).replace(/[ً-ْـ]/g,'').replace(/[إأآا]/g,'ا').replace(/ى/g,'ي').replace(/ة/g,'ه').replace(/\s+/g,' ').trim(); }
+function ym(d){ return String(d||'').slice(0,7); }
 
-var db=null;
-try{ firebase.initializeApp(FIREBASE_CONFIG); db=firebase.firestore(); }catch(e){ console.warn('fb',e); }
-
-/* state */
-var BANK=BANK_SEED.slice();
-var IJAAR=IJAAR_SEED.slice();
-var MAP={};          // key(iban|TOK:x) -> sender name
-var curMonth=null;
-
-var MONTHS_AR=['يناير','فبراير','مارس','أبريل','مايو','يونيو','يوليو','أغسطس','سبتمبر','أكتوبر','نوفمبر','ديسمبر'];
-function fmt(n){ return (Math.round(n)||0).toLocaleString('en-US'); }
-/* ===== تنسيق التاريخ الموحّد: من التاريخ المخزّن -> يوم/شهر/سنة دائماً ===== */
-function _pad2(n){ return ('0'+n).slice(-2); }
-function toISO(v){
-  if(v==null||v==='')return '';
-  if(v instanceof Date){ return isNaN(v)?'':(v.getFullYear()+'-'+_pad2(v.getMonth()+1)+'-'+_pad2(v.getDate())); }
-  var s=String(v).trim(),m;
-  if((m=s.match(/^(\d{4})[-\/](\d{1,2})[-\/](\d{1,2})/)))return m[1]+'-'+_pad2(+m[2])+'-'+_pad2(+m[3]);
-  if((m=s.match(/^(\d{1,2})[-\/](\d{1,2})[-\/](\d{4})/))){ var a=+m[1],b=+m[2]; if(a>12)return m[3]+'-'+_pad2(b)+'-'+_pad2(a); if(b>12)return m[3]+'-'+_pad2(a)+'-'+_pad2(b); return m[3]+'-'+_pad2(b)+'-'+_pad2(a); }
-  return s;
-}
-function fmtDate(v){ if(v==null||v==='')return '-'; var iso=toISO(v),p=/^(\d{4})-(\d{2})-(\d{2})$/.exec(iso); return p?(p[3]+'/'+p[2]+'/'+p[1]):String(v); }
-function _dmyOpts(kind,sel){ var o='<option value="">'+(kind==='d'?'يوم':kind==='m'?'شهر':'سنة')+'</option>',i;
-  if(kind==='d'){ for(i=1;i<=31;i++){ var dd=_pad2(i); o+='<option value="'+dd+'"'+(sel==dd?' selected':'')+'>'+i+'</option>'; } }
-  else if(kind==='m'){ for(i=1;i<=12;i++){ var mm=_pad2(i); o+='<option value="'+mm+'"'+(sel==mm?' selected':'')+'>'+MONTHS_AR[i-1]+'</option>'; } }
-  else{ var yr=new Date().getFullYear(); for(i=yr+1;i>=2021;i--)o+='<option value="'+i+'"'+(sel==i?' selected':'')+'>'+i+'</option>'; }
-  return o; }
-function dmyPicker(base,iso){ iso=iso||''; var p=/^(\d{4})-(\d{2})-(\d{2})$/.exec(iso)||[];
-  return '<span class="dmy" style="display:inline-flex;gap:4px;direction:rtl;flex-wrap:wrap">'+
-    '<select id="'+base+'_d">'+_dmyOpts('d',p[3])+'</select>'+
-    '<select id="'+base+'_m">'+_dmyOpts('m',p[2])+'</select>'+
-    '<select id="'+base+'_y">'+_dmyOpts('y',p[1])+'</select></span>'; }
-function dmyValue(base){ var d=document.getElementById(base+'_d'),m=document.getElementById(base+'_m'),y=document.getElementById(base+'_y'); if(!d||!m||!y||!d.value||!m.value||!y.value)return ''; return y.value+'-'+m.value+'-'+d.value; }
-function ym(d){ return d?d.substring(0,7):''; }
-function monthLabel(k){ if(!k)return''; var p=k.split('-'); return MONTHS_AR[(+p[1])-1]+' '+p[0]; }
-function srcType(b){ return b.src_type||'منصة إيجار'; }
-function isDirect(b){ var s=srcType(b); return s==='تحويل شخصي'||s==='تحويل داخلي'; }
-function bankKey(b){ if(b.srcIban)return b.srcIban; if(b.nameTok)return 'TOK:'+b.nameTok; if(b.name)return 'NM:'+b.name; return ''; }
-function attrOf(b){ var k=bankKey(b); return (k&&MAP[k])?MAP[k]:(b.name||''); }
-function esc(s){ return (s==null?'':String(s)).split('<').join('&lt;').split('>').join('&gt;'); }
-function esc2(s){ return esc(s).split("'").join('&#39;'); }
-
-/* tenants for picker */
-var TEN_RENT={}, TENANTS=[];
-(function(){ var amt={};
-  IJAAR.forEach(function(t){ if(!t.tenant)return; (amt[t.tenant]=amt[t.tenant]||{}); amt[t.tenant][t.amount]=(amt[t.tenant][t.amount]||0)+1; });
-  Object.keys(amt).forEach(function(t){ var best=0,bc=-1; for(var a in amt[t])if(amt[t][a]>bc){bc=amt[t][a];best=+a;} TEN_RENT[t]=best; });
-  TENANTS=Object.keys(TEN_RENT).sort(function(a,b){return a.localeCompare(b,'ar');});
-})();
-
-function bankMonths(){ var s={}; BANK.forEach(function(b){ if(b.date)s[ym(b.date)]=1; }); return Object.keys(s).sort(); }
-function yearOpts(dates){ var ys={}; dates.forEach(function(d){ if(d)ys[d.substring(0,4)]=1; });
-  var h='<option value="">كل السنوات</option>'; Object.keys(ys).sort().forEach(function(y){ h+='<option value="'+y+'">'+y+'</option>'; }); return h; }
-function monthOpts(){ var h='<option value="">كل الأشهر</option>'; for(var i=1;i<=12;i++){ var mm=(i<10?'0':'')+i; h+='<option value="'+mm+'">'+MONTHS_AR[i-1]+'</option>'; } return h; }
-
-/* ===== STATEMENT (كشف الحساب — الإنماء) ===== */
-var stYear='', stMonth='', stSrc='', stQ='';
-function rStatement(){
-  var ys=document.getElementById('st-year'), ms=document.getElementById('st-month'), ss=document.getElementById('st-src'), q=document.getElementById('st-q');
-  if(!ys) return;
-  if(!ys.dataset.built){
-    ys.innerHTML=yearOpts(BANK.map(function(b){return b.date;}));
-    ms.innerHTML=monthOpts();
-    var srcs={}; BANK.forEach(function(b){ srcs[srcType(b)]=1; });
-    ss.innerHTML='<option value="">كل المصادر</option>'+Object.keys(srcs).sort().map(function(x){return '<option value="'+esc(x)+'">'+esc(x)+'</option>';}).join('');
-    ys.dataset.built='1';
-    ys.onchange=function(){ stYear=ys.value; rStatement(); };
-    ms.onchange=function(){ stMonth=ms.value; rStatement(); };
-    ss.onchange=function(){ stSrc=ss.value; rStatement(); };
-    q.oninput=function(){ stQ=this.value; rStatement(); };
-  }
-  var qq=(stQ||'').trim().toLowerCase();
-  var rows=BANK.filter(function(b){ var d=b.date||'';
-    if(stYear && d.substring(0,4)!==stYear)return false;
-    if(stMonth && d.substring(5,7)!==stMonth)return false;
-    if(stSrc && srcType(b)!==stSrc)return false;
-    if(qq){ var a=attrOf(b); var hay=[fmtDate(b.date),b.date,b.amount,a,b.name,b.desc,b.ref,b.srcIban,b.nameTok,srcType(b)].join(' ').toLowerCase(); if(hay.indexOf(qq)<0)return false; }
-    return true;
-  }).slice().sort(function(a,b){ var x=toISO(a.date),y=toISO(b.date); return x<y?1:(x>y?-1:0); });
-  var tot=0,ej=0;
-  rows.forEach(function(b){ tot+=b.amount; if(srcType(b)==='منصة إيجار')ej+=b.amount; });
-  var direct=tot-ej;
-  var k=[
-    ['إجمالي الوارد ('+rows.length+' عملية)',fmt(tot),'gold'],
-    ['عبر منصة إيجار',fmt(ej),'info'],
-    ['تحويلات شخصية مباشرة',fmt(direct),'ok']
-  ];
-  document.getElementById('st-kpis').innerHTML=k.map(function(x){
-    return '<div class="card kpi"><div class="lbl">'+x[0]+'</div><div class="val '+x[2]+'">'+x[1]+'<span class="unit">ر.س</span></div></div>'; }).join('');
-  document.getElementById('st-count').textContent='عدد العمليات: '+rows.length+' · إجمالي '+fmt(tot)+' ر.س';
-  var tb=document.querySelector('#st-tbl tbody');
-  if(!rows.length){ tb.innerHTML='<tr><td colspan="6" class="empty">لا عمليات مطابقة</td></tr>'; return; }
-  tb.innerHTML=rows.slice(0,600).map(function(b){
-    var sc=srcType(b), dir=isDirect(b);
-    var a=attrOf(b), key=bankKey(b), fromStmt=(!MAP[key]&&b.name&&a);
-    var who = sc==='منصة إيجار'
-      ? '<span style="color:var(--muted)">منصة إيجار</span>'
-      : ( a ? '<button class="namelink" onclick="openDetails(\''+esc2(a)+'\')">'+esc(a)+'</button>'+(fromStmt?' <span class="tag intr" style="font-size:10px">من الكشف</span>':'')
-            : '<button class="btn ghost sm" onclick="openPick(\''+esc2(key)+'\')">حدّد صاحبه</button>' );
-    var srcTag = sc==='منصة إيجار' ? '<span class="tag intr">منصة إيجار</span>'
-      : ( sc==='تحويل شخصي' ? '<span class="tag pers">تحويل شخصي</span>' : '<span class="tag">'+esc(sc)+'</span>' );
-    return '<tr'+(dir?' class="dirrow"':'')+'><td class="num">'+fmtDate(b.date)+'</td>'+
-      '<td class="num" style="font-weight:700;color:var(--ok)">'+fmt(b.amount)+'</td>'+
-      '<td>'+who+'</td><td>'+srcTag+'</td>'+
-      '<td class="num" style="font-size:11px;color:var(--muted)">'+esc(b.ref||'-')+'</td>'+
-      '<td style="font-size:11px;color:var(--muted);max-width:360px">'+esc(b.desc||'')+'</td></tr>';
-  }).join('');
-}
-
-/* ===== OVERVIEW ===== */
-var ovYear='', ovMonth='';
-function rOverview(){
-  var ys=document.getElementById('ov-year'), msl=document.getElementById('ov-month');
-  if(!ys.dataset.built){
-    ys.innerHTML=yearOpts(BANK.map(function(b){return b.date;}));
-    msl.innerHTML=monthOpts(); ys.dataset.built='1';
-    ys.onchange=function(){ ovYear=ys.value; rOverview(); };
-    msl.onchange=function(){ ovMonth=msl.value; rOverview(); };
-  }
-  var rows=BANK.filter(function(b){ var d=b.date||'';
-    if(ovYear && d.substring(0,4)!==ovYear)return false;
-    if(ovMonth && d.substring(5,7)!==ovMonth)return false; return true; });
-  var tot=0,ej=0,pe=0,it=0;
-  rows.forEach(function(b){ tot+=b.amount; var s=srcType(b);
-    if(s==='منصة إيجار')ej+=b.amount; else if(s==='تحويل شخصي')pe+=b.amount; else it+=b.amount; });
-  var direct=pe+it, dcnt=rows.filter(isDirect).length;
-  var k=[
-    ['إجمالي ما دخل',fmt(tot),'gold','ر.س'],
-    ['من منصة إيجار',fmt(ej),'info','ر.س'],
-    ['تحويلات مباشرة',fmt(direct),'ok','ر.س'],
-    ['عدد التحويلات المباشرة',fmt(dcnt),'','']
-  ];
-  document.getElementById('ov-kpis').innerHTML=k.map(function(x){
-    return '<div class="card kpi"><div class="lbl">'+x[0]+'</div><div class="val '+x[2]+'">'+x[1]+
-      (x[3]?'<span class="unit">'+x[3]+'</span>':'')+'</div></div>'; }).join('');
-  var max=Math.max(ej,pe,it,1);
-  var bars=[['منصة إيجار',ej,'#5aa0e0'],['تحويل شخصي',pe,'#4bbf73'],['تحويل داخلي',it,'#d8b441']];
-  document.getElementById('ov-bars').innerHTML=bars.map(function(b){
-    return '<div class="bar-row"><div class="nm">'+b[0]+'</div><div class="track"><div class="fill" style="width:'+
-      (b[1]/max*100)+'%;background:'+b[2]+'"></div></div><div class="amt">'+fmt(b[1])+'</div></div>'; }).join('');
-}
-
-/* ===== DIRECT TRANSFERS ===== */
-var drQ='', drFilter='unmatched', drYear='', drMonth='', drFrom='', drTo='';
-function srcLabel(b){
-  if(b.nameTok && !b.srcIban) return '<span class="tag intr">'+esc(b.nameTok)+'</span>';
-  if(b.srcIban) return '<span class="iban">'+esc(b.srcIban)+'</span>';
-  return '<span class="iban">—</span>';
-}
-function rDirect(rebuild){
-  var fw=document.getElementById('dr-from'), tw=document.getElementById('dr-to');
-  if(fw && (rebuild||!fw.dataset.built)){
-    fw.innerHTML=dmyPicker('drf',drFrom); tw.innerHTML=dmyPicker('drt',drTo); fw.dataset.built='1';
-    ['drf_d','drf_m','drf_y','drt_d','drt_m','drt_y'].forEach(function(id){ var e=document.getElementById(id); if(e)e.onchange=function(){ drFrom=dmyValue('drf'); drTo=dmyValue('drt'); rDirect(); }; });
-  }
-  var rows=BANK.filter(isDirect);
-  var view=rows.filter(function(b){
-    var a=attrOf(b), d=toISO(b.date);
-    if(drFilter==='matched'&&!a)return false;
-    if(drFilter==='unmatched'&&a)return false;
-    if(drFrom && (!d||d<drFrom))return false;
-    if(drTo && (!d||d>drTo))return false;
-    if(drQ){ var hay=(b.date+' '+fmtDate(b.date)+' '+b.amount+' '+(b.srcIban||'')+' '+(b.nameTok||'')+' '+a).toLowerCase();
-      if(hay.indexOf(drQ.toLowerCase())<0)return false; }
-    return true;
-  });
-  view.sort(function(a,b){ return toISO(a.date)<toISO(b.date)?1:(toISO(a.date)>toISO(b.date)?-1:0); });
-  var sAmt=0,sM=0,sU=0;
-  view.forEach(function(b){ sAmt+=b.amount; if(attrOf(b))sM+=b.amount; else sU+=b.amount; });
-  var k=[
-    ['عدد التحويلات',fmt(view.length),'',''],
-    ['إجمالي المبلغ',fmt(sAmt),'gold','ر.س'],
-    ['منسوبة (مبلغ)',fmt(sM),'ok','ر.س'],
-    ['غير منسوبة (مبلغ)',fmt(sU),sU?'bad':'ok','ر.س']
-  ];
-  document.getElementById('dr-kpis').innerHTML=k.map(function(x){
-    return '<div class="card kpi"><div class="lbl">'+x[0]+'</div><div class="val '+x[2]+'">'+x[1]+
-      (x[3]?'<span class="unit">'+x[3]+'</span>':'')+'</div></div>'; }).join('');
-  document.getElementById('dr-count').textContent='عدد النتائج: '+view.length+' من أصل '+rows.length+' تحويلاً مباشراً';
-  var tb=document.querySelector('#dr-tbl tbody');
-  if(!view.length){ tb.innerHTML='<tr><td colspan="6" class="empty">لا توجد تحويلات مطابقة لبحثك.</td></tr>'; return; }
-  tb.innerHTML=view.map(function(b){
-    var s=srcType(b), tag=s==='تحويل شخصي'?'<span class="tag pers">شخصي</span>':'<span class="tag intr">داخلي</span>';
-    var key=bankKey(b), a=attrOf(b), fromStmt=(!MAP[key]&&b.name);
-    var owner=a?('<button class="namelink" onclick="openDetails(\''+esc2(a)+'\')">'+esc(a)+'</button>'+(fromStmt?' <span class="tag" style="background:#15324f;color:#bcd6f0;font-size:10px">من الكشف</span>':'')):'<span class="tag unmatched">غير معروف</span>';
-    var act=a
-      ? '<button class="btn ghost sm" onclick="openPick(\''+esc2(key)+'\')">تغيير</button>'
-      : '<button class="btn sm" onclick="openPick(\''+esc2(key)+'\')">حدّد صاحبه</button>';
-    return '<tr><td class="num">'+fmtDate(b.date)+'</td><td class="num">'+fmt(b.amount)+'</td><td>'+tag+'</td>'+
-      '<td>'+srcLabel(b)+'</td><td>'+owner+'</td><td>'+act+'</td></tr>';
-  }).join('');
-}
-document.getElementById('dr-q').oninput=function(){ drQ=this.value; rDirect(); };
-document.getElementById('dr-filter').onchange=function(){ drFilter=this.value; rDirect(); };
-
-/* picker modal */
-var pickKey=null;
-function openPick(key){
-  pickKey=key;
-  var rows=BANK.filter(function(b){return bankKey(b)===key;});
-  var n=rows.length, amt=rows.reduce(function(s,b){return s+b.amount;},0);
-  var isTok=/^(TOK:|NM:)/.test(key);
-  document.getElementById('modal-sub').innerHTML=
-    (isTok?'المُحوِّل: <b>'+esc(key.replace(/^(TOK:|NM:)/,''))+'</b>':'الآيبان: <span class="iban">'+esc(key)+'</span>')+
-    '<br>عدد تحويلاته: '+n+' — إجماليها '+fmt(amt)+' ر.س. ما تحدّده الآن يُطبَّق على كل تحويلات هذا المصدر.';
-  document.getElementById('modal-custom').value=(MAP[key]&&TENANTS.indexOf(MAP[key])<0)?MAP[key]:'';
-  document.getElementById('modal-search').value='';
-  renderPick('');
-  document.getElementById('modal-bg').classList.add('on');
-  document.getElementById('modal-custom').focus();
-}
-function renderPick(q){
-  q=(q||'').trim();
-  document.getElementById('modal-list').innerHTML=
-    TENANTS.filter(function(t){return !q||t.indexOf(q)>=0;}).map(function(t){
-      return '<button onclick="assign(pickKey,\''+esc2(t)+'\');closeModal()">'+esc(t)+
-        ' <span style="color:var(--muted);font-size:11px">('+fmt(TEN_RENT[t])+' ر.س)</span></button>';
-    }).join('')||'<div class="empty">لا نتائج</div>';
-}
-document.getElementById('modal-search').oninput=function(){ renderPick(this.value); };
-document.getElementById('modal-savecustom').onclick=function(){
-  var v=document.getElementById('modal-custom').value.trim();
-  if(v&&pickKey){ assign(pickKey,v); closeModal(); }
-};
-document.getElementById('modal-clear').onclick=function(){ if(pickKey)clearAssign(pickKey); closeModal(); };
-document.getElementById('modal-cancel').onclick=closeModal;
-document.getElementById('modal-bg').onclick=function(e){ if(e.target===this)closeModal(); };
-function closeModal(){ document.getElementById('modal-bg').classList.remove('on'); pickKey=null; }
-
-function assign(key,name){ if(!key)return; MAP[key]=name; persist(); rDirect(); rIdent(); rOverview(); }
-function clearAssign(key){ delete MAP[key]; persist(); rDirect(); rIdent(); }
-
-/* ===== KNOWN SOURCES (identity) ===== */
-function rIdent(){
-  var reg={};
-  BANK.filter(isDirect).forEach(function(b){ var k=bankKey(b); if(!k)return;
-    (reg[k]=reg[k]||{name:'',cnt:0,amt:0,tok:/^(TOK:|NM:)/.test(k)});
-    reg[k].cnt++; reg[k].amt+=b.amount; reg[k].name=MAP[k]||b.name||''; });
-  var q=(document.getElementById('id-q').value||'').trim().toLowerCase();
-  var keys=Object.keys(reg).filter(function(k){
-    if(!q)return true; return (k+' '+reg[k].name).toLowerCase().indexOf(q)>=0; })
-    .sort(function(a,b){ var an=reg[a].name?0:1, bn=reg[b].name?0:1; return an-bn || reg[b].cnt-reg[a].cnt; });
-  var tb=document.querySelector('#id-tbl tbody');
-  var named=keys.filter(function(k){return reg[k].name;}).length;
-  var tAmt=keys.reduce(function(s,k){return s+reg[k].amt;},0);
-  var kp=[
-    ['عدد المصادر',fmt(keys.length),'',''],
-    ['محدّدة الصاحب',fmt(named),'ok',''],
-    ['غير محدّدة',fmt(keys.length-named),(keys.length-named)?'bad':'ok',''],
-    ['إجمالي مبلغها',fmt(tAmt),'gold','ر.س']
-  ];
-  document.getElementById('id-kpis').innerHTML=kp.map(function(x){
-    return '<div class="card kpi"><div class="lbl">'+x[0]+'</div><div class="val '+x[2]+'">'+x[1]+
-      (x[3]?'<span class="unit">'+x[3]+'</span>':'')+'</div></div>'; }).join('');
-  if(!keys.length){ tb.innerHTML='<tr><td colspan="5" class="empty">لا مصادر بعد.</td></tr>'; return; }
-  tb.innerHTML=keys.map(function(k){
-    var r=reg[k];
-    var nm=r.name?('<button class="namelink" onclick="openDetails(\''+esc2(r.name)+'\')">'+esc(r.name)+'</button>'):'<span class="tag unmatched">غير محدّد</span>';
-    var src=r.tok?('<span class="tag intr">'+esc(k.replace(/^(TOK:|NM:)/,''))+'</span>'):('<span class="iban">'+esc(k)+'</span>');
-    return '<tr><td>'+nm+'</td><td>'+src+'</td><td class="num">'+r.cnt+'</td><td class="num">'+fmt(r.amt)+
-      '</td><td><button class="btn ghost sm" onclick="openPick(\''+esc2(k)+'\')">'+(r.name?'تعديل':'تحديد')+'</button></td></tr>';
-  }).join('');
-}
-document.getElementById('id-q').oninput=rIdent;
-
-/* ===== PERSISTENCE ===== */
-function setSync(state,txt){ var d=document.getElementById('syncDot'),t=document.getElementById('syncTxt');
-  d.className='dot'+(state==='on'?' on':state==='off'?' off':''); t.textContent=txt; }
-function persist(){ try{ localStorage.setItem(LS_MAP,JSON.stringify(MAP)); }catch(e){} syncUp(); }
-function loadLocal(){
-  try{ var m=localStorage.getItem(LS_MAP); if(m)MAP=JSON.parse(m); }catch(e){}
-  try{ var x=localStorage.getItem(LS_BANK); if(x){ JSON.parse(x).forEach(function(b){BANK.push(b);}); } }catch(e){}
-}
-function syncUp(){
-  if(!db){ setSync('off','بدون اتصال — محفوظ محلياً'); return; }
-  setSync('','جارٍ الحفظ…');
-  db.collection(FB_COLLECTION).doc(FB_DOC).set({map:MAP,updated:Date.now()},{merge:true})
-    .then(function(){ setSync('on','محفوظ ومُزامَن ✓'); })
-    .catch(function(e){ console.warn(e); setSync('off','تعذّر — محفوظ محلياً'); });
-}
-function syncDown(cb){
-  if(!db){ setSync('off','بدون اتصال — محفوظ محلياً'); cb&&cb(); return; }
-  db.collection(FB_COLLECTION).doc(FB_DOC).get().then(function(d){
-    if(d.exists){ var v=d.data(); if(v.map)MAP=Object.assign({},v.map,MAP); }
-    setSync('on','محفوظ ومُزامَن ✓'); cb&&cb();
-  }).catch(function(e){ console.warn(e); setSync('off','بدون اتصال — محفوظ محلياً'); cb&&cb(); });
-}
-
-/* ===== IMPORT (كشف الإنماء — قراءة دقيقة للتاريخ والمبلغ واسم المُحوِّل) ===== */
-function _bn(v){ if(typeof v==='number')return v; var x=parseFloat(String(v==null?'':v).replace(/[,\u066c\s]/g,'').replace(/[^0-9.\-]/g,'')); return isNaN(x)?0:x; }
+/* ---------- تحليل كشف البنك ---------- */
+function _bn(v){ if(typeof v==='number')return v; var x=parseFloat(String(v==null?'':v).replace(/[,٬\s]/g,'').replace(/[^0-9.\-]/g,'')); return isNaN(x)?0:x; }
 function _bclean(s){ return String(s==null?'':s).replace(/#/g,' ').replace(/\s+/g,' ').trim(); }
 function _bISO(v){
   if(v instanceof Date && !isNaN(v)){ return v.getFullYear()+'-'+('0'+(v.getMonth()+1)).slice(-2)+'-'+('0'+v.getDate()).slice(-2); }
@@ -622,144 +185,239 @@ function _bISO(v){
 }
 function _bSender(desc){
   var d=String(desc||'').replace(/#/g,' '),m;
-  if((m=d.match(/SAR\s+from\s+([A-Za-z\u0600-\u06FF][^\d]*?)\s+at\s+\d{2,4}\b/i))){ var nm=_bclean(m[1]); if(!/through|amount|IBAN|Bank\b/i.test(nm))return nm; }
-  if(/INTERNAL TRANSFER/i.test(d)){ var seg=d.split(/value\s*Date/i)[0]; var lf=seg.toLowerCase().lastIndexOf('from '); if(lf>=0){ var c=_bclean(seg.slice(lf+5)).replace(/,/g,' ').replace(/\s+/g,' ').trim(); if(c && !/head office|^alinma\b/i.test(c))return c; } }
+  if((m=d.match(/SAR\s+from\s+([A-Za-z؀-ۿ][^\d]*?)\s+at\b/i))){ var nm=_bclean(m[1]); if(nm&&!/through|amount|IBAN|Bank\b/i.test(nm))return nm; }
   return '';
 }
 function _bIban(desc){ var m=String(desc||'').match(/from\s+(SA\d{10,})/i); return m?m[1]:''; }
+/* التصنيف — المنطقان معًا (القديم والجديد) حتى لا نفقد أي بيانات سابقة:
+   1) المنطق القديم: وجود علامة «منصة إيجار» النصية في الوصف.
+   2) تحويل فردي مُسمّى = تحويل مباشر.
+   3) المنطق الجديد: تسوية إيجار = وارد عبر «إدارة المدفوعات/الراجحي» أو وارد SARIE بلا اسم مُحوِّل فرد. */
 function _bClass(desc){
-  if(/منصة\s*ايجار|منصة\s*إيجار/.test(desc)) return 'منصة إيجار';
-  if(_bSender(desc)) return 'تحويل شخصي';
-  if(/INCOMING SARIE|INTERNAL TRANSFER/i.test(desc)) return 'تحويل شخصي';
-  return 'وارد آخر';
+  var d=String(desc||'');
+  if(/منصة\s*ايجار|منصة\s*إيجار|\bEJAR\b/i.test(d)) return 'ejar';
+  if(_bSender(d)) return 'direct';
+  if(/Payment\s*Department|AlRajhi\s*Bank\s*through|INCOMING\s*SARIE/i.test(d)) return 'ejar';
+  if(/INTERNAL\s*TRANSFER/i.test(d)) return 'internal';
+  return 'other';
 }
-function handleFile(file){
-  var msg=document.getElementById('imp-msg'); msg.textContent='جارٍ القراءة…';
+
+/* ---------- حفظ/تحميل سحابي ---------- */
+function setSync(s,t){ var el=g('sync'); if(!el)return; el.className=s; el.textContent=t; }
+function saveLocal(){ try{ localStorage.setItem(LS_KEY,JSON.stringify(APP)); }catch(e){} }
+function scheduleSave(){ saveLocal(); if(_saveT)clearTimeout(_saveT); _saveT=setTimeout(saveCloud,1200); }
+function saveCloud(){
+  if(!db){ setSync('off','بدون اتصال — محفوظ محلياً'); return; }
+  setSync('sv','جارٍ الحفظ…'); APP.savedAt=Date.now();
+  db.collection(FB_COL).doc(FB_DOC).set(APP).then(function(){ _cloudBaseAt=APP.savedAt; setSync('on','محفوظ ومُزامَن ✓'); })
+    .catch(function(e){ console.warn(e); setSync('off','تعذّر الحفظ السحابي'); });
+}
+function loadCloud(cb){
+  var loc=null; try{ loc=JSON.parse(localStorage.getItem(LS_KEY)||'null'); }catch(e){}
+  if(loc){ APP=loc; }
+  if(!db){ setSync('off','بدون اتصال — محفوظ محلياً'); cb&&cb(); return; }
+  db.collection(FB_COL).doc(FB_DOC).get().then(function(d){
+    if(d.exists){ var v=d.data()||{}; if(!loc || (v.savedAt||0)>=(loc.savedAt||0)){ APP={properties:v.properties||[],tenants:v.tenants||[],bank:v.bank||[],ejar:v.ejar||[],savedAt:v.savedAt||0}; _cloudBaseAt=v.savedAt||0; saveLocal(); } }
+    setSync('on','محفوظ ومُزامَن ✓'); cb&&cb();
+  }).catch(function(e){ console.warn(e); setSync('off','بدون اتصال — محفوظ محلياً'); cb&&cb(); });
+}
+
+/* ---------- استيراد البنك ---------- */
+function importBank(file){
+  var msg=g('msgBank'); msg.style.color='var(--muted)'; msg.textContent='جارٍ القراءة…';
   var rd=new FileReader();
-  rd.onload=function(e){
-    try{
-      var wb=XLSX.read(new Uint8Array(e.target.result),{type:'array',cellDates:true});
-      var ws=wb.Sheets[wb.SheetNames[0]];
-      var rows=XLSX.utils.sheet_to_json(ws,{header:1,raw:true});
-      var hi=-1; for(var i=0;i<rows.length;i++){ if(rows[i]&&rows[i].some(function(c){return /دائن|Credit/i.test(String(c==null?'':c));})){hi=i;break;} }
-      var ai=0,bi=1,ci=2,di=3;
-      if(hi>=0){ rows[hi].forEach(function(c,ix){ c=String(c==null?'':c); if(/دائن|Credit/i.test(c))ci=ix; if(/مدين|Debit/i.test(c))di=ix; if(/تاريخ|Date/i.test(c))ai=ix; if(/تفاصيل|Description/i.test(c))bi=ix; }); }
-      var added=0,skipOut=0,extra=[];
-      for(var r=(hi>=0?hi+1:0);r<rows.length;r++){ var row=rows[r]; if(!row)continue;
-        var dt=_bISO(row[ai]); if(!dt)continue;
-        var cr=_bn(row[ci]);
-        if(!(cr>0)){ if(_bn(row[di]))skipOut++; continue; }
-        var ds=String(row[bi]==null?'':row[bi]);
-        var st=_bClass(ds), iban='', name='';
-        if(st==='منصة إيجار'){ var mi=ds.match(/\(IBAN:\s*(SA\d{10,})\)/i); iban=mi?mi[1]:''; name='منصة إيجار'; }
-        else if(st==='تحويل شخصي'){ iban=_bIban(ds); name=_bSender(ds); }
-        var ref=(ds.match(/Reference N?umber\s*(\w+)/i)||[])[1]||'';
-        var uid=ref?('REF:'+ref):(dt+'_'+cr+'_'+(iban||name||ds.substring(0,24)));
-        var dup=BANK.some(function(b){ var bu=b.ref?('REF:'+b.ref):(b.date+'_'+b.amount+'_'+(b.srcIban||b.nameTok||b.name||(b.desc||'').substring(0,24))); return bu===uid; });
-        if(!dup){ var rec={date:dt,amount:cr,desc:ds,dir:'in',src_type:st,srcIban:iban,nameTok:'',name:name,ref:ref,src:'import'};
-          BANK.push(rec); extra.push(rec); added++; }
-      }
-      try{ var ex=JSON.parse(localStorage.getItem(LS_BANK)||'[]'); localStorage.setItem(LS_BANK,JSON.stringify(ex.concat(extra))); }catch(_){}
-      msg.innerHTML='تمّت إضافة <b style="color:var(--gold2)">'+added+'</b> إيداعاً، وقُرئت أسماء المُحوِّلين تلقائياً من الكشف'+(skipOut?('. وتُجوهِلت '+skipOut+' حركة سحب (تخصّ برنامج المصروفات)'):'')+'.';
-      document.getElementById('ov-year').dataset.built=''; document.getElementById('dr-year').dataset.built=''; var _sty=document.getElementById('st-year'); if(_sty)_sty.dataset.built=''; renderAll();
-    }catch(err){ msg.textContent='تعذّرت قراءة الملف. تأكّد أنه كشف Excel صحيح.'; console.error(err); }
-  };
+  rd.onload=function(e){ try{
+    var wb=XLSX.read(new Uint8Array(e.target.result),{type:'array',cellDates:true});
+    var ws=wb.Sheets[wb.SheetNames[0]];
+    var rows=XLSX.utils.sheet_to_json(ws,{header:1,raw:true});
+    var hi=-1; for(var i=0;i<rows.length;i++){ if(rows[i]&&rows[i].some(function(c){return /دائن|Credit/i.test(String(c==null?'':c));})){hi=i;break;} }
+    var ai=0,bi=1,ci=2,di=3;
+    if(hi>=0){ rows[hi].forEach(function(c,ix){ c=String(c==null?'':c); if(/دائن|Credit/i.test(c))ci=ix; if(/مدين|Debit/i.test(c))di=ix; if(/تاريخ|Date/i.test(c))ai=ix; if(/تفاصيل|Description/i.test(c))bi=ix; }); }
+    var added=0,skip=0;
+    for(var r=(hi>=0?hi+1:0);r<rows.length;r++){ var row=rows[r]; if(!row)continue;
+      var dt=_bISO(row[ai]); if(!dt)continue;
+      var cr=_bn(row[ci]); if(!(cr>0)){ if(_bn(row[di]))skip++; continue; }
+      var ds=String(row[bi]==null?'':row[bi]);
+      var cls=_bClass(ds), sender=_bSender(ds), iban=_bIban(ds);
+      var ref=(ds.match(/Reference N?umber\s*(\w+)/i)||[])[1]||'';
+      var key=ref?('REF:'+ref):(dt+'_'+cr+'_'+(iban||sender||ds.slice(0,20)));
+      if(APP.bank.some(function(b){return b.key===key;}))continue;
+      var rec={id:uid(),key:key,date:dt,amount:cr,desc:ds,cls:cls,sender:sender,iban:iban,tenantId:''};
+      if(cls==='direct'&&sender) rec.tenantId=matchTenant(sender)||'';
+      APP.bank.push(rec); added++;
+    }
+    APP.bank.sort(function(a,b){return a.date<b.date?1:-1;});
+    scheduleSave(); renderAll();
+    msg.style.color='var(--ok)'; msg.innerHTML='تمت إضافة <b>'+added+'</b> إيداعًا'+(skip?('، وتُجوهِلت '+skip+' حركة سحب'):'')+'.';
+  }catch(err){ msg.style.color='var(--err)'; msg.textContent='تعذّرت القراءة: '+err.message; } };
   rd.readAsArrayBuffer(file);
 }
-function clearImport(){
-  if(!confirm('سيُحذف كل ما استوردتَه سابقاً من الكشوف (تبقى المصادر المسمّاة والبيانات الأصلية). متابعة؟'))return;
-  try{ localStorage.removeItem(LS_BANK); }catch(_){}
-  BANK=BANK_SEED.slice();
-  var msg=document.getElementById('imp-msg'); if(msg)msg.innerHTML='تم مسح السجلات المستوردة. ارفع كشف الحساب من جديد لإعادة الاستيراد بشكل صحيح.';
-  document.getElementById('ov-year').dataset.built=''; document.getElementById('dr-year').dataset.built=''; renderAll();
-}
-document.getElementById('drop').onclick=function(){ document.getElementById('file').click(); };
-document.getElementById('file').onchange=function(){ if(this.files[0])handleFile(this.files[0]); };
-['dragover','dragenter'].forEach(function(ev){ document.getElementById('drop').addEventListener(ev,function(e){e.preventDefault();this.style.borderColor='var(--gold2)';}); });
-['dragleave','drop'].forEach(function(ev){ document.getElementById('drop').addEventListener(ev,function(e){e.preventDefault();this.style.borderColor='';}); });
-document.getElementById('drop').addEventListener('drop',function(e){ if(e.dataTransfer.files[0])handleFile(e.dataTransfer.files[0]); });
 
-document.getElementById('btn-save').onclick=function(){ persist(); document.getElementById('save-msg').textContent='تم الحفظ والمزامنة ✓'; };
-document.getElementById('btn-export').onclick=function(){
-  var blob=new Blob([JSON.stringify({map:MAP,exported:new Date().toISOString()},null,2)],{type:'application/json'});
-  var a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download='المصادر_المعروفة.json'; a.click();
+/* ---------- استيراد منصة إيجار ---------- */
+function col(headers,names){ for(var i=0;i<headers.length;i++){ var h=norm(headers[i]); for(var j=0;j<names.length;j++){ if(h.indexOf(norm(names[j]))>=0)return i; } } return -1; }
+function importEjar(file){
+  var msg=g('msgEjar'); msg.style.color='var(--muted)'; msg.textContent='جارٍ القراءة…';
+  var rd=new FileReader();
+  rd.onload=function(e){ try{
+    var wb=XLSX.read(new Uint8Array(e.target.result),{type:'array',cellDates:true});
+    var ws=wb.Sheets[wb.SheetNames[0]];
+    var rows=XLSX.utils.sheet_to_json(ws,{header:1,raw:true});
+    var H=rows[0]||[];
+    var cTen=col(H,['اسم المستاجر']),cProp=col(H,['اسم العقار']),cCon=col(H,['رقم العقد']),cAmt=col(H,['المبلغ']),cSt=col(H,['الحاله','الحالة']),cTd=col(H,['تاريخ التحويل']),cDue=col(H,['تاريخ الاستحقاق']),cRec=col(H,['رقم الايصال','رقم الإيصال']);
+    var added=0,np=0,nt=0;
+    for(var r=1;r<rows.length;r++){ var row=rows[r]; if(!row)continue;
+      var amt=_bn(row[cAmt]); if(!(amt>0))continue;
+      var tenName=_bclean(row[cTen]), propName=_bclean(row[cProp])||'عقار غير محدد', con=_bclean(row[cCon]);
+      var td=_bISO(row[cTd]), due=_bISO(row[cDue]), st=_bclean(row[cSt]), rec=_bclean(row[cRec]);
+      var p=findProp(propName); if(!p){ p={id:uid(),name:propName,note:''}; APP.properties.push(p); np++; }
+      var t=findTen(tenName,con,p.id); if(!t){ t={id:uid(),propId:p.id,name:tenName,unit:'',contract:con,rent:0,iban:''}; APP.tenants.push(t); nt++; }
+      else if(con && !t.contract){ t.contract=con; }
+      var key='EJ:'+(rec||(td+'_'+amt+'_'+con));
+      if(APP.ejar.some(function(x){return x.key===key;}))continue;
+      APP.ejar.push({id:uid(),key:key,date:td,due:due,amount:amt,status:st,tenantId:t.id,contract:con,propId:p.id}); added++;
+    }
+    // تقدير الإيجار المعتاد = أكثر مبلغ تكرارًا لكل مستأجر (للناجحة)
+    APP.tenants.forEach(function(t){ if(t.rent)return; var cnt={}; APP.ejar.forEach(function(x){ if(x.tenantId===t.id){ cnt[x.amount]=(cnt[x.amount]||0)+1; } }); var best=0,bc=0; for(var a in cnt){ if(cnt[a]>bc){bc=cnt[a];best=+a;} } if(best)t.rent=best; });
+    APP.ejar.sort(function(a,b){return a.date<b.date?1:-1;});
+    scheduleSave(); renderAll();
+    msg.style.color='var(--ok)'; msg.innerHTML='تمت إضافة <b>'+added+'</b> تحويلًا، و<b>'+np+'</b> عقارًا و<b>'+nt+'</b> مستأجرًا جديدًا.';
+  }catch(err){ msg.style.color='var(--err)'; msg.textContent='تعذّرت القراءة: '+err.message; } };
+  rd.readAsArrayBuffer(file);
+}
+function findProp(name){ var n=norm(name); return APP.properties.find(function(p){return norm(p.name)===n;}); }
+function findTen(name,con,propId){ var n=norm(name); return APP.tenants.find(function(t){ return (con&&t.contract&&t.contract===con)||(norm(t.name)===n&&(!propId||t.propId===propId)); }); }
+function matchTenant(sender){ var n=norm(sender); var t=APP.tenants.find(function(t){return norm(t.name)===n;}); if(t)return t.id; t=APP.tenants.find(function(t){ var tn=norm(t.name); return tn&&(tn.indexOf(n)>=0||n.indexOf(tn)>=0); }); return t?t.id:''; }
+
+/* ---------- عرض: العقارات ---------- */
+function tenOf(propId){ return APP.tenants.filter(function(t){return t.propId===propId;}); }
+function renderHome(){
+  var tot=0,ej=0; APP.bank.forEach(function(b){ tot+=b.amount; if(b.cls==='ejar')ej+=b.amount; });
+  g('homeTiles').innerHTML=[['عدد العقارات',APP.properties.length,''],['عدد المستأجرين',APP.tenants.length,''],['إجمالي الوارد',fmt(tot)+' ر.س','info'],['منها عبر المنصة',fmt(ej)+' ر.س','ok']]
+    .map(function(t){return '<div class="tile"><div class="v '+t[2]+'">'+t[1]+'</div><div class="l">'+t[0]+'</div></div>';}).join('');
+  var gr=g('propGrid');
+  if(!APP.properties.length){ gr.innerHTML='<div class="empty">لا توجد عقارات بعد — ارفع تصدير منصة إيجار أو أضفها يدويًا من «الرفع والإعدادات».</div>'; return; }
+  gr.innerHTML=APP.properties.map(function(p){ var ts=tenOf(p.id); var rent=ts.reduce(function(s,t){return s+(+t.rent||0);},0);
+    return '<div class="pcard" onclick="openProp(\''+p.id+'\')"><div class="nm">🏢 '+esc(p.name)+'</div>'+
+      '<div class="st"><span>المستأجرون</span><b>'+ts.length+'</b></div>'+
+      '<div class="st"><span>إجمالي الإيجار</span><b>'+fmt(rent)+' ر.س</b></div></div>';
+  }).join('');
+}
+function openProp(pid){ var p=APP.properties.find(function(x){return x.id===pid;}); if(!p)return;
+  var ts=tenOf(pid);
+  var h='<div class="kv"><span>اسم العقار</span><b>'+esc(p.name)+'</b></div>'+
+    '<div class="kv"><span>عدد المستأجرين</span><b>'+ts.length+'</b></div>'+
+    '<h4 style="margin:14px 0 8px">المستأجرون</h4>';
+  h+= ts.length? '<table><thead><tr><th>المستأجر</th><th>العقد</th><th>الإيجار</th><th>الوارد</th></tr></thead><tbody>'+
+      ts.map(function(t){ var rcv=receivedFor(t.id); return '<tr style="cursor:pointer" onclick="openTen(\''+t.id+'\')"><td>'+esc(t.name)+'</td><td>'+esc(t.contract||'—')+'</td><td class="amt">'+fmt(t.rent)+'</td><td>'+fmt(rcv.total)+'</td></tr>';}).join('')+
+      '</tbody></table>' : '<div class="empty">لا مستأجرون.</div>';
+  showOv('🏢 '+esc(p.name),h);
+}
+function receivedFor(tid){ var ejar=0,direct=0; APP.ejar.forEach(function(x){ if(x.tenantId===tid)ejar+=x.amount; }); APP.bank.forEach(function(b){ if(b.tenantId===tid&&b.cls!=='ejar')direct+=b.amount; }); return {ejar:ejar,direct:direct,total:ejar+direct}; }
+function openTen(tid){ var t=APP.tenants.find(function(x){return x.id===tid;}); if(!t)return; var p=APP.properties.find(function(x){return x.id===t.propId;});
+  var rcv=receivedFor(tid);
+  var eh=APP.ejar.filter(function(x){return x.tenantId===tid;});
+  var bh=APP.bank.filter(function(b){return b.tenantId===tid&&b.cls!=='ejar';});
+  var h='<div class="kv"><span>العقار</span><b>'+esc(p?p.name:'—')+'</b></div>'+
+    '<div class="kv"><span>رقم العقد</span><b>'+esc(t.contract||'—')+'</b></div>'+
+    '<div class="kv"><span>الإيجار المعتاد</span><b>'+fmt(t.rent)+' ر.س</b></div>'+
+    '<div class="kv"><span>وارد المنصة</span><b style="color:var(--info)">'+fmt(rcv.ejar)+'</b></div>'+
+    '<div class="kv"><span>وارد مباشر</span><b style="color:var(--ok)">'+fmt(rcv.direct)+'</b></div>'+
+    '<div class="kv"><span>الإجمالي الوارد</span><b class="amt">'+fmt(rcv.total)+' ر.س</b></div>';
+  if(eh.length){ h+='<h4 style="margin:14px 0 8px">تحويلات المنصة</h4><table><thead><tr><th>التاريخ</th><th>المبلغ</th><th>الحالة</th></tr></thead><tbody>'+eh.map(function(x){return '<tr><td>'+esc(x.date)+'</td><td class="amt">'+fmt(x.amount)+'</td><td>'+esc(x.status||'')+'</td></tr>';}).join('')+'</tbody></table>'; }
+  if(bh.length){ h+='<h4 style="margin:14px 0 8px">تحويلات مباشرة مربوطة</h4><table><thead><tr><th>التاريخ</th><th>المبلغ</th><th>المُحوِّل</th></tr></thead><tbody>'+bh.map(function(b){return '<tr><td>'+esc(b.date)+'</td><td class="amt">'+fmt(b.amount)+'</td><td>'+esc(b.sender||'')+'</td></tr>';}).join('')+'</tbody></table>'; }
+  showOv('👤 '+esc(t.name),h);
+}
+
+/* ---------- عرض: البنك ---------- */
+var CLSLBL={ejar:['منصة إيجار','ejar'],direct:['تحويل مباشر','direct'],internal:['تحويل داخلي','other'],other:['وارد آخر','other']};
+function renderBank(){
+  var tot=0,ej=0,dr=0; APP.bank.forEach(function(b){ tot+=b.amount; if(b.cls==='ejar')ej+=b.amount; else if(b.cls==='direct')dr+=b.amount; });
+  g('bankTiles').innerHTML=[['عدد الإيداعات',APP.bank.length,''],['إجمالي الوارد',fmt(tot)+' ر.س','info'],['منصة إيجار',fmt(ej)+' ر.س','ok'],['تحويلات مباشرة',fmt(dr)+' ر.س','muted']]
+    .map(function(t){return '<div class="tile"><div class="v '+t[2]+'">'+t[1]+'</div><div class="l">'+t[0]+'</div></div>';}).join('');
+  drawBankRows('');
+}
+function drawBankRows(q){
+  q=norm(q); var body=g('bankBody');
+  var list=APP.bank.filter(function(b){ if(!q)return true; return norm(b.sender).indexOf(q)>=0||String(b.amount).indexOf(q)>=0||b.date.indexOf(q)>=0; });
+  if(!list.length){ body.innerHTML='<tr><td colspan="5" class="empty">لا معاملات — ارفع كشف البنك من «الرفع والإعدادات».</td></tr>'; return; }
+  var opts='<option value="">— بدون —</option>'+APP.tenants.map(function(t){return '<option value="'+t.id+'">'+esc(t.name)+(t.contract?(' ('+esc(t.contract)+')'):'')+'</option>';}).join('');
+  body.innerHTML=list.map(function(b){ var c=CLSLBL[b.cls]||CLSLBL.other;
+    var sel= b.cls==='ejar' ? '<span style="color:var(--muted)">—</span>'
+      : '<select class="tsel" onchange="assignTen(\''+b.id+'\',this.value)">'+opts.replace('value="'+b.tenantId+'"','value="'+b.tenantId+'" selected')+'</select>';
+    return '<tr><td>'+esc(b.date)+'</td><td class="amt">'+fmt(b.amount)+'</td><td><span class="tag '+c[1]+'">'+c[0]+'</span></td><td>'+esc(b.sender||(b.cls==='ejar'?'منصة إيجار':'—'))+'</td><td>'+sel+'</td></tr>';
+  }).join('');
+}
+function assignTen(bid,tid){ var b=APP.bank.find(function(x){return x.id===bid;}); if(!b)return; b.tenantId=tid; if(tid&&b.cls==='other')b.cls='direct'; scheduleSave(); renderRent(); renderHome(); }
+
+/* ---------- عرض: كشف الإيجار ---------- */
+function renderRent(){
+  var trent=0,trcv=0; APP.tenants.forEach(function(t){ trent+=(+t.rent||0); trcv+=receivedFor(t.id).total; });
+  g('rentTiles').innerHTML=[['إجمالي الإيجار',fmt(trent)+' ر.س','info'],['إجمالي الوارد',fmt(trcv)+' ر.س','ok'],['الفرق',fmt(trcv-trent)+' ر.س',(trcv-trent)<0?'muted':'']]
+    .map(function(t){return '<div class="tile"><div class="v '+t[2]+'">'+t[1]+'</div><div class="l">'+t[0]+'</div></div>';}).join('');
+  var body=g('rentBody');
+  if(!APP.tenants.length){ body.innerHTML='<tr><td colspan="8" class="empty">لا مستأجرون بعد.</td></tr>'; return; }
+  var byp={}; APP.properties.forEach(function(p){byp[p.id]=p.name;});
+  body.innerHTML=APP.tenants.slice().sort(function(a,b){return (byp[a.propId]||'').localeCompare(byp[b.propId]||'');}).map(function(t){
+    var r=receivedFor(t.id); var diff=r.total-(+t.rent||0);
+    return '<tr><td>'+esc(byp[t.propId]||'—')+'</td><td style="cursor:pointer" onclick="openTen(\''+t.id+'\')">'+esc(t.name)+'</td><td>'+esc(t.contract||t.unit||'—')+'</td><td class="amt">'+fmt(t.rent)+'</td><td style="color:var(--info)">'+fmt(r.ejar)+'</td><td style="color:var(--ok)">'+fmt(r.direct)+'</td><td class="amt">'+fmt(r.total)+'</td><td style="color:'+(diff<0?'var(--err)':'var(--ok)')+'">'+fmt(diff)+'</td></tr>';
+  }).join('');
+}
+
+/* ---------- عرض: الإجماليات ---------- */
+function renderTotals(){
+  var years={}; APP.bank.forEach(function(b){years[b.date.slice(0,4)]=1;}); APP.ejar.forEach(function(x){if(x.date)years[x.date.slice(0,4)]=1;});
+  var ys=Object.keys(years).sort().reverse(); if(!ys.length)ys=[String(new Date().getFullYear())];
+  var sel=g('totY'); if(sel.options.length!==ys.length){ sel.innerHTML=ys.map(function(y){return '<option>'+y+'</option>';}).join(''); }
+  var Y=sel.value||ys[0]; sel.value=Y;
+  var today=new Date().toISOString().slice(0,10), mon=today.slice(0,7);
+  function sumBank(f){ return APP.bank.filter(f).reduce(function(s,b){return s+b.amount;},0); }
+  function sumBankCls(f,cls){ return APP.bank.filter(function(b){return f(b)&&(cls==='ejar'?b.cls==='ejar':b.cls==='direct');}).reduce(function(s,b){return s+b.amount;},0); }
+  var rows=[
+    ['اليوم',function(b){return b.date===today;}],
+    ['هذا الشهر',function(b){return ym(b.date)===mon;}],
+    ['سنة '+Y,function(b){return b.date.slice(0,4)===Y;}],
+    ['الكل',function(b){return true;}]
+  ];
+  g('totBody').innerHTML=rows.map(function(r){
+    return '<tr><td><b>'+r[0]+'</b></td><td class="amt">'+fmt(sumBank(r[1]))+'</td><td style="color:var(--info)">'+fmt(sumBankCls(r[1],'ejar'))+'</td><td style="color:var(--ok)">'+fmt(sumBankCls(r[1],'direct'))+'</td></tr>';
+  }).join('');
+}
+
+/* ---------- إدارة يدوية ---------- */
+function renderManage(){
+  var el=g('manageList'); if(!APP.properties.length&&!APP.tenants.length){ el.innerHTML='<div class="empty">لا بيانات بعد.</div>'; return; }
+  el.innerHTML=APP.properties.map(function(p){ var ts=tenOf(p.id);
+    return '<div style="margin-bottom:10px;border:1px solid var(--line);border-radius:10px;padding:10px">'+
+      '<div class="row" style="justify-content:space-between"><b>🏢 '+esc(p.name)+'</b><div class="row"><button class="btn sm ghost" onclick="addTen(\''+p.id+'\')">+ مستأجر</button><button class="btn sm danger" onclick="delProp(\''+p.id+'\')">حذف</button></div></div>'+
+      (ts.length?('<div style="margin-top:8px">'+ts.map(function(t){return '<div class="row" style="justify-content:space-between;padding:4px 0;border-top:1px solid #16351f"><span>'+esc(t.name)+' · إيجار '+fmt(t.rent)+'</span><button class="btn sm danger" onclick="delTen(\''+t.id+'\')">حذف</button></div>';}).join('')+'</div>'):'')+
+    '</div>';
+  }).join('');
+}
+function addProp(){ var n=prompt('اسم العقار:'); if(!n)return; APP.properties.push({id:uid(),name:n.trim(),note:''}); scheduleSave(); renderAll(); }
+function addTen(pid){ if(!APP.properties.length){ alert('أضف عقارًا أولًا'); return; } if(!pid)pid=APP.properties[0].id;
+  var n=prompt('اسم المستأجر:'); if(!n)return; var rent=prompt('الإيجار الشهري (رقم):','0'); var con=prompt('رقم العقد (اختياري):','');
+  APP.tenants.push({id:uid(),propId:pid,name:n.trim(),unit:'',contract:(con||'').trim(),rent:_bn(rent),iban:''}); scheduleSave(); renderAll(); }
+function delProp(pid){ if(!confirm('حذف العقار وكل مستأجريه؟'))return; APP.properties=APP.properties.filter(function(p){return p.id!==pid;}); APP.tenants=APP.tenants.filter(function(t){return t.propId!==pid;}); scheduleSave(); renderAll(); }
+function delTen(tid){ if(!confirm('حذف المستأجر؟'))return; APP.tenants=APP.tenants.filter(function(t){return t.id!==tid;}); scheduleSave(); renderAll(); }
+function wipeAll(){ if(!confirm('مسح كل البيانات (عقارات، مستأجرون، بنك، منصة) من التطبيق والسحابة؟ لا يمكن التراجع.'))return; APP={properties:[],tenants:[],bank:[],ejar:[],savedAt:Date.now()}; saveLocal(); saveCloud(); renderAll(); }
+
+/* ---------- نافذة + تبويبات ---------- */
+function showOv(t,h){ g('ovT').innerHTML=t; g('ovB').innerHTML=h; g('ov').classList.add('op'); }
+function closeOv(){ g('ov').classList.remove('op'); }
+function renderAll(){ renderHome(); renderBank(); renderRent(); renderTotals(); renderManage(); }
+function go(pg,btn){ document.querySelectorAll('.page').forEach(function(p){p.classList.remove('on');}); g('pg-'+pg).classList.add('on'); document.querySelectorAll('nav button').forEach(function(b){b.classList.remove('on');}); btn.classList.add('on'); }
+
+window.__APP_BOOT__=function(){
+  document.querySelectorAll('nav button').forEach(function(b){ b.addEventListener('click',function(){ go(b.getAttribute('data-pg'),b); }); });
+  g('fileBank').addEventListener('change',function(e){ if(e.target.files[0])importBank(e.target.files[0]); e.target.value=''; });
+  g('fileEjar').addEventListener('change',function(e){ if(e.target.files[0])importEjar(e.target.files[0]); e.target.value=''; });
+  g('bankSrch').addEventListener('input',function(e){ drawBankRows(e.target.value); });
+  setSync('sv','جارٍ التحميل…');
+  loadCloud(function(){ renderAll(); });
 };
-
-/* ===== DETAILS (per person) ===== */
-var STATUS_AR={success:'مكتمل',pending:'معلّق',inprogress:'قيد التنفيذ'};
-function openDetails(name){
-  if(!name)return;
-  var bankRows=BANK.filter(function(b){ return isDirect(b)&&attrOf(b)===name; })
-                   .sort(function(a,b){return a.date<b.date?1:(a.date>b.date?-1:0);});
-  var ejRows=IJAAR.filter(function(t){ return t.tenant===name; })
-                  .sort(function(a,b){return a.date<b.date?1:(a.date>b.date?-1:0);});
-  var bSum=bankRows.reduce(function(s,b){return s+b.amount;},0);
-  var eSum=ejRows.reduce(function(s,t){return s+t.amount;},0);
-  document.getElementById('detail-title').textContent=name;
-  var sub=[];
-  if(TEN_RENT[name]!=null) sub.push('الإيجار المعتاد: '+fmt(TEN_RENT[name])+' ر.س');
-  sub.push('تحويلات مباشرة: '+bankRows.length+' بإجمالي '+fmt(bSum)+' ر.س');
-  if(ejRows.length) sub.push('معاملات إيجار: '+ejRows.length+' بإجمالي '+fmt(eSum)+' ر.س');
-  document.getElementById('detail-sub').innerHTML=esc(sub.join('  —  '));
-
-  var html='<h4 class="dt-h">التحويلات المباشرة في البنك</h4>';
-  if(bankRows.length){
-    html+='<div class="tbl-wrap" style="max-height:230px"><table><thead><tr><th>التاريخ</th><th>المبلغ</th><th>النوع</th><th>الآيبان / الرمز</th></tr></thead><tbody>'+
-      bankRows.map(function(b){ var s=srcType(b),tg=s==='تحويل شخصي'?'<span class="tag pers">شخصي</span>':'<span class="tag intr">داخلي</span>';
-        return '<tr><td class="num">'+fmtDate(b.date)+'</td><td class="num">'+fmt(b.amount)+'</td><td>'+tg+'</td><td>'+srcLabel(b)+'</td></tr>'; }).join('')+
-      '</tbody></table></div>';
-  } else html+='<div class="empty">لا تحويلات مباشرة منسوبة لهذا الاسم.</div>';
-
-  if(ejRows.length){
-    html+='<h4 class="dt-h">معاملات منصة إيجار</h4>'+
-      '<div class="tbl-wrap" style="max-height:280px"><table><thead><tr><th>التاريخ</th><th>المبلغ</th><th>الحالة</th><th>العقار</th><th>رقم الإيصال</th></tr></thead><tbody>'+
-      ejRows.map(function(t){ var st=STATUS_AR[t.status]||t.status||'';
-        var stc=t.status==='success'?'var(--ok)':(t.status==='pending'?'var(--gold2)':'var(--muted)');
-        return '<tr><td class="num">'+fmtDate(t.date)+'</td><td class="num">'+fmt(t.amount)+'</td><td style="color:'+stc+'">'+esc(st)+
-          '</td><td>'+esc(t.prop||'—')+'</td><td class="num" style="font-size:11px">'+esc(t.receipt||'')+'</td></tr>'; }).join('')+
-      '</tbody></table></div>';
-  }
-  document.getElementById('detail-body').innerHTML=html;
-  document.getElementById('detail-bg').classList.add('on');
-}
-function closeDetails(){ document.getElementById('detail-bg').classList.remove('on'); }
-document.getElementById('detail-close').onclick=closeDetails;
-document.getElementById('detail-bg').onclick=function(e){ if(e.target===this)closeDetails(); };
-
-/* ===== PRINT ===== */
-function filterCtx(y,m){ if(!y&&!m)return'كل الفترات'; var mm=m?MONTHS_AR[(+m)-1]:''; return ((mm?mm+' ':'')+(y||'')).trim(); }
-function printPage(){
-  var active=document.querySelector('.page.on');
-  var title=active?active.querySelector('h2.sec').textContent:'';
-  var ctx='';
-  if(active){
-    if(active.id==='p-overview') ctx=filterCtx(ovYear,ovMonth);
-    else if(active.id==='p-direct'){ var _dr=(drFrom||drTo)?('من '+(drFrom?fmtDate(drFrom):'البداية')+' إلى '+(drTo?fmtDate(drTo):'النهاية')):'كل الفترات';
-      ctx=_dr+(drFilter==='all'?'':' — '+(drFilter==='unmatched'?'غير المنسوبة':'المنسوبة')); }
-  }
-  var d=new Date(), ds=d.getFullYear()+'-'+('0'+(d.getMonth()+1)).slice(-2)+'-'+('0'+d.getDate()).slice(-2);
-  document.getElementById('printHead').innerHTML=
-    '<div class="ph-office">المكتب الإداري للشيخ سعد علي آل عوضه</div>'+
-    '<div class="ph-title">'+esc(title)+(ctx?' — '+esc(ctx):'')+'</div>'+
-    '<div class="ph-date">تاريخ الطباعة: '+ds+'</div>';
-  window.print();
-}
-
-/* ===== NAV + INIT ===== */
-function renderAll(){ rStatement(); rOverview(); rDirect(); rIdent(); }
-document.querySelectorAll('#nav button').forEach(function(b){
-  b.onclick=function(){
-    document.querySelectorAll('#nav button').forEach(function(x){x.classList.remove('on');});
-    document.querySelectorAll('.page').forEach(function(p){p.classList.remove('on');});
-    b.classList.add('on'); document.getElementById('p-'+b.dataset.pg).classList.add('on');
-  };
-});
-document.getElementById('logo').src=LOGO_HEADER;
-window.__APP_BOOT__=function(){ loadLocal(); renderAll(); syncDown(function(){ renderAll(); }); };
-
 </script>
 
-<!-- ====== شاشة الدخول الموحّدة (مصادقة فايربيس) ====== -->
+<!-- شاشة الدخول الموحّدة -->
 <div id="authGate" style="position:fixed;inset:0;z-index:1000000;display:flex;align-items:center;justify-content:center;background:radial-gradient(1200px 600px at 50% -10%,#06240c 0%,#06240c 55%);direction:rtl;font-family:'Cairo',system-ui,sans-serif">
   <div style="width:min(92vw,380px);background:#11331c;border:1px solid #1d4a2c;border-radius:16px;padding:30px 24px;text-align:center;box-shadow:0 22px 60px rgba(0,0,0,.5)">
     <img id="authLogo" alt="" style="height:88px;margin-bottom:8px;display:none">
@@ -778,46 +436,20 @@ window.__APP_BOOT__=function(){ loadLocal(); renderAll(); syncDown(function(){ r
   try{ if(!firebase.apps.length) firebase.initializeApp(_CFG); }catch(e){}
   var _auth=firebase.auth();
   try{ _auth.setPersistence(firebase.auth.Auth.Persistence.LOCAL); }catch(e){}
-  var gate=document.getElementById('authGate');
-  var logoutBtn=document.getElementById('authLogoutBtn');
-  var booted=false;
-  try{
-    var lg=document.getElementById('authLogo'), src='';
-    if(typeof LOGO!=='undefined' && typeof LOGO==='string') src=LOGO;
-    if(!src){ var im=document.querySelector('#splash img, img[id*="logo" i], img[id*="brand" i]'); if(im && im.src) src=im.src; }
-    if(src){ lg.src=src; lg.style.display='inline'; }
-  }catch(e){}
-  function showGate(){ if(gate) gate.style.display='flex'; if(logoutBtn) logoutBtn.style.display='none'; }
-  function hideGate(){ if(gate) gate.style.display='none'; if(logoutBtn) logoutBtn.style.display='block'; }
-  _auth.onAuthStateChanged(function(user){
-    if(user){
-      hideGate();
-      try{ var sp=document.getElementById('splash'); if(sp) sp.style.display='none'; }catch(e){}
-      if(!booted){ booted=true; try{ if(typeof window.__APP_BOOT__==='function') window.__APP_BOOT__(); }catch(e){} }
-    } else { showGate(); }
-  });
-  function doLogin(){
-    var em=(document.getElementById('authEmail').value||'').trim();
-    var pw=document.getElementById('authPass').value||'';
-    var msg=document.getElementById('authMsg'), btn=document.getElementById('authBtn');
-    if(!em||!pw){ msg.textContent='أدخل البريد وكلمة المرور'; return; }
-    msg.textContent=''; btn.disabled=true; btn.textContent='جارٍ الدخول…';
-    _auth.signInWithEmailAndPassword(em,pw).catch(function(err){
-      var code=err&&err.code?err.code:'';
-      var m='تعذّر تسجيل الدخول';
-      if(code==='auth/wrong-password'||code==='auth/invalid-credential'||code==='auth/user-not-found') m='البريد أو كلمة المرور غير صحيحة';
-      else if(code==='auth/invalid-email') m='صيغة البريد غير صحيحة';
-      else if(code==='auth/too-many-requests') m='محاولات كثيرة، حاول لاحقاً';
-      else if(code==='auth/network-request-failed') m='تعذّر الاتصال بالشبكة';
-      msg.textContent=m;
-    }).finally(function(){ btn.disabled=false; btn.textContent='دخول'; });
+  var gate=document.getElementById('authGate'), logoutBtn=document.getElementById('authLogoutBtn'), booted=false;
+  try{ var lg=document.getElementById('authLogo'); if(typeof LOGO==='string'&&LOGO){ lg.src=LOGO; lg.style.display='inline'; } }catch(e){}
+  function showGate(){ if(gate)gate.style.display='flex'; if(logoutBtn)logoutBtn.style.display='none'; }
+  function hideGate(){ if(gate)gate.style.display='none'; if(logoutBtn)logoutBtn.style.display='block'; }
+  _auth.onAuthStateChanged(function(user){ if(user){ hideGate(); if(!booted){ booted=true; try{ if(typeof window.__APP_BOOT__==='function')window.__APP_BOOT__(); }catch(e){console.error(e);} } } else { showGate(); } });
+  function doLogin(){ var em=(document.getElementById('authEmail').value||'').trim(), pw=document.getElementById('authPass').value||'', msg=document.getElementById('authMsg'), btn=document.getElementById('authBtn');
+    if(!em||!pw){ msg.textContent='أدخل البريد وكلمة المرور'; return; } msg.textContent=''; btn.disabled=true; btn.textContent='جارٍ الدخول…';
+    _auth.signInWithEmailAndPassword(em,pw).catch(function(err){ var c=err&&err.code||''; var m='تعذّر تسجيل الدخول'; if(c==='auth/wrong-password'||c==='auth/invalid-credential'||c==='auth/user-not-found')m='البريد أو كلمة المرور غير صحيحة'; else if(c==='auth/invalid-email')m='صيغة البريد غير صحيحة'; else if(c==='auth/too-many-requests')m='محاولات كثيرة، حاول لاحقاً'; else if(c==='auth/network-request-failed')m='تعذّر الاتصال بالشبكة'; msg.textContent=m; }).finally(function(){ btn.disabled=false; btn.textContent='دخول'; });
   }
-  var ab=document.getElementById('authBtn'); if(ab) ab.addEventListener('click',doLogin);
-  var ap=document.getElementById('authPass'); if(ap) ap.addEventListener('keydown',function(e){ if(e.key==='Enter') doLogin(); });
-  if(logoutBtn) logoutBtn.addEventListener('click',function(){ _auth.signOut(); });
+  var ab=document.getElementById('authBtn'); if(ab)ab.addEventListener('click',doLogin);
+  var ap=document.getElementById('authPass'); if(ap)ap.addEventListener('keydown',function(e){ if(e.key==='Enter')doLogin(); });
+  if(logoutBtn)logoutBtn.addEventListener('click',function(){ _auth.signOut(); });
 })();
 </script>
-
 <script src="localsave.js" defer></script>
 </body>
 </html>
