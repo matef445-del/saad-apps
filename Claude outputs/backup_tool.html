@@ -1,0 +1,323 @@
+<!doctype html><html lang="ar" dir="rtl"><head>
+<link rel="icon" type="image/png" href="favicon.png">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>النسخ الاحتياطي — سعد آل عوضة · المكتب الإداري</title>
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{
+  --green:#06240c; --green2:#0f2a16; --panel:#11331c; --line:#1d4a2c;
+  --gold:#b8921a; --gold2:#d8b441; --cream:#f3ead0; --muted:#9db3a3;
+  --ok:#2e9e5b; --warn:#c9a227; --bad:#c0532f; --info:#3a7bd5;
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0}
+body{font-family:'Cairo',system-ui,'Segoe UI',Tahoma,sans-serif;
+  background:radial-gradient(1200px 600px at 50% -10%,#06240c 0%,var(--green) 55%) fixed;
+  color:var(--cream);min-height:100vh;direction:rtl;-webkit-font-smoothing:antialiased}
+a{color:inherit;text-decoration:none}
+.wrap{max-width:1180px;margin:0 auto;padding:26px 20px 60px}
+.topbar{display:flex;align-items:center;gap:18px;padding:18px 22px;border:1px solid var(--line);
+  border-radius:18px;background:linear-gradient(180deg,#0d2614,#0a1d10);
+  box-shadow:0 10px 30px rgba(0,0,0,.35)}
+.topbar img{height:76px;width:auto;filter:drop-shadow(0 2px 6px rgba(0,0,0,.5))}
+.topttl{display:flex;flex-direction:column;gap:4px}
+.topttl h1{margin:0;font-size:22px;font-weight:800;color:var(--cream);letter-spacing:.2px}
+.topttl span{color:var(--gold2);font-size:13px;font-weight:600}
+.gold-rule{height:2px;border:0;background:linear-gradient(90deg,transparent,var(--gold),transparent);margin:26px 0 18px}
+.eyebrow{display:inline-block;font-size:12px;font-weight:700;color:var(--gold2);
+  letter-spacing:2px;border:1px solid var(--line);border-radius:999px;padding:5px 14px;background:#0c2413}
+h2.sec{font-size:18px;font-weight:800;margin:14px 0 14px;color:var(--cream)}
+.card{background:linear-gradient(180deg,var(--panel),#0d2917);border:1px solid var(--line);
+  border-radius:16px;padding:18px;transition:transform .15s ease,border-color .15s ease,box-shadow .15s}
+.btn{display:inline-flex;align-items:center;gap:8px;border:1px solid var(--gold);color:var(--gold2);
+  background:#0c2413;border-radius:11px;padding:9px 16px;font-family:inherit;font-weight:700;
+  font-size:14px;cursor:pointer;transition:.15s}
+.btn:hover{background:var(--gold);color:#1a1405}
+.btn.solid{background:var(--gold);color:#1a1405}
+.muted{color:var(--muted);font-size:13px;line-height:1.9}
+footer{margin-top:42px;text-align:center;color:var(--muted);font-size:12px;line-height:2}
+@media(max-width:620px){.topbar img{height:56px}.topttl h1{font-size:18px}}
+</style>
+<style>
+.tool{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.box{background:linear-gradient(180deg,var(--panel),#0d2917);border:1px solid var(--line);
+  border-radius:16px;padding:20px}
+.box h3{margin:0 0 6px;font-size:16px;color:var(--cream)}
+.box p{color:var(--muted);font-size:13px;line-height:1.9;margin:0 0 14px}
+.row{display:flex;gap:10px;flex-wrap:wrap}
+.keys{margin-top:16px;border:1px solid var(--line);border-radius:14px;overflow:hidden}
+.keys table{width:100%;border-collapse:collapse;font-size:13px}
+.keys th{background:#0a1f11;color:var(--gold2);text-align:right;padding:10px 14px;font-weight:700}
+.keys td{padding:9px 14px;border-top:1px solid var(--line);color:var(--cream)}
+.keys td.sz{color:var(--muted);text-align:left;direction:ltr}
+.pill{display:inline-block;font-size:11px;font-weight:700;border-radius:999px;padding:2px 9px;
+  background:#0a1f11;border:1px solid var(--line);color:var(--gold2)}
+#log{margin-top:14px;background:#08160d;border:1px solid var(--line);border-radius:12px;
+  padding:12px 14px;color:var(--muted);font-size:13px;min-height:22px;line-height:1.9}
+input[type=file]{display:none}
+.total{font-weight:800;color:var(--gold2)}
+@media(max-width:760px){.tool{grid-template-columns:1fr}}
+</style>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-auth-compat.js"></script>
+<style>/* حد أقصى لحجم الشعار الموحّد لمنع تضخّمه في شاشات التحميل والطباعة */
+img[src*="logo_green"],img[src*="logo_badge"]{max-height:96px;max-width:150px;height:auto;object-fit:contain}
+@media print{img[src*="logo_green"],img[src*="logo_badge"]{max-height:70px}}</style>
+</head><body><div data-idbar style="text-align:center;padding:10px 0 6px;background:transparent"><img src="logo_green.png?v=4" alt="سعد آل عوضة — المكتب الإداري" style="height:54px;width:auto;display:inline-block;vertical-align:middle;object-fit:contain"></div>
+<div class="wrap">
+  <div class="topbar"><img src="logo_green.png?v=4" alt="شعار المكتب">
+    <div class="topttl"><h1>النسخ الاحتياطي الموحّد</h1>
+    <span>المكتب الإداري للشيخ سعد علي آل عوضه</span></div>
+  </div>
+  <hr class="gold-rule">
+  <p class="muted">تحفظ هذه الأداة بيانات جميع تطبيقات المكتب المخزّنة في هذا المتصفّح — ومعها المرفقات المرفوعة في المراسلات والشراكات والسيارات — ضمن ملف واحد.
+  احتفظ بالملف في مكان آمن (جهازك أو سحابة خاصة)، ويمكنك استعادته في أي وقت لو فُقدت البيانات أو عند النقل إلى جهاز جديد.
+  كل التطبيقات تشترك في نفس مساحة التخزين ما دامت تُفتح من نفس الرابط على GitHub، لذلك يلتقط النسخ كل شيء معاً.</p>
+
+  <div class="tool">
+    <div class="box">
+      <h3>إنشاء نسخة احتياطية</h3>
+      <p>يجمع كل مفاتيح التخزين المحلي والمرفقات (IndexedDB) في ملف JSON واحد باسم مؤرّخ، مع خيار إضافة بيانات فايربيس للإيجارات والرواتب.</p>
+      <div class="row">
+        <button class="btn solid" onclick="doExport(false)">تنزيل نسخة (هذا الجهاز)</button>
+        <button class="btn" onclick="doExport(true)">تنزيل نسخة + فايربيس</button>
+      </div>
+    </div>
+    <div class="box">
+      <h3>استعادة من ملف</h3>
+      <p>يقرأ ملف النسخة ويعيد البيانات والمرفقات إلى هذا المتصفّح (التخزين المحلي و IndexedDB معاً). سيُطلب تأكيدك قبل الكتابة.</p>
+      <div class="row">
+        <label class="btn" for="rf">اختر ملف النسخة…</label>
+        <input id="rf" type="file" accept="application/json,.json" onchange="doImport(this)">
+      </div>
+    </div>
+  </div>
+
+  <div id="log">جاري قراءة التخزين…</div>
+
+  <div class="keys">
+    <table><thead><tr><th>المفتاح</th><th>عدد السجلات</th><th class="sz">الحجم</th></tr></thead>
+    <tbody id="ktab"></tbody></table>
+  </div>
+
+  <footer>لا تُحذف أي بيانات أثناء النسخ. الاستعادة تستبدل البيانات الحالية بعد تأكيدك.</footer>
+</div>
+
+<script>
+var FB_CFG={   apiKey:"AIzaSyBnbzqr2VL-oa9fENHF53thIXrdzDzqEaA",
+  authDomain:"my-apps-4544f.firebaseapp.com",
+  projectId:"my-apps-4544f",
+  storageBucket:"my-apps-4544f.appspot.com",
+  messagingSenderId:"956890008527",
+  appId:"1:956890008527:web:c862fe7f1da7b62f62e0ba"  };
+function log(m){document.getElementById('log').textContent=m;}
+function bytes(s){var n=new Blob([s]).size; return n<1024? n+' B': n<1048576?(n/1024).toFixed(1)+' KB':(n/1048576).toFixed(2)+' MB';}
+function tryCount(v){try{var a=JSON.parse(v); return Array.isArray(a)? a.length : (a&&typeof a==='object'? Object.keys(a).length+' حقل':'—');}catch(e){return '—';}}
+function snapshot(){
+  var o={}, total=0, rows='';
+  for(var i=0;i<localStorage.length;i++){
+    var k=localStorage.key(i), v=localStorage.getItem(k); o[k]=v; total+=new Blob([v]).size;
+    rows+='<tr><td>'+k+'</td><td><span class="pill">'+tryCount(v)+'</span></td><td class="sz">'+bytes(v)+'</td></tr>';
+  }
+  document.getElementById('ktab').innerHTML=rows||'<tr><td colspan=3 class="sz" style="text-align:center">لا توجد بيانات في هذا المتصفّح</td></tr>';
+  log('عدد المفاتيح: '+localStorage.length+' · الحجم الكلي: '+bytes('x'.repeat(total)));
+  return o;
+}
+function download(obj){
+  var blob=new Blob([JSON.stringify(obj,null,2)],{type:'application/json'});
+  var url=URL.createObjectURL(blob), a=document.createElement('a');
+  var d=new Date(), p=function(x){return String(x).padStart(2,'0');};
+  a.href=url; a.download='نسخة_تطبيقات_المكتب_'+d.getFullYear()+'-'+p(d.getMonth()+1)+'-'+p(d.getDate())+'_'+p(d.getHours())+p(d.getMinutes())+'.json';
+  document.body.appendChild(a); a.click(); a.remove(); URL.revokeObjectURL(url);
+}
+/* ====== IndexedDB: تصدير/استيراد شامل للمفاتيح (يحمل مرفقات المراسلات والشراكات والسيارات) ====== */
+function collectIDB(){
+  if(!indexedDB.databases) return Promise.resolve({});
+  return indexedDB.databases().then(function(list){
+    var out={}, chain=Promise.resolve();
+    (list||[]).forEach(function(info){
+      var name=info.name; if(!name || name==='saad_localsave') return;  // نتجاهل قاعدة وحدة الحفظ نفسها
+      chain=chain.then(function(){ return new Promise(function(res){
+        var rq=indexedDB.open(name);
+        rq.onsuccess=function(){
+          var db=rq.result; var stores=Array.prototype.slice.call(db.objectStoreNames);
+          if(!stores.length){ db.close(); out[name]={stores:{}}; return res(); }
+          var dump={}, done=0;
+          try{
+            var tx=db.transaction(stores,'readonly');
+            stores.forEach(function(sn){
+              var os=tx.objectStore(sn);
+              var rec={keyPath:os.keyPath, autoIncrement:os.autoIncrement, rows:[], keys:[]};
+              var gv=os.getAll(), gk=os.getAllKeys(), sub=0;
+              function fin(){ if(++sub===2){ dump[sn]=rec; if(++done===stores.length){ db.close(); out[name]={stores:dump}; res(); } } }
+              gv.onsuccess=function(){ rec.rows=gv.result||[]; fin(); };
+              gv.onerror=function(){ fin(); };
+              gk.onsuccess=function(){ rec.keys=gk.result||[]; fin(); };
+              gk.onerror=function(){ fin(); };
+            });
+          }catch(e){ db.close(); out[name]={stores:{}}; res(); }
+        };
+        rq.onerror=function(){ res(); };
+      }); });
+    });
+    return chain.then(function(){ return out; });
+  }).catch(function(){ return {}; });
+}
+function restoreIDB(idbData){
+  if(!idbData) return Promise.resolve(0);
+  var names=Object.keys(idbData), restored=0, chain=Promise.resolve();
+  names.forEach(function(dbName){
+    chain=chain.then(function(){ return new Promise(function(res){
+      var entry=idbData[dbName]||{}; var stores=entry.stores||entry;
+      var storeNames=Object.keys(stores||{});
+      if(!storeNames.length){ return res(); }
+      var openReq=indexedDB.open(dbName);
+      openReq.onsuccess=function(){
+        var db=openReq.result;
+        var existing=Array.prototype.slice.call(db.objectStoreNames);
+        var missing=storeNames.filter(function(s){ return existing.indexOf(s)<0; });
+        function writeAll(db2){
+          try{
+            var tx=db2.transaction(storeNames,'readwrite');
+            storeNames.forEach(function(sn){
+              var meta=stores[sn]||{}; var rows=meta.rows||(Array.isArray(meta)?meta:[]); var keys=meta.keys||null;
+              var os; try{ os=tx.objectStore(sn); }catch(e){ return; }
+              if(!Array.isArray(rows)) return;
+              for(var i=0;i<rows.length;i++){ try{
+                if(os.keyPath==null && !os.autoIncrement && keys && i<keys.length){ os.put(rows[i], keys[i]); }
+                else { os.put(rows[i]); }
+                restored++;
+              }catch(e){} }
+            });
+            tx.oncomplete=function(){ db2.close(); res(); };
+            tx.onerror=function(){ try{db2.close();}catch(_){} res(); };
+          }catch(e){ try{db2.close();}catch(_){} res(); }
+        }
+        if(missing.length){
+          var v=db.version+1; db.close();
+          var up=indexedDB.open(dbName,v);
+          up.onupgradeneeded=function(){
+            var udb=up.result;
+            missing.forEach(function(s){
+              var meta=stores[s]||{}, opts={};
+              if(meta.keyPath!=null) opts.keyPath=meta.keyPath;
+              if(meta.autoIncrement) opts.autoIncrement=true;
+              try{ if(!udb.objectStoreNames.contains(s)) udb.createObjectStore(s,opts); }catch(e){}
+            });
+          };
+          up.onsuccess=function(){ writeAll(up.result); };
+          up.onerror=function(){ res(); };
+        } else { writeAll(db); }
+      };
+      openReq.onerror=function(){ res(); };
+    }); });
+  });
+  return chain.then(function(){ return restored; });
+}
+function idbRecCount(idb){ var n=0; try{ for(var d in idb){ var ss=idb[d].stores||idb[d]; for(var s in ss){ var r=ss[s].rows||ss[s]; n+=(r&&r.length)||0; } } }catch(e){} return n; }
+
+function doExport(withFb){
+  log('يجري تجهيز النسخة (التخزين + المرفقات)…');
+  var pack={ type:'saad-office-backup', version:2, createdAt:new Date().toISOString(), localStorage:snapshot(), indexedDB:{}, firebase:{} };
+  collectIDB().then(function(idb){
+    pack.indexedDB=idb;
+    var nrec=idbRecCount(idb);
+    if(!withFb){ download(pack); log('تم تنزيل النسخة (بيانات هذا الجهاز + '+nrec+' سجل مرفقات).'); return; }
+    log('يجري جلب بيانات فايربيس…');
+    try{
+      if(!firebase.apps.length) firebase.initializeApp(FB_CFG);
+      var fs=firebase.firestore();
+      var jobs=[ fs.collection('rentals_db').doc('main').get(),
+                 fs.collection('saad_apps').doc('payroll_data').get() ];
+      Promise.all(jobs).then(function(res){
+        if(res[0].exists) pack.firebase['rentals_db/main']=res[0].data();
+        if(res[1].exists) pack.firebase['saad_apps/payroll_data']=res[1].data();
+        download(pack); log('تم تنزيل النسخة شاملةً المرفقات ('+nrec+' سجل) وبيانات فايربيس.');
+      }).catch(function(e){ download(pack); log('نُزّلت النسخة (محلي + '+nrec+' مرفق). تعذّر جلب فايربيس: '+e.message); });
+    }catch(e){ download(pack); log('نُزّلت النسخة (محلي + '+nrec+' مرفق). خطأ فايربيس: '+e.message); }
+  });
+}
+function doImport(inp){
+  var f=inp.files[0]; if(!f) return;
+  var r=new FileReader();
+  r.onload=function(){
+    try{
+      var pack=JSON.parse(r.result);
+      var ls=pack.localStorage||(pack.type?{}:pack); var keys=Object.keys(ls||{});
+      var idb=pack.indexedDB||{}; var nrec=idbRecCount(idb);
+      if(!keys.length && !nrec){ log('الملف لا يحتوي بيانات.'); return; }
+      if(!confirm('سيتم دمج '+keys.length+' مفتاح تخزين و '+nrec+' سجل مرفقات في هذا المتصفّح من الملف. متابعة؟')){ log('أُلغيت الاستعادة.'); return; }
+      keys.forEach(function(k){ try{ localStorage.setItem(k, ls[k]); }catch(e){} });
+      restoreIDB(idb).then(function(n){
+        log('تمت الاستعادة: '+keys.length+' مفتاحاً و '+n+' سجلاً من المرفقات (IndexedDB). أعد فتح التطبيقات لرؤية البيانات والمرفقات.');
+        snapshot();
+      });
+    }catch(e){ log('ملف غير صالح: '+e.message); }
+  };
+  r.readAsText(f); inp.value='';
+}
+window.__APP_BOOT__=function(){ snapshot(); };
+</script>
+
+<!-- ====== شاشة الدخول الموحّدة (مصادقة فايربيس) ====== -->
+<div id="authGate" style="position:fixed;inset:0;z-index:1000000;display:flex;align-items:center;justify-content:center;background:radial-gradient(1200px 600px at 50% -10%,#06240c 0%,#06240c 55%);direction:rtl;font-family:'Cairo',system-ui,sans-serif">
+  <div style="width:min(92vw,380px);background:#11331c;border:1px solid #1d4a2c;border-radius:16px;padding:30px 24px;text-align:center;box-shadow:0 22px 60px rgba(0,0,0,.5)">
+    <img id="authLogo" alt="" style="height:88px;margin-bottom:8px;display:none">
+    <h2 style="color:#f3ead0;margin:6px 0 2px;font-size:19px;font-weight:800">المكتب الإداري للشيخ سعد علي آل عوضه</h2>
+    <div style="color:#9db3a3;font-size:13px;margin-bottom:20px">تسجيل الدخول للمتابعة</div>
+    <input id="authEmail" type="email" placeholder="البريد الإلكتروني" autocomplete="username" style="width:100%;padding:12px;margin-bottom:10px;border-radius:10px;border:1px solid #1d4a2c;background:#06240c;color:#f3ead0;font-family:inherit;font-size:14px;text-align:right;outline:none">
+    <input id="authPass" type="password" placeholder="كلمة المرور" autocomplete="current-password" style="width:100%;padding:12px;margin-bottom:16px;border-radius:10px;border:1px solid #1d4a2c;background:#06240c;color:#f3ead0;font-family:inherit;font-size:14px;text-align:right;outline:none">
+    <button id="authBtn" style="width:100%;padding:13px;border:none;border-radius:10px;background:linear-gradient(180deg,#d8b441,#b8921a);color:#06240c;font-weight:800;font-family:inherit;font-size:15px;cursor:pointer">دخول</button>
+    <div id="authMsg" style="color:#c0532f;font-size:13px;min-height:18px;margin-top:12px"></div>
+  </div>
+</div>
+<button id="authLogoutBtn" title="تسجيل الخروج" style="display:none;position:fixed;top:10px;left:10px;z-index:99998;padding:6px 12px;border:1px solid #1d4a2c;border-radius:9px;background:rgba(10,32,16,.85);color:#9db3a3;font-family:'Cairo',system-ui,sans-serif;font-weight:700;font-size:12px;cursor:pointer">خروج</button>
+<script>
+(function(){
+  var _CFG={apiKey:"AIzaSyBnbzqr2VL-oa9fENHF53thIXrdzDzqEaA",authDomain:"my-apps-4544f.firebaseapp.com",projectId:"my-apps-4544f",storageBucket:"my-apps-4544f.appspot.com",messagingSenderId:"956890008527",appId:"1:956890008527:web:c862fe7f1da7b62f62e0ba"};
+  try{ if(!firebase.apps.length) firebase.initializeApp(_CFG); }catch(e){}
+  var _auth=firebase.auth();
+  try{ _auth.setPersistence(firebase.auth.Auth.Persistence.LOCAL); }catch(e){}
+  var gate=document.getElementById('authGate');
+  var logoutBtn=document.getElementById('authLogoutBtn');
+  var booted=false;
+  try{
+    var lg=document.getElementById('authLogo'), src='';
+    if(typeof LOGO!=='undefined' && typeof LOGO==='string') src=LOGO;
+    if(!src){ var im=document.querySelector('#splash img, img[id*="logo" i], img[id*="brand" i]'); if(im && im.src) src=im.src; }
+    if(src){ lg.src=src; lg.style.display='inline'; }
+  }catch(e){}
+  function showGate(){ if(gate) gate.style.display='flex'; if(logoutBtn) logoutBtn.style.display='none'; }
+  function hideGate(){ if(gate) gate.style.display='none'; if(logoutBtn) logoutBtn.style.display='block'; }
+  _auth.onAuthStateChanged(function(user){
+    if(user){
+      hideGate();
+      try{ var sp=document.getElementById('splash'); if(sp) sp.style.display='none'; }catch(e){}
+      if(!booted){ booted=true; try{ if(typeof window.__APP_BOOT__==='function') window.__APP_BOOT__(); }catch(e){} }
+    } else { showGate(); }
+  });
+  function doLogin(){
+    var em=(document.getElementById('authEmail').value||'').trim();
+    var pw=document.getElementById('authPass').value||'';
+    var msg=document.getElementById('authMsg'), btn=document.getElementById('authBtn');
+    if(!em||!pw){ msg.textContent='أدخل البريد وكلمة المرور'; return; }
+    msg.textContent=''; btn.disabled=true; btn.textContent='جارٍ الدخول…';
+    _auth.signInWithEmailAndPassword(em,pw).catch(function(err){
+      var code=err&&err.code?err.code:'';
+      var m='تعذّر تسجيل الدخول';
+      if(code==='auth/wrong-password'||code==='auth/invalid-credential'||code==='auth/user-not-found') m='البريد أو كلمة المرور غير صحيحة';
+      else if(code==='auth/invalid-email') m='صيغة البريد غير صحيحة';
+      else if(code==='auth/too-many-requests') m='محاولات كثيرة، حاول لاحقاً';
+      else if(code==='auth/network-request-failed') m='تعذّر الاتصال بالشبكة';
+      msg.textContent=m;
+    }).finally(function(){ btn.disabled=false; btn.textContent='دخول'; });
+  }
+  var ab=document.getElementById('authBtn'); if(ab) ab.addEventListener('click',doLogin);
+  var ap=document.getElementById('authPass'); if(ap) ap.addEventListener('keydown',function(e){ if(e.key==='Enter') doLogin(); });
+  if(logoutBtn) logoutBtn.addEventListener('click',function(){ _auth.signOut(); });
+})();
+</script>
+
+<script src="localsave.js" defer></script>
+</body></html>
