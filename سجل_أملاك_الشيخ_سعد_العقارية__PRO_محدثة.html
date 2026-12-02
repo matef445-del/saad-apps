@@ -415,6 +415,23 @@ img[src*="logo_green"],img[src*="logo_badge"]{max-height:96px;max-width:150px;he
 .utab th{background:rgba(15,122,79,.14);color:#bfe6d2;padding:5px 7px;text-align:right;font-weight:700;white-space:nowrap}
 .utab td{padding:5px 7px;border-top:1px solid rgba(255,255,255,.06);text-align:right}
 .util-dot{background:rgba(201,162,39,.18);color:#e8c766;border:1px solid rgba(201,162,39,.4);border-radius:20px;padding:2px 10px;font-size:12px;font-weight:700;white-space:nowrap}
+/* السجل المالي */
+.fin-sum{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:8px}
+.fin-tile{flex:1;min-width:120px;background:rgba(201,162,39,.10);border:1px solid rgba(201,162,39,.30);border-radius:10px;padding:8px 12px;text-align:center}
+.fin-tile span{display:block;font-size:11px;color:#b9c6d6;margin-bottom:3px}
+.fin-tile b{font-size:16px;color:#e8c766}
+.fin-ctrl{margin:4px 0 10px}
+.fin-tab{width:100%;border-collapse:collapse;font-size:12.5px}
+.fin-tab th{background:rgba(201,162,39,.14);color:#e8c766;padding:6px 8px;text-align:right;font-weight:700;white-space:nowrap}
+.fin-tab td{padding:6px 8px;border-top:1px solid rgba(255,255,255,.07);text-align:right;vertical-align:top}
+.fin-tab td.num{font-weight:800;color:#e8c766;white-space:nowrap;direction:ltr;text-align:left}
+.fin-tab td.ref{font-size:11px;color:#9fb0c3;direction:ltr;text-align:left}
+.fin-note{font-size:11px;color:#8aa0b5;margin-top:2px}
+.fin-tab tr.fin-tot td{border-top:2px solid rgba(201,162,39,.45);font-weight:800;color:#e8c766}
+.fin-act{white-space:nowrap}
+.fin-act button{background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.14);color:#cfe0f0;border-radius:7px;padding:3px 9px;font-size:11px;cursor:pointer;font-family:inherit}
+.fin-act button.del{color:#ffb4b4;border-color:rgba(255,120,120,.3)}
+.fin-act button:hover{background:rgba(255,255,255,.12)}
 </style>
 </head>
 <body>
@@ -597,6 +614,32 @@ const LOGO="logo_green.png?v=4";
     <div class="modal-foot">
       <button class="btn btn-ghost" onclick="closeModal('editModal')">إلغاء</button>
       <button class="btn btn-gold" onclick="saveProperty()">حفظ</button>
+    </div>
+  </div>
+</div>
+
+<!-- نافذة بند السجل المالي -->
+<div class="modal-bg" id="finModal" style="z-index:130">
+  <div class="modal">
+    <div class="modal-head">
+      <h3 id="finEntryTitle">بند مالي</h3>
+      <button class="x" onclick="closeModal('finModal')">×</button>
+    </div>
+    <div class="modal-body">
+      <div class="fld-2">
+        <div class="fld"><label>النوع</label><select id="finKind"></select></div>
+        <div class="fld"><label>التاريخ</label><input type="text" id="finDate" placeholder="2024-11-25 أو 1446/05/23"></div>
+      </div>
+      <div class="fld-2">
+        <div class="fld"><label>المبلغ (ريال)</label><input type="number" id="finAmount" step="0.01"></div>
+        <div class="fld"><label>الطرف / المستفيد</label><input type="text" id="finParty"></div>
+      </div>
+      <div class="fld"><label>المرجع (رقم شيك / حوالة / فاتورة / إيصال)</label><input type="text" id="finRef"></div>
+      <div class="fld"><label>ملاحظة</label><input type="text" id="finNote"></div>
+    </div>
+    <div class="modal-foot">
+      <button class="btn btn-ghost" onclick="closeModal('finModal')">إلغاء</button>
+      <button class="btn btn-gold" onclick="saveFinEntry()">حفظ البند</button>
     </div>
   </div>
 </div>
@@ -1346,6 +1389,57 @@ function loadPropCustody(pid){
     box.innerHTML='<div style="margin-bottom:6px">'+chips+'</div>'+tbl+'<div class="dx-mini" style="margin-top:6px">تُدار هذه المصروفات من الحساب الرئيسي في برنامج العهد.</div>';
   }).catch(function(){ box.innerHTML='<div class="dx-mini">خطأ في قراءة بيانات العهد.</div>'; });
 }
+/* ===== السجل المالي للعقار (الشراء والدفعات والمصاريف منذ التملك) ===== */
+var FIN_KINDS=['ثمن الشراء','عربون','سعي/وساطة','ضريبة تصرفات عقارية','إفراغ','رسوم توثيق','دفعة إنشاءات','دفعة تصميم/ديكور','رفع مساحي/تخطيط','مساهمة/تمويل','إيجار','أخرى'];
+/* بنود تُحتسب ضمن «قيمة الشراء الإجمالية» (كل ما صُرف على اقتناء العقار) — تُستثنى التحسينات اللاحقة كالديكور والإنشاءات */
+var FIN_PURCHASE_KINDS={'ثمن الشراء':1,'سعي/وساطة':1,'ضريبة تصرفات عقارية':1,'إفراغ':1,'رسوم توثيق':1,'رفع مساحي/تخطيط':1,'مساهمة/تمويل':1}; /* العربون جزء من الثمن ويُخصم منه، فلا يُضاف إلى الإجمالي */
+var _finCur=null, _finIdx=-1;
+function finList(p){ return (p&&p.finance&&p.finance.length)?p.finance:[]; }
+function finTotal(p){ return finList(p).reduce(function(s,e){return s+(Number(e.amount)||0);},0); }
+function finPurchaseTotal(p){ return finList(p).reduce(function(s,e){return s+(FIN_PURCHASE_KINDS[e.kind]?(Number(e.amount)||0):0);},0); }
+function recalcPurchase(pid){ var p=findProp(pid); if(!p)return; var t=finPurchaseTotal(p); if(!t){ toast('لا توجد بنود شراء لاحتسابها'); return; } p.purchasePrice=t; STATE.updatedAt=Date.now(); saveLocal(); render(); openDetail(pid); dxTab('fin'); toast('حُدّثت قيمة الشراء: '+fmt(t)+' ر.س'); }
+function finSorted(p){ return finList(p).map(function(e,i){ var c={}; for(var k in e)c[k]=e[k]; c._i=i; return c; }).sort(function(a,b){ return String(a.date||'').localeCompare(String(b.date||'')); }); }
+function financeHTML(p){
+  var rows=finSorted(p), tot=finTotal(p), pt=finPurchaseTotal(p);
+  var mism=(pt>0 && p.purchasePrice>0 && Math.abs(pt-p.purchasePrice)>=1);
+  var head='<div class="fin-sum">'+
+    '<div class="fin-tile"><span>قيمة الشراء (بالبطاقة)</span><b>'+(p.purchasePrice>0?fmt(p.purchasePrice)+' ر.س':'—')+'</b></div>'+
+    '<div class="fin-tile"><span>إجمالي تكاليف الشراء (من البنود)</span><b>'+fmt(pt)+' ر.س</b></div>'+
+    '<div class="fin-tile"><span>إجمالي كل البنود ('+rows.length+')</span><b>'+fmt(tot)+' ر.س</b></div>'+
+  '</div>'+
+  (mism?'<div class="dx-note warn" style="margin-bottom:8px">⚠ «قيمة الشراء» بالبطاقة ('+fmt(p.purchasePrice)+') لا تطابق مجموع تكاليف الشراء من البنود ('+fmt(pt)+'). اضغط «احتساب» لمطابقتها.</div>':'');
+  var ctrl='<div class="fin-ctrl"><button class="btn btn-gold btn-sm" onclick="openFinEntry(\''+p.id+'\',-1)">➕ إضافة بند مالي</button> <button class="btn btn-ghost btn-sm" onclick="recalcPurchase(\''+p.id+'\')">↻ احتساب قيمة الشراء من البنود</button></div>';
+  if(!rows.length) return head+ctrl+'<div class="dx-note">لا توجد بنود مالية مسجّلة بعد لهذا العقار. استخدم «➕ إضافة بند مالي» لإضافة شيك الشراء أو دفعة أو سعي أو ضريبة…</div>';
+  var tbl='<table class="fin-tab"><tr><th>التاريخ</th><th>النوع</th><th>المبلغ</th><th>الطرف/المستفيد</th><th>المرجع</th><th>إجراء</th></tr>'+
+    rows.map(function(e){ return '<tr><td>'+esc(e.date||'—')+'</td><td>'+esc(e.kind||'—')+'</td><td class="num">'+fmt(e.amount)+'</td><td>'+esc(e.party||'—')+'</td><td class="ref">'+esc(e.ref||'—')+(e.note?'<div class="fin-note">'+esc(e.note)+'</div>':'')+'</td>'+
+      '<td class="fin-act"><button onclick="openFinEntry(\''+p.id+'\','+e._i+')">تعديل</button> <button class="del" onclick="delFinEntry(\''+p.id+'\','+e._i+')">حذف</button></td></tr>'; }).join('')+
+    '<tr class="fin-tot"><td colspan="2">الإجمالي</td><td class="num">'+fmt(tot)+'</td><td colspan="3"></td></tr></table>'+
+    '<div class="dx-mini" style="margin-top:6px">البنود تُحفظ محلياً وسحابياً مع بيانات العقار. أزرار الإضافة/التعديل/الحذف يدوية بالكامل.</div>';
+  return head+ctrl+tbl;
+}
+function openFinEntry(pid,idx){
+  _finCur=pid; _finIdx=idx;
+  var p=findProp(pid); if(!p)return;
+  var e=(idx>=0&&p.finance&&p.finance[idx])?p.finance[idx]:{};
+  var sel=g('finKind'); sel.innerHTML=FIN_KINDS.map(function(k){return '<option'+(e.kind===k?' selected':'')+'>'+esc(k)+'</option>';}).join('');
+  if(e.kind&&FIN_KINDS.indexOf(e.kind)<0){ var o=document.createElement('option'); o.textContent=e.kind; o.selected=true; sel.appendChild(o); }
+  g('finDate').value=e.date||''; g('finAmount').value=(e.amount!=null?e.amount:''); g('finParty').value=e.party||''; g('finRef').value=e.ref||''; g('finNote').value=e.note||'';
+  g('finEntryTitle').textContent=(idx>=0?'تعديل بند مالي':'إضافة بند مالي');
+  openModal('finModal');
+}
+function saveFinEntry(){
+  var p=findProp(_finCur); if(!p){ closeModal('finModal'); return; }
+  if(!p.finance) p.finance=[];
+  var obj={ kind:g('finKind').value, date:g('finDate').value.trim(), amount:parseFloat(g('finAmount').value)||0, party:g('finParty').value.trim(), ref:g('finRef').value.trim(), note:g('finNote').value.trim() };
+  if(_finIdx>=0) p.finance[_finIdx]=obj; else p.finance.push(obj);
+  STATE.updatedAt=Date.now(); saveLocal();
+  closeModal('finModal'); openDetail(p.id); dxTab('fin'); toast('تم حفظ البند ✓');
+}
+function delFinEntry(pid,idx){
+  var p=findProp(pid); if(!p||!p.finance||!p.finance[idx])return;
+  if(!confirm('حذف هذا البند المالي؟ لا يمكن التراجع.'))return;
+  p.finance.splice(idx,1); STATE.updatedAt=Date.now(); saveLocal(); openDetail(pid); dxTab('fin'); toast('تم الحذف');
+}
 function openDetail(id){
   var p=findProp(id); if(!p)return; _detailCur=p;
   g('detailTitle').textContent='قطعة '+p.plot+' — '+p.district+(p.city?' — '+p.city:'');
@@ -1361,7 +1455,7 @@ function openDetail(id){
     (p.mergedGroup?'<span class="dx-badge gold">🔗 مدمج: '+esc(p.mergedGroup)+'</span>':'')+'</div>';
   var lastBox=lu?'<div class="dx-last">🕓 <b>آخر تحديث:</b> '+esc(lu.at)+' — '+esc(lu.src)+'<br>'+esc(lu.title||'')+((lu.changes||[]).length?' ('+lu.changes.length+' تغيير) — <a href="javascript:dxTab(\'hist\')" style="color:#d8b441">عرض التفاصيل</a>':'')+'</div>'
                :'<div class="dx-last">🕓 لا يوجد سجل تحديثات لهذا العقار بعد — بياناته كما أُدخلت أول مرة.</div>';
-  var tabs='<div class="dx-tabs">'+[['data','📋 البيانات'],['docs','📄 الصكوك والصحائف'],['notes','📝 الملاحظات والقيود'+((legal||rs.length)?' ⚠':'')],['hist','🕓 سجل التحديثات ('+hist.length+')'],['cust','💵 من العهد']]
+  var tabs='<div class="dx-tabs">'+[['data','📋 البيانات'],['docs','📄 الصكوك والصحائف'],['fin','💰 السجل المالي'+(finList(p).length?' ('+finList(p).length+')':'')],['notes','📝 الملاحظات والقيود'+((legal||rs.length)?' ⚠':'')],['hist','🕓 سجل التحديثات ('+hist.length+')'],['cust','💵 من العهد']]
     .map(function(t){ return '<button class="dx-tab" data-t="'+t[0]+'" onclick="dxTab(\''+t[0]+'\')">'+t[1]+'</button>'; }).join('')+'</div>';
   // البيانات
   var data='<div class="detail-grid">'+
@@ -1398,6 +1492,7 @@ function openDetail(id){
       hist.map(function(e,i){ return (i===0?'<div class="dx-mini" style="color:#d8b441;font-weight:800;margin-bottom:4px">آخر تحديث</div>':(i===1?'<div class="dx-mini" style="font-weight:800;margin:4px 0">ما قبله</div>':''))+_evHTML(e,i===0,p.id); }).join('')+'</div>'; }
   g('detailBody').innerHTML=badges+lastBox+tabs+
     '<div class="dx-pane" data-t="data">'+data+'</div><div class="dx-pane" data-t="docs">'+docs+'</div>'+
+    '<div class="dx-pane" data-t="fin">'+financeHTML(p)+'</div>'+
     '<div class="dx-pane" data-t="notes">'+notes+'</div><div class="dx-pane" data-t="hist">'+hh+'</div>'+
     '<div class="dx-pane" data-t="cust"><div id="prop-cust" style="padding:4px;color:#8a9bb5">⏳ جاري التحميل من برنامج العهد…</div></div>';
   dxTab('data');
@@ -1546,7 +1641,7 @@ function importJSON(file){
 function openModal(id){ g(id).classList.add('show'); }
 function closeModal(id){ g(id).classList.remove('show'); }
 window.addEventListener('click',function(e){
-  ['editModal','detailModal','utilModal'].forEach(function(id){
+  ['finModal','editModal','detailModal','utilModal'].forEach(function(id){
     if(e.target===g(id)) closeModal(id);
   });
 });
