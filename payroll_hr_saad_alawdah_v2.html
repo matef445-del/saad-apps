@@ -746,12 +746,14 @@ img[src*="logo_green"],img[src*="logo_badge"]{max-height:96px;max-width:150px;he
       <div class="sh">
         <div class="st">كشف الرواتب الشهري</div>
         <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap">
-          <select class="fs" id="pm" onchange="renderPayroll()"></select>
-          <select class="fs" id="py" onchange="syncYears('pm','py');renderPayroll()"></select>
+          <select class="fs" id="pm" onchange="pmGuardChange()"></select>
+          <select class="fs" id="py" onchange="syncYears('pm','py');pmGuardChange()"></select>
+          <button class="btn sm bdk" id="closeMonthBtn" onclick="toggleCloseMonth()"><i class="ti ti-lock"></i> إغلاق الشهر</button>
           <button class="btn bg sm" onclick="runPayroll()"><i class="ti ti-check"></i> صرف الرواتب</button>
           <button class="btn bdk sm" onclick="window.print()"><i class="ti ti-printer"></i> طباعة</button>
         </div>
       </div>
+      <div id="monthLockBar"></div>
       <div class="tc"><table>
         <thead><tr><th>الموظف</th><th>الراتب الأساسي</th><th>أيام العمل ✎</th><th>خصم الأيام</th><th>جزاءات</th><th>قسط سلفة</th><th>خصومات أخرى ✎</th><th>السبب</th><th>الصافي</th><th>الحالة</th><th>قسيمة+واتساب</th></tr></thead>
         <tbody id="pb"></tbody>
@@ -1659,10 +1661,60 @@ function semp(){
 function demp(id){const e=bid(id);if(!confirm(`حذف الموظف: ${e.name}؟`))return;emps=emps.filter(x=>x.id!==id);renderEmps(emps);upDash();saveToLocal();tk(`تم حذف ${e.name}`,'var(--err)');}
 
 /* ════════════════════════════ PAYROLL ════════════════════════════ */
+/* ===== آخر 3 أرقام من حساب الموظف البنكي (من حقل مخصّص أو من ملاحظات العقد) ===== */
+function empAcctLast3(e){
+  try{
+    var p=(typeof profiles!=='undefined'&&profiles[e.id])||{};
+    var acc=(p.bankAcc||p.account||p.acct||p.iban||'')+'';
+    if(!acc){ var cn=(p.contractNotes||'')+''; var m=cn.match(/رقم\s*الحساب\s*[:：]?\s*([0-9]{6,})/); if(m){acc=m[1];} else { var m2=cn.match(/\bSA[0-9]{12,}\b/i); if(m2)acc=m2[0]; } }
+    acc=acc.replace(/\D/g,'');
+    return acc.length>=3? acc.slice(-3):'';
+  }catch(_e){ return ''; }
+}
+/* ===== إغلاق/فتح الشهر: لا يُفتح شهر جديد قبل إغلاق الشهر الحالي ===== */
+var closedMonths=[];
+function _ymStr(y,m0){ return y+'-'+('0'+(m0+1)).slice(-2); }
+function isMonthClosed(y,m0){ return (closedMonths||[]).indexOf(_ymStr(y,m0))>=0; }
+function _maxClosedSer(){ var mx=-1; (closedMonths||[]).forEach(function(s){ var p=(''+s).split('-'); if(p.length===2){ var ser=(+p[0])*12+((+p[1])-1); if(ser>mx)mx=ser; } }); return mx; }
+function openMonthSer(){ var mx=_maxClosedSer(); if(mx>=0) return mx+1; var d=new Date(); return d.getFullYear()*12+d.getMonth()-1; }
+function pmGuardChange(){
+  try{
+    var ser=selY()*12+selM(), allowed=openMonthSer();
+    if(ser>allowed){ var ay=Math.floor(allowed/12), am=((allowed%12)+12)%12;
+      alert('لا يمكن فتح شهر '+MONTHS[selM()]+' '+selY()+' قبل إغلاق شهر '+MONTHS[am]+' '+ay+'.\nأغلق الشهر الحالي أولاً بزر «إغلاق الشهر».');
+      var pm=document.getElementById('pm'),py=document.getElementById('py'); if(pm)pm.value=am; if(py)py.value=ay;
+      try{ localStorage.setItem('PAYROLL_PERIOD_V1',JSON.stringify({m:am,y:ay})); }catch(_s){}
+    }
+  }catch(_e){}
+  renderPayroll();
+}
+function toggleCloseMonth(){
+  var y=selY(),m=selM(),ym=_ymStr(y,m);
+  if(isMonthClosed(y,m)){
+    if(!confirm('فتح شهر '+MONTHS[m]+' '+y+' للتعديل مرة أخرى؟'))return;
+    closedMonths=(closedMonths||[]).filter(function(s){return s!==ym;});
+    saveToLocal(); updateMonthLockUI(); try{tk('🔓 فُتح شهر '+MONTHS[m]+' '+y+' للتعديل','var(--warn)');}catch(_){}
+  } else {
+    var ser=y*12+m, allowed=openMonthSer();
+    if(ser>allowed){ alert('أغلق الأشهر الأقدم بالترتيب أولاً.'); return; }
+    if(!confirm('إغلاق شهر '+MONTHS[m]+' '+y+'؟\nبعد الإغلاق يُفتح الشهر التالي، ويمكنك فتحه مجددًا متى شئت.'))return;
+    closedMonths=(closedMonths||[]); if(closedMonths.indexOf(ym)<0)closedMonths.push(ym);
+    saveToLocal(); updateMonthLockUI(); try{tk('🔒 أُغلق شهر '+MONTHS[m]+' '+y+' — فُتح الشهر التالي','var(--ok)');}catch(_){}
+  }
+}
+function updateMonthLockUI(){
+  try{
+    var closed=isMonthClosed(selY(),selM());
+    var btn=document.getElementById('closeMonthBtn');
+    if(btn){ btn.innerHTML=closed?'<i class="ti ti-lock-open"></i> فتح الشهر':'<i class="ti ti-lock"></i> إغلاق الشهر'; }
+    var bar=document.getElementById('monthLockBar');
+    if(bar){ bar.innerHTML=closed?'<div style="background:#fdeaea;border:1px solid #f3c0c0;border-radius:8px;padding:7px 12px;color:#9a2b2b;font-size:12.5px;font-weight:700;margin:6px 0">🔒 شهر '+MONTHS[selM()]+' '+selY()+' مُغلق (مُعتمد). لتعديله اضغط «فتح الشهر».</div>':''; }
+  }catch(_e){}
+}
 function renderPayroll(){
   applyAutoWorkDays(selY(),selM());
   document.getElementById('pb').innerHTML=emps.map(e=>`<tr id="pr-${e.id}">
-    <td><div style="display:flex;align-items:center"><span class="ea">${av2(e.name)}</span><div><div>${e.name}</div><div style="font-size:10px;color:#8A7A50">${e.code}</div></div></div></td>
+    <td><div style="display:flex;align-items:center"><span class="ea">${av2(e.name)}</span><div><div>${e.name}${(function(){var _a=empAcctLast3(e);return _a?` <span onclick="event.stopPropagation();setEmpAcct(${e.id})" style="cursor:pointer;font-size:10px;color:#1f6b45;font-weight:700;background:#e8f5ee;border:1px solid #cfe9db;border-radius:5px;padding:0 5px" title="آخر 3 أرقام من حساب الموظف البنكي — اضغط للتعديل">…${_a}</span>`:` <span onclick="event.stopPropagation();setEmpAcct(${e.id})" style="cursor:pointer;font-size:10px;color:#9a7b2e;font-weight:700;background:#fff6e5;border:1px dashed #e4cf9a;border-radius:5px;padding:0 5px" title="أضف رقم حساب الموظف البنكي">+ حساب</span>`;})()}</div><div style="font-size:10px;color:#8A7A50">${e.code}</div></div></div></td>
     <td>${fmt(e.sal)}</td>
     <td class="pwd-${e.id}" style="white-space:nowrap"></td>
     <td class="pabd-${e.id}" style="color:var(--err);white-space:pre-line;font-size:11.5px"></td>
@@ -1679,9 +1731,18 @@ function renderPayroll(){
     </td>
   </tr>`).join('');
   emps.forEach(e=>sprow(e));upPay();
+  try{updateMonthLockUI();}catch(_e){}
 }
 
 function setDedReason(id,v){const e=bid(id);if(e){e.dedReason=v;saveToLocal();if(document.getElementById('pg-payroll').classList.contains('active'))rprow(e);}}
+function setEmpAcct(id){
+  var e=bid(id); if(!e)return; var p=(profiles[id]=profiles[id]||{});
+  var v=prompt('رقم الحساب البنكي للموظف «'+e.name+'» (كاملًا):', p.bankAcc||'');
+  if(v===null)return; v=(''+v).replace(/\s/g,'');
+  p.bankAcc=v; saveToLocal();
+  if(document.getElementById('pg-payroll').classList.contains('active'))renderPayroll();
+  var d=v.replace(/\D/g,''); tk(v?('✅ حُفظ حساب '+e.name+(d.length>=3?(' — آخر 3: …'+d.slice(-3)):'')):'تم مسح رقم الحساب');
+}
 function sprow(e){
   // أيام الحضور الفعلية — قابلة للتعديل
   const wdTd=document.querySelector(`.pwd-${e.id}`);
@@ -1783,7 +1844,7 @@ function runPayroll(){
 /* أرشفة كشف الشهر بحفظٍ دمجيّ على مستوى الحقل (payrollArchive فقط) — لا يُحذف ولا يمسّ بقية البيانات، ثم تأكيد بإعادة القراءة */
 async function archiveMonthMerge(entry,y,m){
   /* حفظ محلي فوري */
-  try{ localStorage.setItem(STORAGE_KEY, JSON.stringify({emps,att,lvReqs,disc,profiles:_stripMedia(profiles),loans,payrollArchive,savedAt:new Date().toISOString()})); }catch(_e){ try{localStorage.removeItem(STORAGE_KEY);}catch(_x){} }
+  try{ localStorage.setItem(STORAGE_KEY, JSON.stringify({emps,att,lvReqs,disc,profiles:_stripMedia(profiles),loans,payrollArchive,closedMonths,savedAt:new Date().toISOString()})); }catch(_e){ try{localStorage.removeItem(STORAGE_KEY);}catch(_x){} }
   if(typeof db==='undefined'||!db){ try{tk('💾 حُفظ محلياً (تعذّر الاتصال السحابي)','var(--warn)');}catch(_e){} return; }
   var key=y+'-'+m;
   try{
@@ -1801,7 +1862,7 @@ async function archiveMonthMerge(entry,y,m){
     });
     if(mergedArch){ payrollArchive=mergedArch; }
     _cloudBaseAt=newAt;
-    try{ localStorage.setItem(STORAGE_KEY, JSON.stringify({emps,att,lvReqs,disc,profiles:_stripMedia(profiles),loans,payrollArchive,savedAt:newAt})); }catch(_e){ try{localStorage.removeItem(STORAGE_KEY);}catch(_x){} }
+    try{ localStorage.setItem(STORAGE_KEY, JSON.stringify({emps,att,lvReqs,disc,profiles:_stripMedia(profiles),loans,payrollArchive,closedMonths,savedAt:newAt})); }catch(_e){ try{localStorage.removeItem(STORAGE_KEY);}catch(_x){} }
     try{ renderArchive(); }catch(_e){} try{ upDash(); }catch(_e){}
     /* تأكيد: إعادة قراءة السحابة والتحقّق من وجود كشف الشهر */
     var vs=await CLOUD_DOC.get(); var vd=(vs&&vs.exists?vs.data():{})||{};
@@ -3505,7 +3566,7 @@ async function saveToCloud() {
     const liteProfiles=_stripMedia(profiles);
     const mediaIds=Object.keys(profiles||{}).filter(function(id){var p=profiles[id]||{};return p.photo||(p.docs&&p.docs.length);});
     const newAt=new Date().toISOString();
-    const payload = {emps, att, lvReqs, disc, profiles:liteProfiles, loans, payrollArchive, schema:2, mediaIds:mediaIds, savedAt: newAt};
+    const payload = {emps, att, lvReqs, disc, profiles:liteProfiles, loans, payrollArchive, closedMonths, schema:2, mediaIds:mediaIds, savedAt: newAt};
     /* حماية التزامن: لا نكتب فوق السحابة إن كانت قد تقدّمت إلى نسخة أحدث من أساس هذه الجلسة (نسخة أخرى حفظت بعدنا) */
     let _conflict=false;
     await db.runTransaction(async function(tx){
@@ -3540,7 +3601,7 @@ async function loadFromCloud(force) {
         try{ var lraw=localStorage.getItem(STORAGE_KEY); if(!force && lraw){ var ld=JSON.parse(lraw); if(ld&&ld.savedAt&&data.savedAt&&new Date(ld.savedAt)>new Date(data.savedAt)){ _cloudBaseAt=data.savedAt||_cloudBaseAt; return false; } } }catch(_){}
         emps = data.emps; att = data.att || att; lvReqs = data.lvReqs || lvReqs;
         _cloudBaseAt = data.savedAt || _cloudBaseAt;
-        disc = data.disc || disc; if (data.profiles) profiles = data.profiles; if (data.loans) loans = data.loans; if (data.payrollArchive) payrollArchive = data.payrollArchive;
+        disc = data.disc || disc; if (data.profiles) profiles = data.profiles; if (data.loans) loans = data.loans; if (data.payrollArchive) payrollArchive = data.payrollArchive; if (data.closedMonths) closedMonths = data.closedMonths;
         // schema 2: دمج الصور من السجلّات المستقلة (مع توافق خلفي للنسخ القديمة التي تحوي الصور داخل الملف)
         if (data.schema===2 || (data.mediaIds && data.mediaIds.length)) {
           try{
@@ -3561,7 +3622,7 @@ async function loadFromCloud(force) {
 function saveToLocal(){
   saveToCloud();
   /* النسخة المحلية خفيفة بلا صور — الصور محفوظة على السحابة في سجلّات مستقلة؛ هذا يتفادى تجاوز حدّ تخزين المتصفح (QuotaExceeded) */
-  function _liteStr(){ return JSON.stringify({emps,att,lvReqs,disc,profiles:_stripMedia(profiles),loans,payrollArchive,savedAt:new Date().toISOString()}); }
+  function _liteStr(){ return JSON.stringify({emps,att,lvReqs,disc,profiles:_stripMedia(profiles),loans,payrollArchive,closedMonths,savedAt:new Date().toISOString()}); }
   const st=document.getElementById('save-status');
   try{
     localStorage.setItem(STORAGE_KEY,_liteStr());
@@ -3591,7 +3652,7 @@ function loadFromLocal(){
     const data=JSON.parse(raw);
     if(data.emps&&data.emps.length){
       emps=data.emps;att=data.att||att;lvReqs=data.lvReqs||lvReqs;disc=data.disc||disc;
-      if(data.profiles) profiles=data.profiles; if(data.loans) loans=data.loans; if(data.payrollArchive) payrollArchive=data.payrollArchive;
+      if(data.profiles) profiles=data.profiles; if(data.loans) loans=data.loans; if(data.payrollArchive) payrollArchive=data.payrollArchive; if(data.closedMonths) closedMonths=data.closedMonths;
       const st=document.getElementById('save-status');
       const d=new Date(data.savedAt);
       if(st){st.textContent='✅ محمّل: '+d.toLocaleDateString('ar-SA');st.style.color='rgba(80,200,120,0.9)';}
