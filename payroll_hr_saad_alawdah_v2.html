@@ -4177,10 +4177,19 @@ function downloadSlip(empId){
 /* ════════════════════════════ INIT ════════════════════════════ */
 (function(){
   const curM=new Date().getMonth();
-  buildMonthSel('pm',curM);      buildYearSel('py',CY);
-  buildMonthSel('att-month',curM); buildYearSel('att-year',CY);
-  buildMonthSel('rep-month',curM); buildYearSel('rep-year',CY);
+  /* شهر الرواتب لا يرتبط بتاريخ اليوم: الافتراض هو الشهر السابق (المُستحق دفعه الآن)،
+     ويُحفظ آخر شهر اختاره المستخدم فلا يعود تلقائيًا لشهر اليوم — فالقسيمة تتبع الكشف لا يوم التحويل. */
+  var prevM=(curM+11)%12, prevY=(curM===0?CY-1:CY);
+  var pmSel=prevM, pySel=prevY;
+  try{ var _sv=JSON.parse(localStorage.getItem('PAYROLL_PERIOD_V1')||'null'); if(_sv&&typeof _sv.m==='number'&&_sv.m>=0&&_sv.m<=11){ pmSel=_sv.m; pySel=(+_sv.y)||prevY; } }catch(_e){}
+  buildMonthSel('pm',pmSel);        buildYearSel('py',pySel);
+  buildMonthSel('att-month',pmSel); buildYearSel('att-year',pySel);
+  buildMonthSel('rep-month',pmSel); buildYearSel('rep-year',pySel);
   buildYearSel('leave-year',CY);
+  (function(){ var _pm=document.getElementById('pm'),_py=document.getElementById('py');
+    function _sp(){ try{ localStorage.setItem('PAYROLL_PERIOD_V1',JSON.stringify({m:+(_pm&&_pm.value),y:+(_py&&_py.value)})); }catch(_e){} }
+    if(_pm)_pm.addEventListener('change',_sp); if(_py)_py.addEventListener('change',_sp);
+  })();
   // Load saved data from localStorage
   const loaded=loadFromLocal();
   try{ensureStaffV1();}catch(e){console.error(e);}
