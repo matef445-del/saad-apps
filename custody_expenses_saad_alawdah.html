@@ -799,7 +799,7 @@ function initFB(){
     }).catch(function(){ setSync('off'); loadLocalOrSeed(); });
   }catch(e){ setSync('off'); loadLocalOrSeed(); }
 }
-function nextInv(){/* رقم مرجعي عالمي فريد عبر كل الحسابات ولا يُعاد استخدامه حتى بعد الحذف — ليطابق حفظ الملفات برقم واحد في مجلد واحد */var mx=0;try{var accs=(STATE&&STATE.accounts)||{};for(var k in accs){if(!accs.hasOwnProperty(k))continue;var rw=(accs[k]&&accs[k].rows)||[];for(var i=0;i<rw.length;i++){var v=parseInt(rw[i].inv,10);if(!isNaN(v)&&v>mx)mx=v;}}var seq=parseInt(STATE&&STATE.invSeq,10);if(!isNaN(seq)&&seq>mx)mx=seq;}catch(e){}return String(mx+1);}
+function nextInv(){/* رقم تلقائي خاص بالحساب الرئيسي 3000 فقط — لا يستهلك أرقاماً من بقية التبويبات، وعلامة عليا تمنع إعادة الاستخدام بعد الحذف */var mx=0;try{var rw=(STATE&&STATE.accounts&&STATE.accounts['3000']&&STATE.accounts['3000'].rows)||[];for(var i=0;i<rw.length;i++){var v=parseInt(rw[i].inv,10);if(!isNaN(v)&&v>mx)mx=v;}var seq=parseInt(STATE&&STATE.invSeqMain,10);if(!isNaN(seq)&&seq>mx)mx=seq;}catch(e){}return String(mx+1);}
 function loadLocalOrSeed(){
   try{var l=localStorage.getItem('SAAD_CUSTODY_V1');
     if(l){var p=JSON.parse(l); if(p.accounts){STATE=p; afterLoad(); return;}}
@@ -1114,7 +1114,7 @@ function openEntry(id){
   }else{
     g('em-id').value=''; g('em-date').value=new Date().toISOString().slice(0,10);
     g('em-amount').value=''; g('em-desc').value=''; g('em-type').value=m.types[0];
-    g('em-cat').value=''; g('em-inv').value=nextInv(); g('em-note').value='';
+    g('em-cat').value=''; g('em-inv').value=(CUR==='3000'?nextInv():''); g('em-note').value='';
     currentAtt=[];
   }
   g('em-att-prog').textContent=''; renderAttList();
@@ -1230,7 +1230,7 @@ function saveEntry(){
     cat:m.simple?'':g('em-cat').value, inv:m.simple?'':toWestNum(g('em-inv').value).trim(), note:m.simple?'':g('em-note').value.trim(), att:currentAtt.slice()};
   if(id){var r=STATE.accounts[CUR].rows.filter(function(x){return x.id===id;})[0]; Object.assign(r,obj);}
   else{obj.id=nid(); STATE.accounts[CUR].rows.push(obj);}
-  try{var _iv=parseInt(obj.inv,10); if(!isNaN(_iv)){var _cur=parseInt(STATE.invSeq,10)||0; if(_iv>_cur)STATE.invSeq=_iv;}}catch(e){} /* علامة أعلى رقم أُصدر — يمنع إعادة استخدام الرقم بعد الحذف */
+  try{if(CUR==='3000'){var _iv=parseInt(obj.inv,10); if(!isNaN(_iv)){var _cur=parseInt(STATE.invSeqMain,10)||0; if(_iv>_cur)STATE.invSeqMain=_iv;}}}catch(e){} /* علامة أعلى رقم أُصدر — يمنع إعادة استخدام الرقم بعد الحذف */
   persist(); closeOv(); renderAcc(); toast('تم حفظ القيد ✓');
 }
 function delEntry(id){
