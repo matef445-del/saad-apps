@@ -1230,7 +1230,7 @@ function saveEntry(){
     cat:m.simple?'':g('em-cat').value, inv:m.simple?'':toWestNum(g('em-inv').value).trim(), note:m.simple?'':g('em-note').value.trim(), att:currentAtt.slice()};
   if(id){var r=STATE.accounts[CUR].rows.filter(function(x){return x.id===id;})[0]; Object.assign(r,obj);}
   else{obj.id=nid(); STATE.accounts[CUR].rows.push(obj);}
-  try{if(CUR==='3000'){var _iv=parseInt(obj.inv,10); if(!isNaN(_iv)){var _cur=parseInt(STATE.invSeqMain,10)||0; if(_iv>_cur)STATE.invSeqMain=_iv;}}}catch(e){} /* علامة أعلى رقم أُصدر — يمنع إعادة استخدام الرقم بعد الحذف */
+  try{if(CUR==='3000'){var _iv=parseInt(obj.inv,10); if(!isNaN(_iv)){var _cur=parseInt(STATE.invSeqMain,10)||0; if(_iv>_cur)STATE.invSeqMain=_iv;}}}catch(e){} /* علامة أعلى رقم أُصدر للحساب الرئيسي فقط — يمنع إعادة الاستخدام بعد الحذف */
   persist(); closeOv(); renderAcc(); toast('تم حفظ القيد ✓');
 }
 function delEntry(id){
