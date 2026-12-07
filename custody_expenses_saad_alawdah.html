@@ -346,6 +346,12 @@ img[src*="logo_green"],img[src*="logo_badge"]{max-height:96px;max-width:150px;he
         ملاحظة: يُفضّل أن يكون كل مرفق صورة فاتورة معتادة؛ فالملفات الكبيرة جداً يُطلب تصويرها بدقّة أقل لتبقى ضمن حدود الحفظ.
       </div>
     </div>
+    <div class="sec"><h2>🔒 الإغلاق المالي السنوي</h2>
+      <div style="font-size:13px;color:var(--muted);line-height:2.1;margin-bottom:12px">
+        في نهاية كل سنة: يُصدَّر أرشيف السنة محلياً (Excel + JSON) تحفظه على جهازك، ثم تُفرَّغ قيودها من الحسابات ويُرحَّل الرصيد الختامي كرصيد افتتاحي للسنة الجديدة، ويبدأ الترقيم من ١ ببادئة السنة (مثل 2027-1). يمكن تنفيذه لأي سنة في أي وقت ولو تأخرت، مع نسخة احتياطية تلقائية وتراجع بـ Ctrl+Z.
+      </div>
+      <button class="btn danger sm" onclick="openCloseExp()">🔒 بدء الإغلاق السنوي وترحيل الرصيد</button>
+    </div>
     <div class="sec"><h2>💾 النسخ الاحتياطي</h2>
       <div style="display:flex;gap:10px;flex-wrap:wrap">
         <button class="btn ghost sm" onclick="backupJSON()">📦 تنزيل نسخة احتياطية (JSON)</button>
@@ -373,17 +379,24 @@ img[src*="logo_green"],img[src*="logo_badge"]{max-height:96px;max-width:150px;he
 <!-- CLOSE PERIOD MODAL -->
 <div class="ov" id="ov-close">
   <div class="modal">
-    <h3>🔒 إغلاق فترة وترحيل الرصيد</h3>
+    <h3>🔒 الإغلاق المالي السنوي وترحيل الرصيد</h3>
+    <div class="mrow">
+      <div class="fg"><label>السنة المراد إغلاقها</label><select id="cl-year" onchange="clYearSet()"></select></div>
+    </div>
     <div class="mrow">
       <div class="fg"><label>من تاريخ</label><input type="date" id="cl-from"></div>
       <div class="fg"><label>إلى تاريخ</label><input type="date" id="cl-to"></div>
     </div>
     <div id="cl-preview" style="display:none;background:rgba(184,146,26,.12);border:1px solid rgba(184,146,26,.35);color:#d8b441;padding:11px 14px;border-radius:11px;margin-bottom:8px;font-size:13px"></div>
-    <div style="background:rgba(207,80,80,.12);border:1px solid rgba(207,80,80,.35);color:#f0a8a8;padding:11px 14px;border-radius:11px;line-height:1.9;font-size:12.5px;margin-bottom:6px">
-      سيتم تفريغ قيود هذه الفترة من الحسابات وترحيل الرصيد الختامي كرصيد افتتاحي للفترة الجديدة. تأكد أنك أرشفت الفترة أولاً في برنامج الأرشيف. تُحفظ نسخة احتياطية تلقائياً، ويمكن التراجع بـ Ctrl+Z.
+    <div style="background:rgba(184,146,26,.1);border:1px solid rgba(184,146,26,.3);color:#e9c46a;padding:11px 14px;border-radius:11px;line-height:1.95;font-size:12.5px;margin-bottom:8px">
+      خطوات الإغلاق: (١) تُصدَّر نسخة أرشيف محلية للسنة (Excel + JSON) تحفظها على جهازك. (٢) تُفرَّغ قيود السنة من الحسابات ويُرحَّل الرصيد الختامي كرصيد افتتاحي للسنة الجديدة (المال لا يضيع). (٣) يبدأ ترقيم السنة الجديدة من ١ ببادئة السنة (مثل: 2027-1). النسخة الاحتياطية تلقائية والتراجع متاح بـ Ctrl+Z. يمكن تنفيذه لأي سنة في أي وقت ولو تأخرت.
+    </div>
+    <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:6px">
+      <button class="btn gold sm" onclick="clExportArchive()">📥 تصدير أرشيف السنة الآن (Excel + JSON)</button>
+      <span id="cl-arch-done" style="color:#8fdca0;font-size:12px;display:none">✓ تم التصدير</span>
     </div>
     <label style="display:flex;gap:8px;align-items:center;cursor:pointer;margin:8px 2px;color:var(--cream);font-size:13px">
-      <input type="checkbox" id="cl-confirm"> أؤكّد أني أرشفت الفترة وأريد إغلاقها
+      <input type="checkbox" id="cl-confirm"> أؤكّد أني صدّرت/أرشفت السنة وأريد إغلاقها
     </label>
     <div class="mfoot">
       <button class="btn ghost" onclick="closeCloseExp()">إلغاء</button>
@@ -799,7 +812,23 @@ function initFB(){
     }).catch(function(){ setSync('off'); loadLocalOrSeed(); });
   }catch(e){ setSync('off'); loadLocalOrSeed(); }
 }
-function nextInv(){/* رقم تلقائي خاص بالحساب الرئيسي 3000 فقط — لا يستهلك أرقاماً من بقية التبويبات، وعلامة عليا تمنع إعادة الاستخدام بعد الحذف */var mx=0;try{var rw=(STATE&&STATE.accounts&&STATE.accounts['3000']&&STATE.accounts['3000'].rows)||[];for(var i=0;i<rw.length;i++){var v=parseInt(rw[i].inv,10);if(!isNaN(v)&&v>mx)mx=v;}var seq=parseInt(STATE&&STATE.invSeqMain,10);if(!isNaN(seq)&&seq>mx)mx=seq;}catch(e){}return String(mx+1);}
+function nextInv(){/* رقم تلقائي للحساب الرئيسي 3000 وحده. بعد الإغلاق السنوي (STATE.numPrefixFrom) يصبح «<السنة>-<تسلسل>» يبدأ من 1 كل سنة؛ قبل الإغلاق يبقى رقماً بسيطاً كما كان. علامة عليا تمنع إعادة الاستخدام بعد الحذف */
+  try{
+    var rw=(STATE&&STATE.accounts&&STATE.accounts['3000']&&STATE.accounts['3000'].rows)||[];
+    var pf=parseInt(STATE&&STATE.numPrefixFrom,10);
+    var y=0; try{ var dv=(g('em-date')&&g('em-date').value)||''; y=parseInt(String(dv).slice(0,4),10)||0; }catch(e){}
+    if(!y) y=new Date().getFullYear();
+    if(!isNaN(pf)&&y>=pf){
+      var mx=0, re=new RegExp('^'+y+'-(\\d+)$');
+      for(var i=0;i<rw.length;i++){var mm=re.exec(String(rw[i].inv||''));if(mm){var v=parseInt(mm[1],10);if(!isNaN(v)&&v>mx)mx=v;}}
+      var hwY=(STATE.invSeqYear&&STATE.invSeqYear[y])?parseInt(STATE.invSeqYear[y],10):0; if(!isNaN(hwY)&&hwY>mx)mx=hwY;
+      return y+'-'+(mx+1);
+    }
+    var mb=0;for(var j=0;j<rw.length;j++){var sv=String(rw[j].inv||'');if(/^\d+$/.test(sv)){var vb=parseInt(sv,10);if(!isNaN(vb)&&vb>mb)mb=vb;}}
+    var seq=parseInt(STATE&&STATE.invSeqMain,10);if(!isNaN(seq)&&seq>mb)mb=seq;
+    return String(mb+1);
+  }catch(e){return '';}
+}
 function loadLocalOrSeed(){
   try{var l=localStorage.getItem('SAAD_CUSTODY_V1');
     if(l){var p=JSON.parse(l); if(p.accounts){STATE=p; afterLoad(); return;}}
@@ -1230,7 +1259,7 @@ function saveEntry(){
     cat:m.simple?'':g('em-cat').value, inv:m.simple?'':toWestNum(g('em-inv').value).trim(), note:m.simple?'':g('em-note').value.trim(), att:currentAtt.slice()};
   if(id){var r=STATE.accounts[CUR].rows.filter(function(x){return x.id===id;})[0]; Object.assign(r,obj);}
   else{obj.id=nid(); STATE.accounts[CUR].rows.push(obj);}
-  try{if(CUR==='3000'){var _iv=parseInt(obj.inv,10); if(!isNaN(_iv)){var _cur=parseInt(STATE.invSeqMain,10)||0; if(_iv>_cur)STATE.invSeqMain=_iv;}}}catch(e){} /* علامة أعلى رقم أُصدر للحساب الرئيسي فقط — يمنع إعادة الاستخدام بعد الحذف */
+  try{if(CUR==='3000'){var _s=String(obj.inv||'');var _pm=_s.match(/^(\d{4})-(\d+)$/);if(_pm){var _y=_pm[1],_n=parseInt(_pm[2],10);if(!STATE.invSeqYear)STATE.invSeqYear={};var _cy=parseInt(STATE.invSeqYear[_y],10)||0;if(_n>_cy)STATE.invSeqYear[_y]=_n;}else{var _iv=parseInt(obj.inv,10);if(!isNaN(_iv)){var _cur=parseInt(STATE.invSeqMain,10)||0;if(_iv>_cur)STATE.invSeqMain=_iv;}}}}catch(e){} /* علامة أعلى رقم أُصدر للرئيسي (بسيط أو ببادئة سنة) — يمنع إعادة الاستخدام بعد الحذف */
   persist(); closeOv(); renderAcc(); toast('تم حفظ القيد ✓');
 }
 function delEntry(id){
@@ -2118,13 +2147,51 @@ function restoreJSON(file){
    الختامي كافتتاحي للفترة الجديدة. الرصيد الإجمالي محفوظ (لا يضيع أي مبلغ). */
 var CL_CARRY=['3000','3001','3002','3003'];
 function _clHalfYear(){var d=new Date(),y=d.getFullYear(),m=d.getMonth()+1;return (m<=6)?{from:y+'-01-01',to:y+'-06-30'}:{from:y+'-07-01',to:y+'-12-31'};}
+function clYears(){ /* السنوات الموجودة في البيانات، تنازلياً */
+  var ys={}; try{ ACCKEYS.forEach(function(k){ var rw=(STATE.accounts[k]&&STATE.accounts[k].rows)||[]; rw.forEach(function(r){ var y=String(r.date||'').slice(0,4); if(/^\d{4}$/.test(y))ys[y]=1; }); }); }catch(e){}
+  var arr=Object.keys(ys).sort(function(a,b){return b-a;});
+  if(!arr.length)arr=[String(new Date().getFullYear())];
+  return arr;
+}
+function clYearSet(){ var y=(g('cl-year')&&g('cl-year').value)||''; if(!y)return; g('cl-from').value=y+'-01-01'; g('cl-to').value=y+'-12-31'; var d=g('cl-arch-done'); if(d)d.style.display='none'; var c=g('cl-confirm'); if(c)c.checked=false; clPreview(); }
 function openCloseExp(){
-  var h=_clHalfYear(); g('cl-from').value=h.from; g('cl-to').value=h.to;
+  var ys=clYears(); var sel=g('cl-year');
+  if(sel){ sel.innerHTML=ys.map(function(y){return '<option value="'+y+'">'+y+'</option>';}).join(''); }
+  /* الافتراضي: أحدث سنة مكتملة (أقدم من السنة الحالية إن وُجدت)، وإلا أحدث سنة في البيانات */
+  var curY=new Date().getFullYear(), def=ys[0];
+  for(var i=0;i<ys.length;i++){ if(+ys[i]<curY){ def=ys[i]; break; } }
+  if(sel)sel.value=def;
+  g('cl-from').value=def+'-01-01'; g('cl-to').value=def+'-12-31';
   g('cl-confirm').checked=false; g('cl-preview').style.display='none';
+  var ad=g('cl-arch-done'); if(ad)ad.style.display='none';
   g('cl-from').oninput=clPreview; g('cl-to').oninput=clPreview;
   clPreview(); g('ov-close').classList.add('show');
 }
 function closeCloseExp(){ g('ov-close').classList.remove('show'); }
+function clExportArchive(){
+  var from=g('cl-from').value,to=g('cl-to').value;
+  if(!from||!to||from>to){toast('حدّد الفترة أولاً');return false;}
+  var Y=(g('cl-year')&&g('cl-year').value)||from.slice(0,4);
+  try{
+    var wb=new ExcelJS.Workbook(); wb.creator='نظام العهد والمصروفات';
+    try{ buildDashSheet(wb); }catch(e){}
+    ['3000','3001','3002','3003','office','bank'].forEach(function(k){
+      var s=summary(k); var rows=s.rows.filter(function(r){var d=String(r.date||'');return d>=from&&d<=to;});
+      try{ buildAccSheet(wb,k,{rows:rows,isFiltered:true,label:'أرشيف سنة '+Y}); }catch(e){}
+    });
+    saveWB(wb,'أرشيف_المصروفات_'+Y+'.xlsx');
+  }catch(e){ toast('تعذّر تصدير Excel'); }
+  try{
+    var arch={year:Y,from:from,to:to,exported:new Date().toISOString(),accounts:{}};
+    ACCKEYS.forEach(function(k){ var s=summary(k); arch.accounts[k]={name:ACCMETA[k].name,code:ACCMETA[k].code,closingBalance:s.balance,
+      rows:s.rows.filter(function(r){var d=String(r.date||'');return d>=from&&d<=to;}).map(function(r){return {date:r.date,desc:r.desc,type:r.type,cat:r.cat,amount:r.amount,inv:r.inv,note:r.note};})}; });
+    var blob=new Blob([JSON.stringify(arch,null,2)],{type:'application/json'});
+    var a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='أرشيف_المصروفات_'+Y+'.json';a.click();
+  }catch(e){}
+  var d=g('cl-arch-done'); if(d)d.style.display='inline'; var c=g('cl-confirm'); if(c)c.checked=true;
+  toast('تم تصدير أرشيف سنة '+Y+' ✓ (Excel + JSON) — احفظهما في مجلد السنة على جهازك');
+  return true;
+}
 function _clNet(from,to){
   var deltas={},count=0,totalOut=0;
   ACCKEYS.forEach(function(key){
@@ -2146,16 +2213,26 @@ function clPreview(){
   if(!from||!to||from>to){box.style.display='none';return;}
   var r=_clNet(from,to);
   box.style.display='';
-  box.innerHTML='📋 الفترة تحتوي <b>'+r.count+'</b> قيد • إجمالي المنصرف <b>'+fmt(r.totalOut)+'</b> ر.س. سيُرحَّل الرصيد الختامي كرصيد افتتاحي للفترة الجديدة.';
+  box.innerHTML='📋 السنة تحتوي <b>'+r.count+'</b> قيد • إجمالي المنصرف <b>'+fmt(r.totalOut)+'</b> ر.س. سيُرحَّل الرصيد الختامي كرصيد افتتاحي للسنة الجديدة، ويبدأ الترقيم من ١ ببادئة السنة.';
 }
 function doCloseExp(){
   var from=g('cl-from').value,to=g('cl-to').value;
   if(!from||!to){toast('حدّد الفترة');return;}
   if(from>to){toast('تاريخ البداية بعد النهاية');return;}
-  if(!g('cl-confirm').checked){toast('أكّد أنك أرشفت الفترة أولاً');return;}
+  /* ضمان تصدير الأرشيف المحلي أولاً */
+  if(!(g('cl-arch-done')&&g('cl-arch-done').style.display!=='none')){
+    if(!confirm('لم يُصدَّر أرشيف السنة بعد. سأصدّره الآن (Excel + JSON) ثم نكمل الإغلاق. متابعة؟'))return;
+    if(!clExportArchive())return;
+  }
+  if(!g('cl-confirm').checked){toast('أكّد أنك صدّرت/أرشفت السنة أولاً');return;}
   var r=_clNet(from,to);
-  if(r.count===0 && !confirm('لا توجد قيود في هذه الفترة. متابعة؟'))return;
-  if(!confirm('تأكيد أخير: سيتم تفريغ قيود الفترة من '+from+' إلى '+to+' وترحيل الرصيد الختامي. هل أرشفت الفترة في برنامج الأرشيف؟'))return;
+  if(r.count===0 && !confirm('لا توجد قيود في هذه السنة. متابعة؟'))return;
+  var isFullYear=/^\d{4}-01-01$/.test(from)&&/^\d{4}-12-31$/.test(to)&&from.slice(0,4)===to.slice(0,4);
+  var Y=from.slice(0,4);
+  var msg='تأكيد أخير: سيتم تفريغ قيود الفترة من '+from+' إلى '+to+' وترحيل الرصيد الختامي كرصيد افتتاحي للسنة الجديدة';
+  if(isFullYear) msg+='، وبدء ترقيم سنة '+(+Y+1)+' من ١ ببادئة السنة (مثل '+(+Y+1)+'-1)';
+  msg+='.\nتم حفظ نسخة احتياطية ويمكن التراجع بـ Ctrl+Z. متابعة؟';
+  if(!confirm(msg))return;
   try{ localStorage.setItem('SAAD_CUSTODY_CLOSE_BACKUP_'+from+'_'+to+'_'+Date.now(), JSON.stringify(STATE)); }catch(e){}
   try{ backupJSON(); }catch(e){}
   pushUndo();
@@ -2164,7 +2241,8 @@ function doCloseExp(){
     STATE.accounts[key].rows=stored.filter(function(x){var d=String(x.date||'');return !(d>=from&&d<=to);});
     if(r.deltas[key]) STATE.accounts[key].opening=(STATE.accounts[key].opening||0)+r.deltas[key];
   });
-  persist(); closeCloseExp(); toast('تم إغلاق الفترة وترحيل الرصيد ✓'); refreshUI();
+  if(isFullYear){ STATE.numPrefixFrom=(+Y+1); STATE.closedYears=(STATE.closedYears||[]).concat([Y]); }
+  persist(); closeCloseExp(); toast('تم الإغلاق السنوي وترحيل الرصيد ✓'); refreshUI();
 }
 
 /* ============ STARTUP ============ */
