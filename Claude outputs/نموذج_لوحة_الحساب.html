@@ -1,0 +1,66 @@
+<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>لوحة الحساب البنكي — نموذج</title>
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{--green:#0b3d1e;--green2:#0f5129;--gold:#c79a33;--gold2:#e8c45f;--ink:#243b2c;--muted:#7c8c82;--bg:#eef2ee;--card:#ffffff;--line:#e2e8e2;--ok:#2e9e5b;--info:#2f74c0}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);font-family:'Cairo',system-ui,sans-serif;color:var(--ink)}
+.top{background:linear-gradient(120deg,var(--green2),var(--green));color:#fff;padding:18px 26px;display:flex;align-items:center;gap:16px;box-shadow:0 6px 20px rgba(11,61,30,.18)}
+.top .brand{font-size:20px;font-weight:800}.top .sub{font-size:12px;opacity:.8}
+.bal{margin-right:auto;text-align:left;background:rgba(255,255,255,.08);border:1px solid rgba(231,196,95,.35);border-radius:14px;padding:10px 20px}
+.bal .l{font-size:12px;color:var(--gold2)}.bal .v{font-size:24px;font-weight:800;color:#fff}.bal .n{font-size:10.5px;opacity:.7}
+.gear{margin-right:14px;width:40px;height:40px;border-radius:12px;background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.2);display:flex;align-items:center;justify-content:center;font-size:18px;cursor:pointer}
+.wrap{max-width:1180px;margin:22px auto;padding:0 18px}
+.tiles{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-bottom:20px}
+.tile{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px;box-shadow:0 3px 12px rgba(20,50,30,.05)}
+.tile .l{font-size:12.5px;color:var(--muted);margin-bottom:6px}.tile .v{font-size:26px;font-weight:800}
+.tile .v small{font-size:13px;font-weight:700;color:var(--muted)}
+.c-green .v{color:var(--green2)}.c-gold .v{color:var(--gold)}.c-info .v{color:var(--info)}.c-ok .v{color:var(--ok)}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:18px;box-shadow:0 4px 16px rgba(20,50,30,.06);overflow:hidden}
+.ph{display:flex;align-items:center;justify-content:space-between;padding:16px 20px;border-bottom:1px solid var(--line)}
+.ph h2{margin:0;font-size:16px;font-weight:800}.ph .yr-sel{font-size:13px;color:var(--muted)}
+.tblwrap{overflow:auto}
+table{width:100%;border-collapse:separate;border-spacing:0;font-size:13px;white-space:nowrap}
+th,td{padding:11px 10px;text-align:center;border-bottom:1px solid #eef3ee}
+thead th{background:#f6f9f6;color:var(--muted);font-weight:700;font-size:11.5px;position:sticky;top:0;z-index:2}
+th.pname{text-align:right;color:var(--ink);font-weight:800;font-size:13px;background:#fbfdfb;min-width:160px;position:sticky;right:0;z-index:2}
+td{color:#3a4f42}td.yr{font-weight:800;color:var(--green2);background:#f4f9f5}
+/* عمود المتوسط ثابت على اليسار دائمًا */
+td.avg{font-weight:800;color:var(--gold);background:#fffdf4;position:sticky;left:0;z-index:2;box-shadow:-6px 0 8px -6px rgba(0,0,0,.12)}
+thead th.avgh{position:sticky;left:0;z-index:3;background:#f3f6f3;color:var(--gold);box-shadow:-6px 0 8px -6px rgba(0,0,0,.12)}
+thead th.pname{z-index:3}
+tbody tr:hover td{background:#fcfbf3}tbody tr:hover th.pname{background:#fcfbf3}tbody tr:hover td.avg{background:#fbf6e2}
+tfoot td,tfoot th{background:var(--green);color:#fff;font-weight:800;border:none}
+tfoot td.avg{position:sticky;left:0;z-index:2;background:var(--green);color:var(--gold2);box-shadow:-6px 0 8px -6px rgba(0,0,0,.18)}
+tfoot th.pname{position:sticky;right:0;z-index:2}
+.note{color:var(--muted);font-size:12px;margin:14px 2px;line-height:1.7}
+.hint{background:#fff8e6;border:1px solid #f0e2b8;border-radius:12px;padding:10px 14px;color:#8a6d1e;font-size:12.5px;margin-top:16px}
+</style></head><body>
+<div class="top">
+  <div class="gear">⚙︎</div>
+  <div><div class="brand">الحساب البنكي العقاري</div><div class="sub">المكتب الإداري للشيخ سعد علي آل عوضه</div></div>
+  <div class="bal"><div class="l">رصيد الحساب</div><div class="v">53.84 ر.س</div><div class="n">آخر كشف · يُحوَّل دوريًا للحساب الرئيسي</div></div>
+</div>
+<div class="wrap">
+  <div class="tiles">
+    <div class="tile c-green"><div class="l">دخل 2026 (حتى نوفمبر)</div><div class="v">1,007,180 <small>ر.س</small></div></div>
+    <div class="tile c-gold"><div class="l">دخل نوفمبر</div><div class="v">72,101 <small>ر.س</small></div></div>
+    <div class="tile c-info"><div class="l">من منصة إيجار</div><div class="v">829,130 <small>ر.س</small></div></div>
+    <div class="tile c-ok"><div class="l">تحويلات مباشرة</div><div class="v">178,050 <small>ر.س</small></div></div>
+  </div>
+  <div class="panel">
+    <div class="ph"><h2>دخل كل عقار شهريًا — 2026</h2><div class="yr-sel">السنة: 2026 ▾</div></div>
+    <div class="tblwrap"><table>
+      <thead><tr><th class="pname">العقار</th><th>يناير</th><th>فبراير</th><th>مارس</th><th>أبريل</th><th>مايو</th><th>يونيو</th><th>يوليو</th><th>أغسطس</th><th>سبتمبر</th><th>أكتوبر</th><th>نوفمبر</th><th>السنة</th><th class="avgh">المتوسط/شهر</th></tr></thead>
+      <tbody><tr><th class="pname">عمارة سعد القحطاني</th><td>48,925</td><td>56,975</td><td>61,375</td><td>51,175</td><td>55,275</td><td>43,175</td><td>54,175</td><td>59,175</td><td>59,127</td><td>55,152</td><td>61,101</td><td class="yr">605,630</td><td class="avg">55,057</td></tr>
+<tr><th class="pname">شقة سعد القحطاني ٢</th><td>18,500</td><td>·</td><td>·</td><td>·</td><td>·</td><td>·</td><td>37,000</td><td>·</td><td>·</td><td>·</td><td>·</td><td class="yr">55,500</td><td class="avg">5,045</td></tr>
+<tr><th class="pname">شقة سعد القحطاني</th><td>9,250</td><td>·</td><td>·</td><td>9,250</td><td>·</td><td>9,250</td><td>·</td><td>·</td><td>·</td><td>9,250</td><td>·</td><td class="yr">37,000</td><td class="avg">3,364</td></tr>
+<tr><th class="pname">سعد القحطاني المونسية</th><td>·</td><td>·</td><td>·</td><td>·</td><td>·</td><td>30,000</td><td>·</td><td>·</td><td>·</td><td>·</td><td>·</td><td class="yr">30,000</td><td class="avg">2,727</td></tr>
+<tr><th class="pname">شقة تمليك سعد القحطاني</th><td>·</td><td>·</td><td>·</td><td>·</td><td>·</td><td>·</td><td>·</td><td>·</td><td>·</td><td>·</td><td>·</td><td class="yr">0</td><td class="avg">0</td></tr>
+</tbody>
+      <tfoot><tr><th class="pname">الإجمالي</th><td>76,675</td><td>56,975</td><td>61,375</td><td>60,425</td><td>55,275</td><td>82,425</td><td>91,175</td><td>59,175</td><td>59,127</td><td>64,402</td><td>61,101</td><td class="yr" style="background:var(--green);color:#fff">728,130</td><td class="avg">66,194</td></tr></tfoot>
+    </table></div>
+  </div>
+  <div class="hint">💡 اضغط أي خانة شهر لعرض «مَن دفع ومَن تأخّر» في ذلك الشهر (في النسخة الفعلية). الرفع والإعدادات خلف زر ⚙︎ أعلى اليسار — بلا تبويبات.</div>
+  <div class="note">• عقار سعيد بن مزهر مُستبعَد (قاعدة دائمة). • الجدول من منصة إيجار (يفصّل العقار)؛ التحويلات المباشرة (178,050) تُضاف للدخل الكلي وتُربَط بالمستأجر عند الضغط. • الأرقام الحقيقية من كشوفك الحالية.</div>
+</div>
+</body></html>

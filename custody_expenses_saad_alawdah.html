@@ -411,8 +411,12 @@ img[src*="logo_green"],img[src*="logo_badge"]{max-height:96px;max-width:150px;he
       <div class="fg"><label>الاسم / المركبة</label><select id="em-link-ref"></select></div>
     </div>
     <div class="mrow" id="em-charge-row">
-      <div class="fg"><label>💸 تحميل على موظف (خصم من راتبه — اختياري)</label><select id="em-charge-emp"><option value="">— بدون —</option></select></div>
-      <div class="fg"><label>&nbsp;</label><div style="font-size:11px;color:var(--muted);line-height:1.6;padding-top:6px">يُوسَم القيد باسم الموظف فيظهر كـ«خصم مقترح» في برنامج الرواتب — لا يُخصم من هنا، والقيد يبقى مصروفاً على العهد.</div></div>
+      <div class="fg"><label>💸 تحميل على موظف (خصم من راتبه — اختياري)</label><select id="em-charge-emp" onchange="toggleChargeMode()"><option value="">— بدون —</option></select></div>
+      <div class="fg"><label>طريقة الخصم</label><select id="em-charge-mode"><option value="approval">🕒 بعد الاعتماد (يُراجَع في الرواتب)</option><option value="direct">⚡ خصم مباشر (شهر القيد)</option></select></div>
+    </div>
+    <div class="mrow" id="em-charge-row2">
+      <div class="fg"><label>عدد الأقساط</label><input id="em-charge-inst" type="number" min="1" value="1" dir="ltr" style="text-align:right"></div>
+      <div class="fg"><label>&nbsp;</label><div style="font-size:11px;color:var(--muted);line-height:1.6;padding-top:6px">«بعد الاعتماد»: يظهر كطلب في تبويب «اعتماد خصومات العهد» بالرواتب ولا يُخصم حتى تعتمده. «مباشر»: يُخصم تلقائياً من راتب شهر القيد. القيد يبقى مصروفاً على العهد في الحالتين.</div></div>
     </div>
     <div class="mrow" id="em-extra">
       <div class="fg"><label>رقم الفاتورة / مرفق</label><input id="em-inv" placeholder="اختياري" dir="ltr" style="text-align:right" inputmode="numeric" oninput="_normField(this)"></div>
@@ -1079,7 +1083,7 @@ function renderAcc(){
     var peBadge = r._indep ? ' <span class="chip" style="background:#11331c;color:var(--gold2);border:1px solid var(--gold2);font-size:10px">مستقلة</span>'
                 : (r._ref ? ' <span class="chip" style="background:#3a1212;color:#f0a8a8;border:1px solid #cf5050;font-size:10px">مرجعية — قبل القيد</span>' : '');
     var empBadge = (r.link&&r.link.name) ? ' <span class="chip" style="background:#11331c;color:#9cc3ef;border:1px solid #2f6db3;font-size:10px">'+(r.link.type==='veh'?'🚗':(r.link.type==='prop'?'🏠':'👤'))+' '+esc(r.link.name)+'</span>' : '';
-    var chgBadge = (r.empCharge&&r.empCharge.name) ? ' <span class="chip" style="background:#2a1f10;color:#e8b84b;border:1px solid #6b5518;font-size:10px">💸 محمّل على: '+esc(r.empCharge.name)+'</span>' : '';
+    var chgBadge = (r.empCharge&&r.empCharge.name) ? ' <span class="chip" style="background:#2a1f10;color:#e8b84b;border:1px solid #6b5518;font-size:10px">💸 محمّل على: '+esc(r.empCharge.name)+' · '+((r.empCharge.mode==='direct')?'⚡ مباشر':'🕒 بعد الاعتماد')+'</span>' : '';
     return '<tr><td class="t-seq">'+seq+'</td><td>'+dfmt(r.date)+'</td><td class="t-desc">'+esc(r.desc)+peBadge+empBadge+chgBadge+(r.note?'<br><span style="font-size:11px;color:var(--muted)">'+esc(r.note)+'</span>':'')+'</td>'+chip+'<td class="t-amt '+inCls+'">'+(r._dir>0?'+':'−')+fmt(r.amount)+'</td><td class="t-bal">'+fmt(r._bal)+'</td>'+invc+act+'<td class="t-invno">'+invNo+'</td></tr>';
   }).join('');
   tbl.innerHTML=head+body;
@@ -1115,7 +1119,7 @@ function openEntry(id){
   }
   g('em-att-prog').textContent=''; renderAttList();
   try{ g('em-link').style.display=m.simple?'none':'flex'; var _er=id?STATE.accounts[CUR].rows.filter(function(x){return x.id===id;})[0]:null; _setEntryLinkUI(_er&&_er.link?_er.link:null); }catch(_e){}
-  try{ if(!(_EMPLIST&&_EMPLIST.length))loadEmpList(); var _ec=id?(STATE.accounts[CUR].rows.filter(function(x){return x.id===id;})[0]||{}):{}; _pendingCharge=(_ec.empCharge&&_ec.empCharge.id!=null)?String(_ec.empCharge.id):''; fillChargeEmp(_pendingCharge); if(g('em-charge-row'))g('em-charge-row').style.display=m.simple?'none':'flex'; }catch(_e){}
+  try{ if(!(_EMPLIST&&_EMPLIST.length))loadEmpList(); var _ec=id?(STATE.accounts[CUR].rows.filter(function(x){return x.id===id;})[0]||{}):{}; _pendingCharge=(_ec.empCharge&&_ec.empCharge.id!=null)?String(_ec.empCharge.id):''; fillChargeEmp(_pendingCharge); if(g('em-charge-mode'))g('em-charge-mode').value=(_ec.empCharge&&_ec.empCharge.mode)||'approval'; if(g('em-charge-inst'))g('em-charge-inst').value=(_ec.empCharge&&_ec.empCharge.inst)||1; if(g('em-charge-row'))g('em-charge-row').style.display=m.simple?'none':'flex'; toggleChargeMode(); }catch(_e){}
   g('ov-entry').classList.add('show');
 }
 function fillCatSelect(){
@@ -1220,7 +1224,7 @@ function saveEntry(){
   pushUndo();
   var _link=_readEntryLink(m);
   var _chv=(g('em-charge-emp')&&g('em-charge-emp').value)||''; var _empCharge=null;
-  if(_chv){ var _ce=(_EMPLIST||[]).filter(function(x){return String(x.id)===String(_chv);})[0]; if(_ce)_empCharge={id:_ce.id,name:_ce.name}; }
+  if(_chv){ var _ce=(_EMPLIST||[]).filter(function(x){return String(x.id)===String(_chv);})[0]; if(_ce){ var _cmode=(g('em-charge-mode')&&g('em-charge-mode').value)||'approval'; var _cinst=Math.max(1,parseInt((g('em-charge-inst')&&g('em-charge-inst').value)||'1',10)||1); _empCharge={id:_ce.id,name:_ce.name,mode:_cmode,inst:_cinst}; } }
   var obj={date:date,amount:amt,desc:desc,link:_link,empCharge:_empCharge,
     type:m.simple?'مصروف مكتب':g('em-type').value,
     cat:m.simple?'':g('em-cat').value, inv:m.simple?'':toWestNum(g('em-inv').value).trim(), note:m.simple?'':g('em-note').value.trim(), att:currentAtt.slice()};
@@ -1965,7 +1969,8 @@ function renderSearch(){
 /* ===== ربط القيود (موظف / سيارة / عقار) ===== */
 var _EMPLIST=[], _VEHLIST=[], _PROPLIST=[];
 var _pendingCharge='';
-function fillChargeEmp(val){ var el=g('em-charge-emp'); if(!el)return; el.innerHTML='<option value="">— بدون —</option>'+(_EMPLIST||[]).map(function(e){return '<option value="'+esc(String(e.id))+'">'+esc(e.name)+'</option>';}).join(''); if(val!=null&&val!=='')el.value=String(val); }
+function fillChargeEmp(val){ var el=g('em-charge-emp'); if(!el)return; el.innerHTML='<option value="">— بدون —</option>'+(_EMPLIST||[]).map(function(e){return '<option value="'+esc(String(e.id))+'">'+esc(e.name)+'</option>';}).join(''); if(val!=null&&val!=='')el.value=String(val); try{toggleChargeMode();}catch(_e){} }
+function toggleChargeMode(){ var has=!!(g('em-charge-emp')&&g('em-charge-emp').value); var md=g('em-charge-mode'), r2=g('em-charge-row2'); if(md&&md.parentElement)md.parentElement.style.display=has?'':'none'; if(r2)r2.style.display=has?'':'none'; }
 function loadEmpList(){ try{ if(!db)return; db.collection('saad_apps').doc('payroll_data').get().then(function(snap){ if(snap.exists){ var d=snap.data(); _EMPLIST=((d&&d.emps)||[]).map(function(e){return {id:e.id,name:e.name};}); _refLive('emp'); try{ if(g('em-charge-emp')&&g('ov-entry')&&g('ov-entry').classList.contains('show')) fillChargeEmp(_pendingCharge); }catch(_e){} } }).catch(function(){}); }catch(e){} }
 function _ensureSeedVeh(){ try{ if(!Array.isArray(_VEHLIST))_VEHLIST=[]; var seed=[{plate:'أ د ح 4883',name:'جمس أتوبيس',label:'جمس أتوبيس — أ د ح 4883'}]; var nrm=function(p){return String(p||'').replace(/\s+/g,'');}; seed.forEach(function(s){ if(!_VEHLIST.some(function(x){return nrm(x.plate)===nrm(s.plate);})) _VEHLIST.push(s); }); }catch(e){} }
 function loadVehList(){ try{ if(!db)return; db.collection('cars_db').doc('main').get().then(function(snap){ var d=(snap&&snap.exists)?snap.data():{}; _VEHLIST=((d&&d.cars)||[]).filter(function(c){return c&&c.plate;}).map(function(c){ var nm=((c.brand||'')+' '+(c.model||'')).trim()||String(c.plate); return {plate:String(c.plate),name:nm,label:nm+' — '+c.plate}; }); _ensureSeedVeh(); _refLive('veh'); }).catch(function(){ _ensureSeedVeh(); _refLive('veh'); }); }catch(e){} }

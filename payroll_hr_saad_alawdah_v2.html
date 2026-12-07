@@ -646,6 +646,7 @@ img[src*="logo_green"],img[src*="logo_badge"]{max-height:96px;max-width:150px;he
     <div class="ni" onclick="go('payroll',this)"><i class="ti ti-report-money"></i><span class="ni-text"> كشف الرواتب</span></div>
     <div class="ni" onclick="go('finance',this)"><i class="ti ti-wallet"></i><span class="ni-text"> السلف والجزاءات والخصومات</span></div>
     <div class="ni" onclick="go('archive',this)"><i class="ti ti-archive"></i><span class="ni-text"> أرشيف الكشوف</span></div>
+    <div class="ni" onclick="go('custodycharges',this)"><i class="ti ti-transfer-in"></i><span class="ni-text"> اعتماد خصومات العهد</span> <span id="cc-badge" style="display:none;background:#b00020;color:#fff;border-radius:10px;padding:0 7px;font-size:10px;font-weight:700;margin-inline-start:4px"></span></div>
     <div class="ns">الإدارة</div>
     <div class="ni" onclick="go('attendance',this)"><i class="ti ti-calendar-check"></i><span class="ni-text"> الحضور والغياب</span></div>
     <div class="ni" onclick="go('leaves',this)"><i class="ti ti-beach"></i><span class="ni-text"> الإجازات السنوية</span></div>
@@ -849,6 +850,13 @@ img[src*="logo_green"],img[src*="logo_badge"]{max-height:96px;max-width:150px;he
         <thead><tr><th>الموظف</th><th>البند</th><th>النوع</th><th>المبلغ</th><th>التاريخ / البداية</th><th>الحالة</th><th>إجراءات</th></tr></thead>
         <tbody id="fin-body"></tbody>
       </table></div>
+    </div>
+
+    <!-- CUSTODY CHARGES (اعتماد خصومات العهد) -->
+    <div class="pg" id="pg-custodycharges">
+      <div class="hint"><i class="ti ti-info-circle" style="font-size:14px;color:var(--gdm)"></i> كل المخالفات والمصروفات المحمّلة على الموظفين من برنامج العهد تظهر هنا. «بعد الاعتماد» تنتظر تعميدك لتُخصم، و«المباشرة» تُطبّق تلقائياً في شهر القيد.</div>
+      <div class="sh"><div class="st">اعتماد خصومات العهد</div><button onclick="syncCustodyCharges(true)" style="background:#163A22;color:#E2C074;border:1px solid rgba(201,168,76,0.3);border-radius:8px;padding:7px 14px;cursor:pointer;font-family:inherit"><i class="ti ti-refresh"></i> تحديث من العهد</button></div>
+      <div id="cc-body" style="color:#8A7A50;font-size:13px;padding:10px">⏳ جاري التحميل من برنامج العهد…</div>
     </div>
 
     <!-- PAYROLL ARCHIVE -->
@@ -1421,7 +1429,7 @@ let loans=[];
 let payrollArchive=[]; /* كشوف مؤرشفة مجمّدة لكل شهر */
 
 const MONTHS=['يناير','فبراير','مارس','أبريل','مايو','يونيو','يوليو','أغسطس','سبتمبر','أكتوبر','نوفمبر','ديسمبر'];
-const ttls={dashboard:'لوحة التحكم',employees:'قائمة الموظفين',empProfile:'ملفات الموظفين',payroll:'كشف الرواتب الشهري',attendance:'الحضور والغياب',leaves:'الإجازات السنوية',eos:'مكافأة نهاية الخدمة',disciplinary:'الجزاءات والخصومات',reports:'التقارير التفصيلية',addEmp:'إضافة موظف جديد',loans:'السلف والخصومات المجدولة',archive:'أرشيف كشوف الرواتب',finance:'السلف والجزاءات والخصومات'};
+const ttls={dashboard:'لوحة التحكم',employees:'قائمة الموظفين',empProfile:'ملفات الموظفين',payroll:'كشف الرواتب الشهري',attendance:'الحضور والغياب',leaves:'الإجازات السنوية',eos:'مكافأة نهاية الخدمة',disciplinary:'الجزاءات والخصومات',reports:'التقارير التفصيلية',addEmp:'إضافة موظف جديد',loans:'السلف والخصومات المجدولة',archive:'أرشيف كشوف الرواتب',finance:'السلف والجزاءات والخصومات',custodycharges:'اعتماد خصومات العهد'};
 const fmt=n=>Number(n).toLocaleString('en-US');
 const fmtD=n=>Number(n).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
 const av2=n=>n[0]+(n.split(' ')[1]?.[0]||'');
@@ -1490,6 +1498,7 @@ function go(id,el){
   if(id==='loans')renderLoans();
   if(id==='finance'){fillFinForm();renderFinance();}
   if(id==='archive')renderArchive();
+  if(id==='custodycharges')renderCustodyCharges();
   if(id==='dashboard'){upDash();checkAllExpiries();}
 }
 
@@ -2659,20 +2668,109 @@ function applyEmpCharge(eid,rowId){
   }
   saveToLocal();
   tk('✅ تم اعتماد الخصم ('+fmt(amt)+' ر.س)');
-  try{loadEmpCharges(eid);}catch(_e){} try{if(typeof renderDisc==='function')renderDisc();}catch(_e){} try{upPay();}catch(_e){} try{upDash();}catch(_e){}
+  _afterChargeChange(eid);
 }
 function ignoreEmpCharge(eid,rowId){
   if(!confirm('تجاهل هذا البند؟ لن يُخصم من الراتب، ويمكنك التراجع لاحقاً.'))return;
   disc.push({id:Date.now(), eid:eid, type:'void', desc:'تجاهل خصم من العهد', amt:0, ym:'', dt:new Date().toISOString().slice(0,10), st:'void', srcCharge:rowId});
   saveToLocal();
-  try{loadEmpCharges(eid);}catch(_e){}
+  _afterChargeChange(eid);
 }
 function undoEmpCharge(eid,rowId){
   if(!confirm('التراجع عن معالجة هذا البند؟ ستُحذف الخصومات المرتبطة به ويعود للبنود المعلّقة.'))return;
   disc=disc.filter(function(d){return d.srcCharge!==rowId;});
   saveToLocal();
-  try{loadEmpCharges(eid);}catch(_e){} try{if(typeof renderDisc==='function')renderDisc();}catch(_e){} try{upPay();}catch(_e){} try{upDash();}catch(_e){}
+  _afterChargeChange(eid);
 }
+/* ====== الشاشة المركزية: اعتماد خصومات العهد (كل الموظفين) ====== */
+var _allCustodyCharges=[];
+async function _fetchCustodyRows(){
+  var snap=await db.collection('custody_expenses_db').doc('state').get();
+  if(!snap||!snap.exists) return [];
+  var ST={}; try{ST=JSON.parse((snap.data()||{}).payload||'{}');}catch(_){ST={};}
+  return ((ST.accounts&&ST.accounts['3000']&&ST.accounts['3000'].rows)||[]).filter(function(r){return r&&r.empCharge&&r.empCharge.id!=null;});
+}
+async function syncCustodyCharges(manual){
+  var rows;
+  try{ rows=await _fetchCustodyRows(); }catch(e){ if(manual)tk('تعذّر الوصول لبيانات العهد','var(--err)'); return 0; }
+  _allCustodyCharges=rows;
+  _empChargesCache={}; rows.forEach(function(r){ var eid=r.empCharge.id; if(!_empChargesCache[eid])_empChargesCache[eid]={}; _empChargesCache[eid][r.id]=r; });
+  var handled={}; (typeof disc!=='undefined'?disc:[]).forEach(function(d){ if(d&&d.srcCharge)handled[d.srcCharge]=true; });
+  var created=0;
+  rows.forEach(function(r){
+    if((r.empCharge.mode==='direct') && !handled[r.id]){
+      var eid=r.empCharge.id; var amt=(+r.amount||0); if(amt<=0)return;
+      var inst=Math.max(1,parseInt(r.empCharge.inst,10)||1);
+      var dt=((r.date||'')+'').slice(0,10)||new Date().toISOString().slice(0,10);
+      var parts=dt.split('-'); var yy=+parts[0], mm=(+parts[1])-1;
+      var per=Math.round(amt/inst); var car=(r.link&&r.link.name)?(' — '+r.link.name):'';
+      for(var k=0;k<inst;k++){ var sm=mm+k; var sy=yy+Math.floor(sm/12); var smm=((sm%12)+12)%12; var pym=sy+'-'+('0'+(smm+1)).slice(-2); var pamt=(k===inst-1)?(amt-per*(inst-1)):per;
+        disc.push({id:Date.now()+Math.floor(Math.random()*1000)+k, eid:eid, type:'traffic', desc:'خصم مباشر من العهد: '+(r.desc||'مصروف')+car+(inst>1?(' (قسط '+(k+1)+'/'+inst+')'):''), amt:pamt, ym:pym, dt:dt, st:'applied', app:true, srcCharge:r.id, direct:true}); }
+      handled[r.id]=true; created++;
+    }
+  });
+  if(created){ try{saveToLocal();}catch(_){} try{renderDisc&&renderDisc();}catch(_){} try{upPay&&upPay();}catch(_){} try{upDash&&upDash();}catch(_){} }
+  updateCustodyBadge();
+  var pg=document.getElementById('pg-custodycharges');
+  if((pg&&pg.classList.contains('active'))||manual){ _renderCCBody(); if(manual)tk('✅ تم التحديث من العهد'+(created?(' — طُبّق '+created+' خصم مباشر'):'')); }
+  return created;
+}
+function updateCustodyBadge(){
+  var handled={}; (typeof disc!=='undefined'?disc:[]).forEach(function(d){ if(d&&d.srcCharge)handled[d.srcCharge]=true; });
+  var pending=_allCustodyCharges.filter(function(r){ return (r.empCharge.mode!=='direct') && !handled[r.id]; }).length;
+  var b=document.getElementById('cc-badge'); if(b){ if(pending>0){b.textContent=pending;b.style.display='';}else{b.style.display='none';} }
+}
+function renderCustodyCharges(){
+  var box=document.getElementById('cc-body'); if(box)box.innerHTML='⏳ جاري التحميل من برنامج العهد…';
+  syncCustodyCharges(false).then(function(){ _renderCCBody(); });
+}
+function _ccEmpName(id){ var e=(typeof bid==='function')?bid(id):null; return e?e.name:('#'+id); }
+function _ccSrc(r){ var c=(r.link&&(r.link.name||r.link.plate))?(' · 🚗 '+_cesc(r.link.name||r.link.plate)):''; return _cesc(r.desc||'مصروف')+c; }
+function _renderCCBody(){
+  var box=document.getElementById('cc-body'); if(!box)return;
+  var rows=_allCustodyCharges||[];
+  if(!rows.length){ box.innerHTML='<div style="color:#8A7A50;padding:10px">لا توجد خصومات محمّلة على الموظفين من برنامج العهد.</div>'; return; }
+  var st={}; (typeof disc!=='undefined'?disc:[]).forEach(function(d){ if(d&&d.srcCharge){ if(d.st==='applied')st[d.srcCharge]='applied'; else if(!st[d.srcCharge])st[d.srcCharge]=d.st; } });
+  var pending=rows.filter(function(r){return r.empCharge.mode!=='direct' && !st[r.id];});
+  var applied=rows.filter(function(r){return st[r.id]==='applied';});
+  var voided=rows.filter(function(r){return st[r.id]==='void';});
+  var cy,cm; try{cy=selY();}catch(_e){cy=new Date().getFullYear();} try{cm=selM();}catch(_e){cm=new Date().getMonth();}
+  var curYM=cy+'-'+('0'+(cm+1)).slice(-2);
+  var h='';
+  h+='<div style="font-weight:800;color:#7A5A00;margin:4px 0 8px">🕒 بانتظار الاعتماد ('+pending.length+')</div>';
+  if(!pending.length) h+='<div style="color:#5a7a4a;font-size:12px;margin-bottom:10px">لا بنود بانتظار الاعتماد ✓</div>';
+  h+=pending.map(function(r){ var amt=(+r.amount||0); var eid=r.empCharge.id;
+    return '<div style="border:1px solid #E3DCC4;border-radius:10px;padding:10px;margin-bottom:8px;background:#FFFDF6">'
+      +'<div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap"><b style="color:#06240c">'+_cesc(_ccEmpName(eid))+'</b><span style="color:#8A7A50;font-size:12px">'+_ccSrc(r)+' · '+_cesc(r.date||'')+' · '+fmt(amt)+' ر.س</span></div>'
+      +'<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:flex-end;margin-top:8px">'
+        +'<div><div style="font-size:11px;color:#8A7A50">المبلغ</div><input id="chg-amt-'+r.id+'" type="number" value="'+amt+'" style="width:100px;padding:5px;border:1px solid #E3DCC4;border-radius:7px"></div>'
+        +'<div><div style="font-size:11px;color:#8A7A50">الأقساط</div><input id="chg-inst-'+r.id+'" type="number" min="1" value="'+(Math.max(1,parseInt(r.empCharge.inst,10)||1))+'" style="width:64px;padding:5px;border:1px solid #E3DCC4;border-radius:7px"></div>'
+        +'<div><div style="font-size:11px;color:#8A7A50">شهر البدء</div><input id="chg-ym-'+r.id+'" type="month" value="'+(((r.date||'')+'').slice(0,7)||curYM)+'" style="padding:5px;border:1px solid #E3DCC4;border-radius:7px"></div>'
+        +'<button onclick="applyEmpCharge('+eid+',\''+r.id+'\')" style="background:#06240c;color:#f0d080;border:0;border-radius:8px;padding:8px 14px;font-weight:700;cursor:pointer">✅ اعتماد</button>'
+        +'<button onclick="ignoreEmpCharge('+eid+',\''+r.id+'\')" style="background:#EDEAD9;color:#8A7A50;border:0;border-radius:8px;padding:8px 12px;cursor:pointer">تجاهل</button>'
+      +'</div></div>';
+  }).join('');
+  h+='<div style="font-weight:800;color:#06240c;margin:14px 0 8px">✅ مُطبّقة ومخصومة ('+applied.length+')</div>';
+  h+=(applied.length?applied.map(function(r){ var eid=r.empCharge.id; var dsum=(typeof disc!=='undefined'?disc:[]).filter(function(d){return d.srcCharge===r.id&&d.st==='applied';}).reduce(function(s,d){return s+(+d.amt||0);},0); var modeTag=(r.empCharge.mode==='direct')?'⚡ مباشر':'🕒 معتمد';
+    return '<div style="display:flex;justify-content:space-between;gap:8px;font-size:12px;color:#06240c;padding:6px 0;border-bottom:1px dashed #eee"><span>'+_cesc(_ccEmpName(eid))+' · '+_ccSrc(r)+' · '+fmt(dsum)+' ر.س <span style="color:#8A7A50">('+modeTag+')</span></span><span><button onclick="rejectCharge('+eid+',\''+r.id+'\')" style="background:none;border:0;color:#b00020;cursor:pointer;font-size:11px;text-decoration:underline">إلغاء الخصم</button></span></div>';
+  }).join(''):'<div style="color:#8A7A50;font-size:12px">—</div>');
+  if(voided.length){ h+='<div style="font-weight:800;color:#8A7A50;margin:14px 0 8px">🚫 ملغاة/متجاهَلة ('+voided.length+')</div>';
+    h+=voided.map(function(r){ var eid=r.empCharge.id; return '<div style="display:flex;justify-content:space-between;gap:8px;font-size:12px;color:#8A7A50;padding:6px 0;border-bottom:1px dashed #eee"><span>'+_cesc(_ccEmpName(eid))+' · '+_ccSrc(r)+' · '+fmt(r.amount)+' ر.س</span><span><button onclick="restoreCharge('+eid+',\''+r.id+'\')" style="background:none;border:0;color:#185FA5;cursor:pointer;font-size:11px;text-decoration:underline">استرجاع</button></span></div>'; }).join('');
+  }
+  box.innerHTML=h;
+}
+function rejectCharge(eid,rowId){
+  if(!confirm('إلغاء هذا الخصم؟ سيتوقّف خصمه من الراتب، ويمكن استرجاعه لاحقاً.'))return;
+  disc=disc.filter(function(d){return d.srcCharge!==rowId;});
+  disc.push({id:Date.now(), eid:eid, type:'void', desc:'إلغاء خصم من العهد', amt:0, ym:'', dt:new Date().toISOString().slice(0,10), st:'void', srcCharge:rowId});
+  saveToLocal(); _afterChargeChange(eid);
+}
+function restoreCharge(eid,rowId){
+  if(!confirm('استرجاع هذا البند؟ إن كان مباشراً يُعاد خصمه تلقائياً، وإلا يعود بانتظار الاعتماد.'))return;
+  disc=disc.filter(function(d){return d.srcCharge!==rowId;});
+  saveToLocal(); syncCustodyCharges(false).then(function(){ _afterChargeChange(eid); });
+}
+function _afterChargeChange(eid){ try{loadEmpCharges&&loadEmpCharges(eid);}catch(_){} try{renderDisc&&renderDisc();}catch(_){} try{upPay&&upPay();}catch(_){} try{upDash&&upDash();}catch(_){} try{updateCustodyBadge&&updateCustodyBadge();}catch(_){} try{var _p=document.getElementById('pg-custodycharges'); if(_p&&_p.classList.contains('active'))_renderCCBody();}catch(_){} }
 
 
 async function loadEmpFinance(id){
@@ -3645,7 +3743,7 @@ function saveToLocal(){
 
 function loadFromLocal(){
   // Try cloud first (async), then localStorage
-  loadFromCloud().then(ok => { try{ensureStaffV1();}catch(e){} try{ensureHireFromReturnV1();}catch(e){} try{_migratePenaltiesV1();}catch(e){} if (ok) { render && render(); refreshUI && refreshUI(); renderAll && renderAll(); } if(typeof renderProfiles==='function')renderProfiles(); });
+  loadFromCloud().then(ok => { try{ensureStaffV1();}catch(e){} try{ensureHireFromReturnV1();}catch(e){} try{_migratePenaltiesV1();}catch(e){} if (ok) { render && render(); refreshUI && refreshUI(); renderAll && renderAll(); } if(typeof renderProfiles==='function')renderProfiles(); try{syncCustodyCharges(false);}catch(e){} });
   try{
     const raw=localStorage.getItem(STORAGE_KEY);
     if(!raw)return false;
