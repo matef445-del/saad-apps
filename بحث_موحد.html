@@ -1,0 +1,344 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<title>البحث الموحّد — المكتب الإداري للشيخ سعد</title>
+<style>
+  :root{--green:#06240c;--green2:#0b3d2e;--panel:#11331c;--line:#1d4a2c;--gold:#d8b441;--gold2:#e9c46a;
+    --ink:#f3ead0;--muted:#9db3a3;--chipbg:#0b2a12;--card:#0e2c15;--bad:#c0532f;--ok:#5bbd7a}
+  *{box-sizing:border-box}
+  html,body{margin:0;background:var(--green);color:var(--ink);
+    font-family:"Cairo","Segoe UI","Noto Kufi Arabic",system-ui,sans-serif;font-size:16px;-webkit-text-size-adjust:100%}
+  .top{position:sticky;top:0;z-index:50;background:linear-gradient(180deg,#06240c,#06240cf0);
+    padding:14px 14px 10px;border-bottom:1px solid var(--line);backdrop-filter:blur(6px)}
+  .brand{display:flex;align-items:center;gap:10px;margin-bottom:10px}
+  .brand .dot{width:34px;height:34px;border-radius:50%;background:radial-gradient(circle at 40% 35%,var(--gold2),var(--gold));
+    display:flex;align-items:center;justify-content:center;font-size:18px;flex:0 0 auto}
+  .brand h1{font-size:17px;margin:0;font-weight:800}
+  .brand .sub{font-size:12px;color:var(--muted)}
+  .searchrow{display:flex;gap:8px}
+  #q{flex:1;padding:13px 14px;border-radius:12px;border:1px solid var(--line);background:#06240c;color:var(--ink);
+    font-family:inherit;font-size:16px;text-align:right;outline:none}
+  #q:focus{border-color:var(--gold)}
+  #clearBtn{padding:0 14px;border:1px solid var(--line);border-radius:12px;background:var(--panel);color:var(--muted);font-family:inherit;font-weight:700;cursor:pointer}
+  .chips{display:flex;gap:7px;overflow-x:auto;padding:10px 0 2px;scrollbar-width:thin}
+  .chip{white-space:nowrap;padding:6px 12px;border-radius:999px;border:1px solid var(--line);background:var(--chipbg);
+    color:var(--muted);font-size:13px;font-weight:700;cursor:pointer;display:inline-flex;gap:6px;align-items:center}
+  .chip.on{background:var(--gold);color:var(--green);border-color:var(--gold)}
+  .chip .c{font-size:12px;opacity:.85}
+  .wrap{max-width:860px;margin:0 auto;padding:12px 14px 90px}
+  .status{color:var(--muted);font-size:14px;padding:10px 2px;text-align:center}
+  .status.big{font-size:16px;padding:40px 10px}
+  .rescount{color:var(--muted);font-size:13px;margin:6px 2px 2px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px 15px;margin:10px 0;box-shadow:0 2px 8px rgba(0,0,0,.25)}
+  .card .ch{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px}
+  .pchip{font-size:12px;font-weight:800;padding:3px 10px;border-radius:999px;background:var(--panel);border:1px solid var(--line);color:var(--gold2)}
+  .ttl{font-size:17px;font-weight:800;color:#fff}
+  .fields{display:grid;grid-template-columns:1fr 1fr;gap:6px 14px;margin:6px 0 10px}
+  @media(max-width:560px){.fields{grid-template-columns:1fr}}
+  .f{font-size:14px;line-height:1.6;border-bottom:1px dashed #1d4a2c33;padding:2px 0;word-break:break-word}
+  .f .k{color:var(--muted);margin-left:6px}
+  .f .v{color:var(--ink);font-weight:600}
+  .f.full{grid-column:1/-1}
+  .att{display:inline-block;font-size:12px;color:var(--gold2);background:#0b2a12;border:1px solid var(--line);border-radius:7px;padding:2px 8px;margin:2px 4px 0 0}
+  .openbtn{display:inline-flex;align-items:center;gap:6px;padding:9px 14px;border:1px solid var(--gold);border-radius:10px;
+    background:rgba(216,180,65,.12);color:var(--gold2);font-weight:800;font-size:13px;text-decoration:none;cursor:pointer}
+  .hl{background:rgba(216,180,65,.33);border-radius:3px;padding:0 1px}
+  mark{background:rgba(216,180,65,.33);color:inherit;border-radius:3px}
+  .err{color:var(--bad);font-size:13px}
+  /* auth gate */
+  #authGate{position:fixed;inset:0;z-index:1000000;display:none;align-items:center;justify-content:center;
+    background:radial-gradient(1200px 600px at 50% -10%,#06240c 0%,#06240c 55%);direction:rtl}
+  #authGate .box{width:min(92vw,380px);background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:30px 24px;text-align:center;box-shadow:0 22px 60px rgba(0,0,0,.5)}
+  #authGate h2{color:var(--ink);margin:6px 0 2px;font-size:18px;font-weight:800}
+  #authGate .sub{color:var(--muted);font-size:13px;margin-bottom:20px}
+  #authGate input{width:100%;padding:12px;margin-bottom:10px;border-radius:10px;border:1px solid var(--line);background:#06240c;color:var(--ink);font-family:inherit;font-size:14px;text-align:right;outline:none}
+  #authGate button{width:100%;padding:13px;border:none;border-radius:10px;background:linear-gradient(180deg,#d8b441,#b8921a);color:var(--green);font-weight:800;font-family:inherit;font-size:15px;cursor:pointer}
+  #authMsg{color:var(--bad);font-size:13px;min-height:18px;margin-top:12px}
+  #authLogoutBtn{display:none;position:fixed;top:10px;left:10px;z-index:99998;padding:6px 12px;border:1px solid var(--line);border-radius:9px;background:rgba(10,32,16,.85);color:var(--muted);font-family:inherit;font-weight:700;font-size:12px;cursor:pointer}
+</style>
+</head>
+<body>
+
+<!-- ====== شاشة الدخول (نفس مصادقة البرامج) ====== -->
+<div id="authGate">
+  <div class="box">
+    <div style="width:54px;height:54px;border-radius:50%;margin:0 auto 10px;background:radial-gradient(circle at 40% 35%,var(--gold2),var(--gold));display:flex;align-items:center;justify-content:center;font-size:26px">🔎</div>
+    <h2>البحث الموحّد</h2>
+    <div class="sub">تسجيل الدخول للمتابعة</div>
+    <input id="authEmail" type="email" placeholder="البريد الإلكتروني" autocomplete="username">
+    <input id="authPass" type="password" placeholder="كلمة المرور" autocomplete="current-password">
+    <button id="authBtn">دخول</button>
+    <div id="authMsg"></div>
+  </div>
+</div>
+<button id="authLogoutBtn" title="تسجيل الخروج">خروج</button>
+
+<div class="top">
+  <div class="brand">
+    <div class="dot">🔎</div>
+    <div>
+      <h1>البحث الموحّد</h1>
+      <div class="sub">ابحث في كل برامج المكتب دفعةً واحدة</div>
+    </div>
+  </div>
+  <div class="searchrow">
+    <input id="q" type="search" placeholder="اكتب اسمًا، رقم صك، لوحة سيارة، موظفًا، رقم عقار…" autocomplete="off">
+    <button id="clearBtn">مسح</button>
+  </div>
+  <div class="chips" id="chips"></div>
+</div>
+
+<div class="wrap">
+  <div id="rescount" class="rescount" style="display:none"></div>
+  <div id="status" class="status big">…جارٍ التحضير</div>
+  <div id="results"></div>
+</div>
+
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-auth-compat.js"></script>
+<script>
+/* ================= إعداد Firebase + المصادقة ================= */
+var _CFG={apiKey:"AIzaSyBnbzqr2VL-oa9fENHF53thIXrdzDzqEaA",authDomain:"my-apps-4544f.firebaseapp.com",projectId:"my-apps-4544f",storageBucket:"my-apps-4544f.appspot.com",messagingSenderId:"956890008527",appId:"1:956890008527:web:c862fe7f1da7b62f62e0ba"};
+try{ if(window.firebase && !firebase.apps.length) firebase.initializeApp(_CFG); }catch(e){}
+
+/* ================= تعريف البرامج ومساراتها ================= */
+var BASE = location.pathname.replace(/[^/]*$/,'');
+var SOURCES = [
+  {key:'prop', label:'الأملاك العقارية', icon:'🏠', coll:'property_registry_db', doc:'main', app:'سجل_أملاك_الشيخ_سعد_العقارية__PRO_محدثة.html'},
+  {key:'cars', label:'السيارات',        icon:'🚗', coll:'cars_db',             doc:'main', app:'سيارات_الشيخ_سعد.html'},
+  {key:'bank', label:'الحساب البنكي',   icon:'🏦', coll:'bank_analytics_db',    doc:'main', app:'bank_analytics_saad_alawdah.html'},
+  {key:'corr', label:'المراسلات',       icon:'✉️', coll:'correspondence_db',    doc:'main', app:'correspondence_saad_alawdah.html'},
+  {key:'cust', label:'العهدة',          icon:'💼', coll:'custody_expenses_db',  doc:'state',app:'custody_expenses_saad_alawdah.html'},
+  {key:'pay',  label:'الرواتب والموظفون',icon:'💵', coll:'saad_apps',           doc:'payroll_data', app:'payroll_hr_saad_alawdah_v2.html'},
+  {key:'debt', label:'المديونيات',      icon:'📒', collection:'debtors_db',     app:'debtors_saad_alawdah.html'},
+  {key:'rent', label:'الإيجارات',       icon:'🔑', coll:'rentals_db',           doc:'main', app:'rental_management.html'},
+  {key:'found',label:'المؤسسة',         icon:'🏢', coll:'saad_apps',            doc:'mouassasa_data', app:'مؤسسة_سعد_آل_عوضة.html'}
+];
+
+/* ================= أدوات ================= */
+function norm(s){ return (s==null?'':(''+s))
+  .replace(/[ً-ْٰ]/g,'')      // تشكيل
+  .replace(/ـ/g,'')                       // تطويل
+  .replace(/[أإآٱ]/g,'ا').replace(/ى/g,'ي').replace(/ؤ/g,'و').replace(/ئ/g,'ي').replace(/ة/g,'ه')
+  .replace(/\s+/g,' ').trim().toLowerCase(); }
+
+var SKIP_KEYS = /^(deedfile|pagefile|img|image|images|logo|src|canvas|photo|photos|attachment|attachments|base64|file|files|events|cal|updatedat|updated|createdat|dompurify|icon|thumb|thumbnail|qr|barcode|sig|signature)$/i;
+var LABELS = {
+  id:'المعرّف', no:'الرقم', deedNo:'رقم الصك', realtyNo:'رقم العقار', oldRealtyNo:'رقم العقار السابق',
+  propType:'نوع العقار', usage:'الاستخدام', address:'العنوان', plan:'المخطط', prevDeed:'الصك السابق',
+  prevDeedDate:'تاريخ الصك السابق', regDate:'تاريخ التسجيل', registrar:'كاتب العدل', propState:'حالة العقار',
+  title:'العنوان', name:'الاسم', phone:'الجوال', mobile:'الجوال', plate:'اللوحة', brand:'الماركة', model:'الطراز',
+  year:'سنة الصنع', color:'اللون', serial:'الرقم التسلسلي', vin:'رقم الهيكل', weight:'الوزن', reg:'التسجيل',
+  ins_co:'شركة التأمين', ins_status:'حالة التأمين', ins_exp:'انتهاء التأمين', license_exp:'انتهاء الرخصة',
+  inspection_exp:'انتهاء الفحص', status:'الحالة', balance:'الرصيد', rem:'المتبقي', note:'ملاحظة', notes:'ملاحظات',
+  subject:'الموضوع', date:'التاريخ', amount:'المبلغ', category:'التصنيف', cat:'التصنيف', desc:'البيان', bayan:'البيان',
+  bno:'رقم', number:'الرقم', city:'المدينة', district:'الحي', area:'المساحة', price:'السعر', owner:'المالك',
+  instrument:'الأداة', collateral:'الضمان', rent:'الإيجار', contract:'العقد', propId:'رقم العقار', salary:'الراتب',
+  job:'الوظيفة', emp:'الموظف', party:'الطرف', ref:'المرجع', kind:'النوع', type:'النوع', total:'الإجمالي'
+};
+function labelFor(k){ return LABELS[k] || LABELS[k.toLowerCase()] || k; }
+function isPrimitive(v){ return v==null || typeof v==='string' || typeof v==='number' || typeof v==='boolean'; }
+function fmt(v){ if(typeof v==='number'){ return v.toLocaleString('en-US'); } return ''+v; }
+
+/* استخراج السجلات بشكل عام من أي مستند */
+function extractRecords(data){
+  var recs=[];
+  if(data==null) return recs;
+  // نمط payload JSON
+  if(typeof data.payload==='string'){ try{ data=JSON.parse(data.payload); }catch(e){} }
+  var seen=0, MAX=6000;
+  var NONREC=/^(cal|calendar|log|logs|history|audit|versions|backups|undo|redo|_meta|meta)$/i;
+  function walk(node, depth, key){
+    if(seen>MAX || depth>7 || node==null) return;
+    if(key && (SKIP_KEYS.test(key) || NONREC.test(key))) return; // تجاوز المرفقات الضخمة والتقويم/السجلات
+    if(Array.isArray(node)){
+      // مصفوفة كائنات = سجلات
+      var objs = node.filter(function(x){return x && typeof x==='object' && !Array.isArray(x);});
+      if(objs.length){ objs.forEach(function(o){ if(seen<MAX){ recs.push(o); seen++; } }); }
+      // قد تحوي عناصرها مصفوفات داخلية أيضاً
+      node.forEach(function(x){ if(x && typeof x==='object') walk(x, depth+1, null); });
+      return;
+    }
+    if(typeof node==='object'){
+      for(var k in node){ if(Object.prototype.hasOwnProperty.call(node,k)){ var v=node[k];
+        if(v && typeof v==='object') walk(v, depth+1, k);
+      } }
+    }
+  }
+  walk(data,0,null);
+  return recs;
+}
+
+/* نص البحث لكل سجل (يتجاهل الحقول الضخمة/المرفقات) */
+function recordText(rec){
+  var parts=[];
+  (function dig(o,depth){ if(o==null||depth>3) return;
+    if(Array.isArray(o)){ o.forEach(function(x){ if(isPrimitive(x)){ if((''+x).length<=120) parts.push(''+x);} else dig(x,depth+1); }); return; }
+    if(typeof o==='object'){ for(var k in o){ if(!Object.prototype.hasOwnProperty.call(o,k))continue; if(SKIP_KEYS.test(k))continue; var v=o[k];
+      if(isPrimitive(v)){ var s=(v==null?'':''+v); if(s.length<=120) parts.push(s); }
+      else dig(v,depth+1); } }
+  })(rec,0);
+  return norm(parts.join(' \u0001 '));
+}
+
+/* عنوان السجل: أول حقل تعريفي متاح */
+var TITLE_KEYS=['name','title','owner','subject','deedNo','realtyNo','plate','id','no','number','emp','party'];
+function recordTitle(rec){
+  for(var i=0;i<TITLE_KEYS.length;i++){ var k=TITLE_KEYS[i]; if(rec[k]!=null && (''+rec[k]).trim()!=='' ) return ''+rec[k]; }
+  for(var k in rec){ if(isPrimitive(rec[k]) && (''+rec[k]).trim()!==''){ var s=''+rec[k]; if(s.length<=60) return s; } }
+  return 'سجل';
+}
+
+/* ================= الفهرس ================= */
+var INDEX=[];       // {src, rec, title, text}
+var LOADED=false;
+var activeFilter='all';
+
+function db(){ return firebase.firestore(); }
+
+async function loadAll(onProgress){
+  INDEX=[];
+  for(var i=0;i<SOURCES.length;i++){
+    var s=SOURCES[i];
+    if(onProgress) onProgress(s, i);
+    try{
+      var records=[];
+      if(s.collection){
+        var snap=await db().collection(s.collection).get();
+        snap.forEach(function(d){ var o=d.data()||{}; o.id=o.id||d.id; records.push(o); });
+      } else {
+        var doc=await db().collection(s.coll).doc(s.doc).get();
+        if(doc.exists){ records = extractRecords(doc.data()); }
+      }
+      for(var j=0;j<records.length;j++){
+        var rec=records[j];
+        if(!rec || typeof rec!=='object') continue;
+        INDEX.push({src:s, rec:rec, title:recordTitle(rec), text:recordText(rec)});
+      }
+    }catch(e){ /* تجاوز البرنامج المتعذّر */ console.warn('load fail',s.key,e&&e.message); }
+  }
+  LOADED=true;
+  return INDEX;
+}
+
+/* ================= البحث والعرض ================= */
+function tokens(q){ return norm(q).split(' ').filter(function(t){return t.length>=1;}); }
+function matchRec(item, toks){ for(var i=0;i<toks.length;i++){ if(item.text.indexOf(toks[i])<0) return false; } return true; }
+
+function escapeHtml(s){ return (''+s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];}); }
+function highlight(s, toks){ var out=escapeHtml(s); /* تمييز بسيط على النص المطبّع صعب؛ نكتفي بالعرض */ return out; }
+
+function renderRecordCard(item, toks){
+  var s=item.src, rec=item.rec;
+  var fieldsHtml='', atts=[];
+  for(var k in rec){ if(!Object.prototype.hasOwnProperty.call(rec,k)) continue;
+    var v=rec[k];
+    if(SKIP_KEYS.test(k)){ if(v!=null && v!=='' ) atts.push(labelFor(k)); continue; }
+    if(isPrimitive(v)){
+      var sv=(v==null?'':''+v); if(sv.trim()==='') continue;
+      if(sv.length>200){ atts.push(labelFor(k)); continue; }
+      var full = sv.length>40 ? ' full':'';
+      fieldsHtml += '<div class="f'+full+'"><span class="k">'+escapeHtml(labelFor(k))+':</span><span class="v">'+escapeHtml(sv)+'</span></div>';
+    } else if(Array.isArray(v) && v.length){ fieldsHtml += '<div class="f full"><span class="k">'+escapeHtml(labelFor(k))+':</span><span class="v">'+v.length+' عنصر</span></div>'; }
+  }
+  var attHtml = atts.length ? '<div>'+atts.map(function(a){return '<span class="att">📎 '+escapeHtml(a)+'</span>';}).join('')+'</div>' : '';
+  return '<div class="card">'
+    + '<div class="ch"><span class="pchip">'+s.icon+' '+escapeHtml(s.label)+'</span><span class="ttl">'+escapeHtml(item.title)+'</span></div>'
+    + '<div class="fields">'+fieldsHtml+'</div>'
+    + attHtml
+    + '<div style="margin-top:10px"><a class="openbtn" href="'+escapeHtml(BASE+encodeURIComponent(s.app))+'" target="_blank" rel="noopener">↗ افتح في '+escapeHtml(s.label)+'</a></div>'
+    + '</div>';
+}
+
+function runSearch(){
+  var q=document.getElementById('q').value;
+  var toks=tokens(q);
+  var results=document.getElementById('results');
+  var rescount=document.getElementById('rescount');
+  var status=document.getElementById('status');
+  if(!LOADED){ return; }
+  if(toks.length===0){ results.innerHTML=''; rescount.style.display='none'; status.className='status'; status.style.display='block'; status.textContent='اكتب كلمة للبحث في '+INDEX.length.toLocaleString('en-US')+' سجلًا من كل البرامج.'; renderChips({}); return; }
+  var matched=INDEX.filter(function(it){return matchRec(it,toks);});
+  // عدّ لكل برنامج
+  var counts={}; matched.forEach(function(it){ counts[it.src.key]=(counts[it.src.key]||0)+1; });
+  renderChips(counts, matched.length);
+  var shown = (activeFilter==='all') ? matched : matched.filter(function(it){return it.src.key===activeFilter;});
+  status.style.display='none';
+  if(shown.length===0){ rescount.style.display='none'; results.innerHTML='<div class="status big">لا نتائج لـ «'+escapeHtml(q)+'»'+(activeFilter!=='all'?' في هذا البرنامج':'')+'.</div>'; return; }
+  rescount.style.display='block';
+  rescount.textContent='عدد النتائج: '+shown.length.toLocaleString('en-US')+(matched.length>shown.length?(' من أصل '+matched.length.toLocaleString('en-US')):'');
+  var LIMIT=400; var slice=shown.slice(0,LIMIT);
+  results.innerHTML = slice.map(function(it){return renderRecordCard(it,toks);}).join('') + (shown.length>LIMIT?'<div class="status">عُرضت أول '+LIMIT+' نتيجة — ضيّق البحث لمزيد من الدقة.</div>':'');
+}
+
+function renderChips(counts, total){
+  var chips=document.getElementById('chips');
+  var html='';
+  var all = (typeof total==='number')?total:'';
+  html += '<span class="chip '+(activeFilter==='all'?'on':'')+'" data-k="all">الكل'+(all!==''?' <span class="c">('+all+')</span>':'')+'</span>';
+  SOURCES.forEach(function(s){ var c=counts[s.key]; if(c){ html += '<span class="chip '+(activeFilter===s.key?'on':'')+'" data-k="'+s.key+'">'+s.icon+' '+s.label+' <span class="c">('+c+')</span></span>'; } });
+  chips.innerHTML=html;
+  Array.prototype.forEach.call(chips.querySelectorAll('.chip'),function(el){ el.addEventListener('click',function(){ activeFilter=el.getAttribute('data-k'); runSearch(); }); });
+}
+
+/* ================= الإقلاع بعد المصادقة ================= */
+var _booted=false;
+async function boot(){
+  if(_booted) return; _booted=true;
+  var status=document.getElementById('status');
+  status.textContent='…جارٍ تحميل بيانات البرامج';
+  await loadAll(function(s){ status.textContent='…تحميل: '+s.icon+' '+s.label; });
+  status.className='status';
+  status.textContent='جاهز — ابحث في '+INDEX.length.toLocaleString('en-US')+' سجلًا من كل البرامج.';
+  renderChips({});
+  var q=document.getElementById('q');
+  try{ var pq=new URLSearchParams(location.search).get('q'); if(pq){ q.value=pq; runSearch(); } }catch(e){}
+  q.focus();
+}
+
+/* البحث التفاعلي */
+(function(){
+  var q=document.getElementById('q'), t=null;
+  q.addEventListener('input',function(){ clearTimeout(t); t=setTimeout(runSearch,160); });
+  document.getElementById('clearBtn').addEventListener('click',function(){ q.value=''; activeFilter='all'; runSearch(); q.focus(); });
+})();
+
+/* ================= بوّابة الدخول (نفس البرامج) ================= */
+(function(){
+  if(!window.firebase || !firebase.auth){ document.getElementById('status').innerHTML='<span class="err">تعذّر تحميل مكتبة فايربيس (تحقق من الاتصال).</span>'; return; }
+  var _auth=firebase.auth();
+  try{ _auth.setPersistence(firebase.auth.Auth.Persistence.LOCAL); }catch(e){}
+  var gate=document.getElementById('authGate'), logoutBtn=document.getElementById('authLogoutBtn');
+  function showGate(){ gate.style.display='flex'; logoutBtn.style.display='none'; document.getElementById('status').style.display='none'; }
+  function hideGate(){ gate.style.display='none'; logoutBtn.style.display='block'; document.getElementById('status').style.display='block'; }
+  _auth.onAuthStateChanged(function(user){ if(user){ hideGate(); boot(); } else { showGate(); } });
+  function doLogin(){
+    var em=(document.getElementById('authEmail').value||'').trim();
+    var pw=document.getElementById('authPass').value||'';
+    var msg=document.getElementById('authMsg'), btn=document.getElementById('authBtn');
+    if(!em||!pw){ msg.textContent='أدخل البريد وكلمة المرور'; return; }
+    msg.textContent=''; btn.disabled=true; btn.textContent='جارٍ الدخول…';
+    _auth.signInWithEmailAndPassword(em,pw).catch(function(err){
+      var code=err&&err.code?err.code:''; var m='تعذّر تسجيل الدخول';
+      if(code==='auth/wrong-password'||code==='auth/invalid-credential'||code==='auth/user-not-found') m='البريد أو كلمة المرور غير صحيحة';
+      else if(code==='auth/invalid-email') m='صيغة البريد غير صحيحة';
+      else if(code==='auth/too-many-requests') m='محاولات كثيرة، حاول لاحقاً';
+      else if(code==='auth/network-request-failed') m='تعذّر الاتصال بالشبكة';
+      msg.textContent=m;
+    }).finally(function(){ btn.disabled=false; btn.textContent='دخول'; });
+  }
+  document.getElementById('authBtn').addEventListener('click',doLogin);
+  document.getElementById('authPass').addEventListener('keydown',function(e){ if(e.key==='Enter') doLogin(); });
+  logoutBtn.addEventListener('click',function(){ _auth.signOut(); location.reload(); });
+})();
+
+/* واجهة اختبار داخلية (للتطوير فقط) */
+window.__TEST__={norm:norm, extractRecords:extractRecords, recordText:recordText, recordTitle:recordTitle,
+  inject:function(arr){ INDEX=arr.map(function(x){ return {src:x.src||SOURCES[0], rec:x.rec, title:recordTitle(x.rec), text:recordText(x.rec)}; }); LOADED=true; },
+  search:function(q){ document.getElementById('q').value=q; runSearch(); return document.querySelectorAll('.card').length; } };
+</script>
+</body>
+</html>
