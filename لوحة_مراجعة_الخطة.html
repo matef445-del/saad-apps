@@ -1,0 +1,370 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>لوحة مراجعة الخطة — المشرف</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&family=IBM+Plex+Sans+Arabic:wght@400;500;600&display=swap">
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-auth-compat.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<style>
+:root{
+  --bg:#FAF7F1; --surface:#FFFFFF; --sunk:#F3F0E8; --ink:#17150F; --muted:#6B6352;
+  --gold:#9E7415; --on-gold:#FFFFFF; --gold-soft:#F3EAD3; --line:#E2D9C6; --line2:#CFC4AC;
+  --red:#8A2426; --red-soft:#FBF0F0; --green:#2F5C3F; --green-soft:#EBF2ED;
+  --blue:#2B4C6F; --blue-soft:#ECF1F6;
+  --display:"Cairo",system-ui,sans-serif; --body:"IBM Plex Sans Arabic",system-ui,sans-serif;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#141310; --surface:#1E1C17; --sunk:#1A1813; --ink:#F2EDE3; --muted:#A79E8B;
+  --gold:#D9A94A; --on-gold:#17150F; --gold-soft:#2C2416; --line:#332F26; --line2:#474234;
+  --red:#E69696; --red-soft:#2E1C1C; --green:#8FCBA5; --green-soft:#17281D;
+  --blue:#9EC2E3; --blue-soft:#17222E; color-scheme:dark;
+}}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--ink);font-family:var(--body);direction:rtl;margin:0;font-size:15px;line-height:1.7;-webkit-text-size-adjust:100%}
+h1,h2,h3{font-family:var(--display);font-weight:700;margin:0;line-height:1.35}
+a{color:var(--gold)}
+.bar{position:sticky;top:0;z-index:9;background:var(--surface);border-bottom:1px solid var(--line)}
+.bar-in{max-width:1100px;margin:0 auto;padding:.6rem 16px .55rem;display:flex;align-items:center;gap:.6rem;flex-wrap:wrap}
+.bar-in h1{font-size:16px}
+.bar-in .sub{font-size:11.5px;color:var(--muted)}
+.bar-in .sp{margin-inline-start:auto}
+.tabs{display:flex;gap:6px;overflow-x:auto;max-width:1100px;margin:0 auto;padding:.4rem 16px;border-bottom:1px solid var(--line)}
+.tab{flex:0 0 auto;font-family:var(--display);font-size:13.5px;font-weight:600;border:1px solid var(--line);background:transparent;color:var(--muted);border-radius:999px;padding:.34rem .95rem;cursor:pointer;white-space:nowrap}
+.tab[aria-current="true"]{background:var(--gold);border-color:var(--gold);color:var(--on-gold)}
+.wrap{max-width:1100px;margin:0 auto;padding:1.3rem 16px 3.5rem}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:1.1rem;margin-bottom:1rem}
+.card h2{font-size:17px;margin-bottom:.3rem}
+.card .hint{font-size:12.5px;color:var(--muted);margin-bottom:.9rem}
+.grid2{display:grid;gap:.7rem;grid-template-columns:1fr 1fr}
+@media (max-width:640px){.grid2{grid-template-columns:1fr}}
+label{display:block;font-size:12.5px;color:var(--muted);margin-bottom:.25rem;font-weight:500}
+input,select,textarea{width:100%;font-family:inherit;font-size:14px;background:var(--sunk);color:var(--ink);border:1px solid var(--line);border-radius:9px;padding:.55rem .7rem;outline:none}
+input:focus,select:focus,textarea:focus{border-color:var(--gold)}
+.ltr{direction:ltr;text-align:left}
+.btn{font-family:var(--display);font-weight:600;font-size:14px;border:1px solid var(--gold);background:var(--gold);color:var(--on-gold);border-radius:9px;padding:.55rem 1.1rem;cursor:pointer}
+.btn:hover{filter:brightness(1.07)}
+.btn:disabled{opacity:.5;cursor:default;filter:none}
+.btn.ghost{background:transparent;color:var(--gold)}
+.btn.sm{font-size:12.5px;padding:.34rem .8rem;border-radius:7px}
+.btn.quiet{background:transparent;color:var(--muted);border-color:var(--line)}
+.btn.danger{background:transparent;color:var(--red);border-color:var(--red)}
+.row{display:flex;gap:.5rem;flex-wrap:wrap;align-items:center}
+table{width:100%;border-collapse:collapse;font-size:13.5px}
+th,td{text-align:right;padding:.5rem .55rem;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-family:var(--display);font-size:12.5px;color:var(--muted);font-weight:600;background:var(--sunk)}
+.tag{display:inline-block;font-family:var(--display);font-size:11px;font-weight:600;border-radius:999px;padding:.08rem .5rem;white-space:nowrap}
+.k1{background:var(--red-soft);color:var(--red)} .k2{background:var(--blue-soft);color:var(--blue)} .k3{background:var(--gold-soft);color:var(--gold)}
+.lnk{direction:ltr;text-align:left;font-size:11.5px;color:var(--muted);word-break:break-all;background:var(--sunk);border:1px solid var(--line);border-radius:7px;padding:.3rem .45rem}
+.stat-row{display:grid;grid-template-columns:repeat(4,1fr);gap:.6rem;margin-bottom:1rem}
+@media (max-width:640px){.stat-row{grid-template-columns:1fr 1fr}}
+.stat{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:.7rem .8rem}
+.stat .v{font-family:var(--display);font-size:22px;font-weight:700}
+.stat .l{font-size:11.5px;color:var(--muted)}
+.msg{font-size:13px;border-radius:8px;padding:.5rem .7rem;margin:.5rem 0}
+.msg.ok{background:var(--green-soft);color:var(--green)} .msg.err{background:var(--red-soft);color:var(--red)}
+.gate{position:fixed;inset:0;background:var(--bg);display:flex;align-items:center;justify-content:center;z-index:50;padding:16px}
+.gate .box{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:1.6rem;max-width:360px;width:100%;text-align:center}
+.gate .lock{font-size:30px}
+.fb{position:fixed;inset-inline-end:16px;bottom:16px;background:var(--ink);color:var(--bg);font-size:13px;border-radius:10px;padding:.6rem .9rem;opacity:0;transform:translateY(8px);transition:.2s;z-index:60}
+.fb.show{opacity:1;transform:none}
+.note{border:1px solid var(--line);border-radius:10px;padding:.65rem .75rem;margin-bottom:.55rem;background:var(--surface)}
+.note .top{display:flex;gap:.5rem;align-items:center;flex-wrap:wrap;font-size:12px;color:var(--muted);margin-bottom:.35rem}
+.note .prop{margin-top:.4rem;font-size:13px;background:var(--gold-soft);border-radius:7px;padding:.4rem .55rem}
+.rev{border:1px solid var(--line);border-radius:11px;padding:.7rem .8rem;margin-bottom:.6rem}
+.rev .nm{font-family:var(--display);font-weight:600}
+.muted{color:var(--muted)} .nowrap{white-space:nowrap}
+.hide{display:none!important}
+</style>
+</head>
+<body>
+
+<div class="gate" id="authGate">
+  <div class="box">
+    <div class="lock">🔒</div>
+    <h2 style="margin:.5rem 0 .2rem">لوحة مراجعة الخطة</h2>
+    <div class="muted" style="font-size:13px;margin-bottom:18px">تسجيل دخول المشرف للمتابعة</div>
+    <input id="authEmail" type="email" placeholder="البريد الإلكتروني" autocomplete="username" style="margin-bottom:10px;text-align:right">
+    <input id="authPass" type="password" placeholder="كلمة المرور" autocomplete="current-password" style="margin-bottom:14px;text-align:right">
+    <button class="btn" id="authBtn" style="width:100%">دخول</button>
+    <div id="authMsg" class="muted" style="font-size:12.5px;margin-top:10px;min-height:1em"></div>
+  </div>
+</div>
+
+<div class="bar">
+  <div class="bar-in">
+    <div>
+      <h1>لوحة مراجعة الخطة الاستراتيجية</h1>
+      <div class="sub">المكتب الإداري للشيخ سعد علي آل عوضه · لوحة المشرف</div>
+    </div>
+    <div class="sp"></div>
+    <button class="btn quiet sm" id="refreshBtn">↻ تحديث</button>
+    <button class="btn quiet sm" id="logoutBtn">خروج</button>
+  </div>
+  <div class="tabs" id="tabs">
+    <button class="tab" data-tab="rev" aria-current="true">المراجعون والروابط</button>
+    <button class="tab" data-tab="res">النتائج والملاحظات</button>
+    <button class="tab" data-tab="ses">الجلسة</button>
+  </div>
+</div>
+
+<div class="wrap" id="root"><div class="card"><div class="muted">جارٍ التحميل…</div></div></div>
+<div class="fb" id="fb"></div>
+
+<script>
+var FB_CFG={apiKey:"AIzaSyBnbzqr2VL-oa9fENHF53thIXrdzDzqEaA",authDomain:"my-apps-4544f.firebaseapp.com",projectId:"my-apps-4544f",storageBucket:"my-apps-4544f.appspot.com",messagingSenderId:"956890008527",appId:"1:956890008527:web:c862fe7f1da7b62f62e0ba"};
+var SID="main";
+var DEPTS=["التشغيل والفروع","التسويق وتجربة الضيف","البحث والتطوير","الجودة وسلامة الغذاء","المصنع وسلسلة الإمداد والمشتريات","المالية","الامتياز التجاري","الموارد البشرية والتدريب","التقنية والبيانات","مكتب البرنامج","إدارة التطوير","اللجنة التنفيذية","أخرى"];
+var DEF_KINDS={"1":"جوهرية","2":"نقص بيانات","3":"تحريرية"};
+var AD="٠١٢٣٤٥٦٧٨٩";
+function AR(n){return String(n).replace(/[0-9]/g,function(d){return AD[+d]})}
+function esc(s){var d=document.createElement("div");d.textContent=(s==null?"":String(s));return d.innerHTML}
+function g(id){return document.getElementById(id)}
+
+var DB=null, TAB="rev";
+var SES=null, REVS=[], FB=[], KINDS=DEF_KINDS;
+var fRev="", fDay="", fKind="", loaded=false;
+
+/* ---------- أدوات ---------- */
+function toast(t){var b=g('fb');b.textContent=t;b.classList.add('show');setTimeout(function(){b.classList.remove('show')},1900);}
+function copy(t,m){
+  if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(t).then(function(){toast(m||'تم النسخ ✓')},function(){fb2(t,m)});}
+  else fb2(t,m);
+}
+function fb2(t,m){try{var ta=document.createElement('textarea');ta.value=t;ta.style.position='fixed';ta.style.opacity='0';document.body.appendChild(ta);ta.select();document.execCommand('copy');document.body.removeChild(ta);toast(m||'تم النسخ ✓');}catch(e){prompt('انسخ يدوياً:',t);}}
+function newId(){
+  var a=new Uint8Array(18);(window.crypto||window.msCrypto).getRandomValues(a);
+  var s=btoa(String.fromCharCode.apply(null,a));
+  return s.replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+}
+function baseURL(){return location.href.replace(/[^\/]*(\?.*)?$/,'');}
+function reviewerLink(id){return baseURL()+encodeURI('مراجعة_الخطة.html')+'?t='+id;}
+function inviteText(r){
+  var ttl=(SES&&SES.title)||'الخطة الاستراتيجية', sub=(SES&&SES.subtitle)||'';
+  return 'السلام عليكم ورحمة الله وبركاته\n'+
+   (r.name?('الأستاذ/ '+r.name+(r.dept?(' — إدارة '+r.dept):'')+'\n'):'')+'\n'+
+   'في إطار مراجعة «'+ttl+(sub?(' — '+sub):'')+'» قبل اعتمادها، يسرّنا دعوتكم لمراجعة شرائح الخطة وتسجيل ملاحظاتكم مباشرة عبر الرابط الخاص بكم أدناه.\n\n'+
+   'الرابط خاص بكم ولا يحتاج تسجيل دخول، وتُحفظ ملاحظاتكم فور كتابتها وتصل المنسّق مباشرة. يمكنكم تحديد نوع كل ملاحظة (جوهرية / نقص بيانات / تحريرية) وإرفاق صياغة مقترحة.\n\n'+
+   'الرابط الخاص بكم:\n'+
+   reviewerLink(r.id)+'\n\n'+
+   'شاكرين لكم وقتكم وحرصكم.\nالمكتب الإداري للشيخ سعد علي آل عوضه';
+}
+
+/* ---------- تحميل البيانات ---------- */
+function loadAll(cb){
+  var p1=DB.collection("plan_sessions").doc(SID).get().then(function(d){SES=d.exists?d.data():null;if(SES&&SES.kinds)KINDS=SES.kinds;});
+  var p2=DB.collection("plan_reviewers").where("sid","==",SID).get().then(function(q){REVS=[];q.forEach(function(doc){var o=doc.data();o.id=doc.id;REVS.push(o);});});
+  var p3=DB.collection("plan_feedback").where("sid","==",SID).get().then(function(q){FB=[];q.forEach(function(doc){var o=doc.data();o.id=doc.id;FB.push(o);});});
+  Promise.all([p1,p2,p3]).then(function(){loaded=true;cb&&cb();}).catch(function(e){g('root').innerHTML='<div class="card"><div class="msg err">تعذّر التحميل: '+esc(e.message||e)+'</div></div>';});
+}
+function notesOf(id){return FB.filter(function(x){return x.token===id;});}
+
+/* ---------- عرض ---------- */
+function render(){
+  if(!loaded){return;}
+  Array.prototype.forEach.call(document.querySelectorAll('.tab'),function(t){t.setAttribute('aria-current',t.getAttribute('data-tab')===TAB?'true':'false');});
+  if(TAB==="rev")viewRev();
+  else if(TAB==="res")viewRes();
+  else viewSes();
+}
+
+/* تبويب المراجعين */
+function viewRev(){
+  var opts=DEPTS.map(function(d){return '<option>'+esc(d)+'</option>';}).join("");
+  var h='<div class="card"><h2>إضافة مُراجِع وإنشاء رابط خاص</h2>'+
+    '<div class="hint">لكل مُراجِع رابط فريد لا يحتاج تسجيل دخول. انسخ «نص الدعوة» وأرسله له كما هو.</div>'+
+    '<div class="grid2">'+
+    '<div><label>اسم المُراجِع</label><input id="rvName" placeholder="مثال: محمد عاطف"></div>'+
+    '<div><label>الإدارة</label><select id="rvDept">'+opts+'</select></div>'+
+    '</div><div class="row" style="margin-top:.8rem"><button class="btn" id="rvAdd">+ إضافة وإنشاء الرابط</button></div>'+
+    '<div id="rvMsg"></div></div>';
+
+  h+='<div class="card"><h2>المراجعون ('+AR(REVS.length)+')</h2>';
+  if(!REVS.length){h+='<div class="muted">لا يوجد مراجعون بعد. أضِف أول مُراجِع من الأعلى.</div>';}
+  else{
+    var rows=REVS.slice().sort(function(a,b){return (a.name||'').localeCompare(b.name||'','ar');});
+    h+='<table><thead><tr><th>المُراجِع</th><th>الإدارة</th><th class="nowrap">الملاحظات</th><th>إجراءات</th></tr></thead><tbody>';
+    rows.forEach(function(r){
+      var nc=notesOf(r.id).length;
+      h+='<tr>'+
+        '<td><b>'+esc(r.name||'—')+'</b><div class="lnk" style="margin-top:.3rem">'+esc(reviewerLink(r.id))+'</div></td>'+
+        '<td class="nowrap">'+esc(r.dept||'—')+'</td>'+
+        '<td class="nowrap">'+AR(nc)+'</td>'+
+        '<td class="nowrap"><div class="row">'+
+          '<button class="btn sm" data-clink="'+esc(r.id)+'">نسخ الرابط</button>'+
+          '<button class="btn sm ghost" data-cinv="'+esc(r.id)+'">نسخ نص الدعوة</button>'+
+          '<button class="btn sm danger" data-del="'+esc(r.id)+'" data-nm="'+esc(r.name||'')+'">حذف</button>'+
+        '</div></td>'+
+      '</tr>';
+    });
+    h+='</tbody></table>';
+  }
+  h+='</div>';
+  g('root').innerHTML=h;
+
+  g('rvAdd').onclick=addReviewer;
+  bindRevActions();
+}
+function addReviewer(){
+  var nm=(g('rvName').value||'').trim(), dp=g('rvDept').value||'';
+  var m=g('rvMsg');
+  if(!nm){m.innerHTML='<div class="msg err">أدخل اسم المُراجِع.</div>';return;}
+  var id=newId(), btn=g('rvAdd');btn.disabled=true;btn.textContent='جارٍ الإنشاء…';
+  DB.collection("plan_reviewers").doc(id).set({sid:SID,name:nm,dept:dp,createdAt:new Date().toISOString()}).then(function(){
+    var o={sid:SID,name:nm,dept:dp,id:id};REVS.push(o);
+    btn.disabled=false;btn.textContent='+ إضافة وإنشاء الرابط';
+    viewRev();
+    copy(inviteText(o),'تم إنشاء الرابط ونسخ نص الدعوة ✓');
+  }).catch(function(e){btn.disabled=false;btn.textContent='+ إضافة وإنشاء الرابط';m.innerHTML='<div class="msg err">تعذّر الحفظ: '+esc(e.message||e)+'</div>';});
+}
+function bindRevActions(){
+  Array.prototype.forEach.call(document.querySelectorAll('[data-clink]'),function(b){b.onclick=function(){copy(reviewerLink(b.getAttribute('data-clink')),'تم نسخ الرابط ✓');};});
+  Array.prototype.forEach.call(document.querySelectorAll('[data-cinv]'),function(b){b.onclick=function(){var r=REVS.filter(function(x){return x.id===b.getAttribute('data-cinv');})[0];if(r)copy(inviteText(r),'تم نسخ نص الدعوة ✓');};});
+  Array.prototype.forEach.call(document.querySelectorAll('[data-del]'),function(b){b.onclick=function(){
+    var id=b.getAttribute('data-del'),nm=b.getAttribute('data-nm')||'';
+    var nc=notesOf(id).length;
+    if(!confirm('حذف المُراجِع «'+nm+'»؟ سيتوقّف رابطه عن العمل.'+(nc?(' ملاحظاته المسجَّلة ('+nc+') ستبقى محفوظة في النتائج.'):'')))return;
+    DB.collection("plan_reviewers").doc(id).delete().then(function(){REVS=REVS.filter(function(x){return x.id!==id;});viewRev();toast('تم الحذف ✓');}).catch(function(e){alert('تعذّر الحذف: '+(e.message||e));});
+  };});
+}
+
+/* تبويب النتائج */
+function viewRes(){
+  var byK={1:0,2:0,3:0};FB.forEach(function(f){if(byK[f.kind]!=null)byK[f.kind]++;});
+  var activeRevs={};FB.forEach(function(f){activeRevs[f.token]=1;});
+  var h='<div class="stat-row">'+
+    stat(FB.length,'إجمالي الملاحظات')+
+    stat(byK[1],'جوهرية')+
+    stat(byK[2],'نقص بيانات')+
+    stat(byK[3],'تحريرية')+
+  '</div>';
+
+  h+='<div class="card"><div class="row" style="justify-content:space-between">'+
+    '<h2 style="margin:0">الملاحظات ('+AR(FB.length)+')</h2>'+
+    '<button class="btn sm" id="xlsx">⬇ تصدير Excel</button></div>'+
+    '<div class="row" style="margin-top:.8rem">'+
+      '<select id="fRev" style="max-width:210px"><option value="">كل المراجعين</option>'+REVS.map(function(r){return '<option value="'+esc(r.id)+'"'+(fRev===r.id?' selected':'')+'>'+esc(r.name||'—')+'</option>';}).join("")+'</select>'+
+      '<select id="fKind" style="max-width:150px"><option value="">كل الأنواع</option>'+Object.keys(KINDS).map(function(k){return '<option value="'+k+'"'+(fKind===k?' selected':'')+'>'+esc(KINDS[k])+'</option>';}).join("")+'</select>'+
+      dayFilter()+
+    '</div><div id="reslist" style="margin-top:1rem"></div></div>';
+  g('root').innerHTML=h;
+  g('xlsx').onclick=exportXlsx;
+  g('fRev').onchange=function(){fRev=this.value;paintRes();};
+  g('fKind').onchange=function(){fKind=this.value;paintRes();};
+  var fd=g('fDay');if(fd)fd.onchange=function(){fDay=this.value;paintRes();};
+  paintRes();
+}
+function dayFilter(){
+  var days=(SES&&SES.days)||[];
+  if(!days.length)return '';
+  return '<select id="fDay" style="max-width:170px"><option value="">كل الأيام</option>'+days.map(function(d){return '<option value="'+d.n+'"'+(String(fDay)===String(d.n)?' selected':'')+'>'+esc(d.t)+'</option>';}).join("")+'</select>';
+}
+function dayNumOf(slide){var days=(SES&&SES.days)||[];for(var i=0;i<days.length;i++){if(slide>=days[i].a&&slide<=days[i].b)return days[i].n;}return 0;}
+function filteredFB(){
+  return FB.filter(function(f){
+    if(fRev&&f.token!==fRev)return false;
+    if(fKind&&String(f.kind)!==String(fKind))return false;
+    if(fDay&&String(dayNumOf(+f.slide))!==String(fDay))return false;
+    return true;
+  }).sort(function(a,b){return (+a.slide-+b.slide)||((a.at||'')<(b.at||'')?-1:1);});
+}
+function paintRes(){
+  var list=filteredFB(), box=g('reslist');
+  if(!list.length){box.innerHTML='<div class="muted">لا توجد ملاحظات مطابقة.</div>';return;}
+  var h='',cur=null;
+  list.forEach(function(f){
+    if(cur!==+f.slide){cur=+f.slide;h+='<h3 style="margin:1rem 0 .5rem;font-size:15px">شريحة '+AR(cur)+'</h3>';}
+    var kc=f.kind==="1"?"k1":f.kind==="2"?"k2":"k3";
+    h+='<div class="note"><div class="top">'+
+      '<span class="tag '+kc+'">'+esc(KINDS[f.kind]||'')+'</span>'+
+      '<b style="color:var(--ink)">'+esc(f.name||'—')+'</b><span>· '+esc(f.dept||'—')+'</span>'+
+      '<span class="sp" style="margin-inline-start:auto"></span><span>'+esc(fmtDate(f.at))+'</span>'+
+      '</div><div>'+esc(f.text||'')+'</div>'+
+      (f.prop?('<div class="prop"><b>مقترح:</b> '+esc(f.prop)+'</div>'):'')+
+    '</div>';
+  });
+  box.innerHTML=h;
+}
+function fmtDate(iso){if(!iso)return '';try{var d=new Date(iso);return AR(d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate()));}catch(e){return '';}}
+function pad(n){return n<10?'0'+n:''+n;}
+function stat(v,l){return '<div class="stat"><div class="v">'+AR(v)+'</div><div class="l">'+esc(l)+'</div></div>';}
+
+function exportXlsx(){
+  var list=filteredFB();
+  var rows=[["الشريحة","اليوم","المُراجِع","الإدارة","نوع الملاحظة","الملاحظة","الصياغة المقترحة","التاريخ"]];
+  list.forEach(function(f){
+    rows.push([Number(f.slide)||f.slide, dayNameOf(+f.slide), f.name||"", f.dept||"", KINDS[f.kind]||"", f.text||"", f.prop||"", (f.at||"").slice(0,10)]);
+  });
+  var ws=XLSX.utils.aoa_to_sheet(rows);
+  ws['!cols']=[{wch:8},{wch:14},{wch:18},{wch:22},{wch:12},{wch:70},{wch:50},{wch:12}];
+  if(!ws['!views'])ws['!views']=[{}];ws['!views'][0].rightToLeft=true;
+  var wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,"الملاحظات");
+  var d=new Date();
+  XLSX.writeFile(wb,"ملاحظات_مراجعة_الخطة_"+d.getFullYear()+pad(d.getMonth()+1)+pad(d.getDate())+".xlsx");
+}
+function dayNameOf(slide){var days=(SES&&SES.days)||[];for(var i=0;i<days.length;i++){if(slide>=days[i].a&&slide<=days[i].b)return days[i].t;}return "";}
+
+/* تبويب الجلسة */
+function viewSes(){
+  var s=SES||{};
+  var days=(s.days||[]), seeds=(s.seeds||[]);
+  var h='<div class="card"><h2>إعدادات الجلسة</h2>'+
+    '<div class="hint">هذه البيانات تظهر لكل مُراجِع في أعلى صفحته.</div>'+
+    '<div class="grid2">'+
+    '<div><label>العنوان</label><input id="sTtl" value="'+esc(s.title||'')+'"></div>'+
+    '<div><label>العنوان الفرعي</label><input id="sSub" value="'+esc(s.subtitle||'')+'"></div>'+
+    '<div><label>الإصدار</label><input id="sVer" value="'+esc(s.version||'')+'"></div>'+
+    '<div><label>الحالة</label><select id="sStat"><option value="open"'+(s.status!=="closed"?' selected':'')+'>مفتوحة للمراجعة</option><option value="closed"'+(s.status==="closed"?' selected':'')+'>مغلقة</option></select></div>'+
+    '</div><div class="row" style="margin-top:.8rem"><button class="btn" id="sSave">حفظ</button><span class="muted" style="font-size:12.5px">عدد الشرائح: '+AR(s.slideCount||0)+' · الأيام: '+AR(days.length)+' · ملاحظات التحضير: '+AR(seeds.length)+'</span></div>'+
+    '<div id="sMsg"></div></div>';
+
+  h+='<div class="card"><h2>الأيام ونطاق الشرائح</h2><table><thead><tr><th>اليوم</th><th>المحور</th><th class="nowrap">الشرائح</th></tr></thead><tbody>'+
+    days.map(function(d){return '<tr><td class="nowrap"><b>'+esc(d.t)+'</b></td><td>'+esc(d.d||'')+'</td><td class="nowrap">'+AR(d.a)+'–'+AR(d.b)+'</td></tr>';}).join("")+
+    '</tbody></table></div>';
+  g('root').innerHTML=h;
+  g('sSave').onclick=function(){
+    var up={title:(g('sTtl').value||'').trim(),subtitle:(g('sSub').value||'').trim(),version:(g('sVer').value||'').trim(),status:g('sStat').value};
+    var b=g('sSave');b.disabled=true;b.textContent='جارٍ الحفظ…';
+    DB.collection("plan_sessions").doc(SID).set(up,{merge:true}).then(function(){SES=Object.assign(SES||{},up);b.disabled=false;b.textContent='حفظ';g('sMsg').innerHTML='<div class="msg ok">تم الحفظ ✓</div>';}).catch(function(e){b.disabled=false;b.textContent='حفظ';g('sMsg').innerHTML='<div class="msg err">تعذّر الحفظ: '+esc(e.message||e)+'</div>';});
+  };
+}
+
+/* ---------- تبويبات ---------- */
+Array.prototype.forEach.call(document.querySelectorAll('.tab'),function(t){t.onclick=function(){TAB=t.getAttribute('data-tab');render();};});
+g('refreshBtn').onclick=function(){loaded=false;g('root').innerHTML='<div class="card"><div class="muted">جارٍ التحديث…</div></div>';loadAll(render);};
+
+/* ---------- تشغيل مع تسجيل الدخول ---------- */
+(function(){
+  try{if(!firebase.apps.length)firebase.initializeApp(FB_CFG);}catch(e){}
+  var _auth=firebase.auth();
+  try{_auth.setPersistence(firebase.auth.Auth.Persistence.LOCAL);}catch(e){}
+  DB=firebase.firestore();
+  var gate=g('authGate'),booted=false;
+  _auth.onAuthStateChanged(function(user){
+    if(user&&!user.isAnonymous){gate.style.display='none';if(!booted){booted=true;loadAll(render);}}
+    else{gate.style.display='flex';}
+  });
+  function doLogin(){
+    var em=(g('authEmail').value||'').trim(),pw=g('authPass').value||'';
+    var msg=g('authMsg'),btn=g('authBtn');
+    if(!em||!pw){msg.textContent='أدخل البريد وكلمة المرور';return;}
+    msg.textContent='';btn.disabled=true;btn.textContent='جارٍ الدخول…';
+    _auth.signInWithEmailAndPassword(em,pw).catch(function(err){
+      var c=err&&err.code?err.code:'',m='تعذّر تسجيل الدخول';
+      if(c==='auth/wrong-password'||c==='auth/invalid-credential'||c==='auth/user-not-found')m='البريد أو كلمة المرور غير صحيحة';
+      else if(c==='auth/invalid-email')m='صيغة البريد غير صحيحة';
+      else if(c==='auth/too-many-requests')m='محاولات كثيرة، حاول لاحقاً';
+      else if(c==='auth/network-request-failed')m='تعذّر الاتصال بالشبكة';
+      msg.textContent=m;
+    }).finally(function(){btn.disabled=false;btn.textContent='دخول';});
+  }
+  g('authBtn').onclick=doLogin;
+  g('authPass').addEventListener('keydown',function(e){if(e.key==='Enter')doLogin();});
+  g('logoutBtn').onclick=function(){_auth.signOut();};
+})();
+</script>
+</body>
+</html>

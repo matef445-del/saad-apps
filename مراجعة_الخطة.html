@@ -1,0 +1,315 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>مراجعة الخطة الاستراتيجية</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700&family=IBM+Plex+Sans+Arabic:wght@400;500;600&display=swap">
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-auth-compat.js"></script>
+<style>
+:root{
+  --bg:#FAF7F1; --surface:#FFFFFF; --sunk:#F3F0E8; --ink:#17150F; --muted:#6B6352;
+  --gold:#9E7415; --on-gold:#FFFFFF; --gold-soft:#F3EAD3; --line:#E2D9C6; --line2:#CFC4AC;
+  --red:#8A2426; --red-soft:#FBF0F0; --green:#2F5C3F; --green-soft:#EBF2ED;
+  --blue:#2B4C6F; --blue-soft:#ECF1F6;
+  --display:"Cairo",system-ui,sans-serif; --body:"IBM Plex Sans Arabic",system-ui,sans-serif;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#141310; --surface:#1E1C17; --sunk:#1A1813; --ink:#F2EDE3; --muted:#A79E8B;
+  --gold:#D9A94A; --on-gold:#17150F; --gold-soft:#2C2416; --line:#332F26; --line2:#474234;
+  --red:#E69696; --red-soft:#2E1C1C; --green:#8FCBA5; --green-soft:#17281D;
+  --blue:#9EC2E3; --blue-soft:#17222E; color-scheme:dark;
+}}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--ink);font-family:var(--body);direction:rtl;margin:0;font-size:15px;line-height:1.7;-webkit-text-size-adjust:100%}
+h1,h2,h3{font-family:var(--display);font-weight:700;margin:0;line-height:1.35}
+.bar{position:sticky;top:0;z-index:9;background:var(--surface);border-bottom:1px solid var(--line)}
+.bar-in{max-width:1080px;margin:0 auto;padding:.55rem 16px .5rem}
+.brandrow{display:flex;align-items:center;gap:.6rem;flex-wrap:wrap}
+.brandrow h1{font-size:16px}
+.brandrow .sub{font-size:11.5px;color:var(--muted)}
+.who{margin-inline-start:auto;font-size:12px;color:var(--muted);display:flex;gap:.4rem;align-items:center;flex-wrap:wrap}
+.stages{display:flex;gap:6px;overflow-x:auto;margin-top:.5rem;padding-bottom:2px}
+.stg{flex:0 0 auto;font-family:var(--display);font-size:13px;font-weight:600;border:1px solid var(--line);background:transparent;color:var(--muted);border-radius:999px;padding:.32rem .85rem;cursor:pointer;white-space:nowrap}
+.stg[aria-current="true"]{background:var(--gold);border-color:var(--gold);color:var(--on-gold)}
+.wrap{max-width:1080px;margin:0 auto;padding:1.3rem 16px 3.5rem}
+.dayhead{display:flex;flex-wrap:wrap;gap:.6rem;align-items:baseline;margin-bottom:1rem}
+.dayhead h2{font-size:20px}
+.dayhead .rng{color:var(--muted);font-size:13px}
+.stage{display:grid;gap:14px;grid-template-columns:minmax(0,1.55fr) minmax(0,1fr)}
+@media (max-width:860px){.stage{grid-template-columns:minmax(0,1fr)}}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:1rem;min-width:0}
+.viewer{padding:.75rem}
+.frame{background:var(--sunk);border:1px solid var(--line);border-radius:10px;overflow:hidden;aspect-ratio:16/9;max-width:100%;display:flex;align-items:center;justify-content:center}
+.frame img{width:100%;height:100%;object-fit:contain;max-width:100%;display:block}
+.frame .ld{color:var(--muted);font-size:13px}
+.nav{display:flex;align-items:center;gap:.5rem;margin-top:.6rem;flex-wrap:wrap}
+.nav .idx{font-family:var(--display);font-size:13px;font-variant-numeric:tabular-nums;color:var(--muted)}
+.thumbs{display:flex;gap:6px;overflow-x:auto;margin-top:.55rem;padding-bottom:3px}
+.th{flex:0 0 auto;border:2px solid transparent;border-radius:6px;background:none;padding:0;cursor:pointer;position:relative;line-height:0}
+.th .box{width:76px;height:43px;border-radius:4px;border:1px solid var(--line);background:var(--sunk);display:flex;align-items:center;justify-content:center;font-size:11px;color:var(--muted);font-family:var(--display)}
+.th img{width:76px;height:43px;object-fit:cover;border-radius:4px;border:1px solid var(--line)}
+.th[aria-current="true"]{border-color:var(--gold)}
+.th .cnt{position:absolute;inset-inline-end:2px;bottom:2px;background:var(--gold);color:var(--on-gold);font-size:9px;border-radius:999px;padding:0 4px;line-height:1.6;font-weight:700}
+.btn{font-family:var(--display);font-weight:600;font-size:14px;border:1px solid var(--gold);background:var(--gold);color:var(--on-gold);border-radius:9px;padding:.5rem 1.1rem;cursor:pointer}
+.btn:hover{filter:brightness(1.07)}
+.btn:disabled{opacity:.45;cursor:default;filter:none}
+.btn.ghost{background:transparent;color:var(--gold)}
+.btn.sm{font-size:12.5px;padding:.3rem .75rem;border-radius:7px}
+.btn.quiet{border-color:var(--line2);background:transparent;color:var(--muted)}
+label{display:block;font-size:12px;color:var(--muted);margin-bottom:.25rem;font-weight:500}
+input,select,textarea{width:100%;min-width:0;font-family:var(--body);font-size:14px;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:.45rem .6rem;direction:rtl}
+textarea{min-height:62px;resize:vertical;line-height:1.65}
+input:focus,select:focus,textarea:focus{outline:2px solid var(--gold);outline-offset:1px;border-color:var(--gold)}
+.note{border:1px solid var(--line);border-right:3px solid var(--line);border-radius:10px;padding:.6rem .75rem;display:grid;gap:.3rem;background:var(--bg);min-width:0}
+.note.k1{border-right-color:var(--red)}.note.k2{border-right-color:var(--blue)}.note.k3{border-right-color:var(--line2)}
+.note.mine{background:var(--surface);box-shadow:inset 0 0 0 1px var(--gold-soft)}
+.note .meta{display:flex;flex-wrap:wrap;gap:.35rem;align-items:center;font-size:11.5px;color:var(--muted)}
+.tag{border-radius:999px;padding:.08rem .5rem;font-size:11px;font-weight:600}
+.t1{background:var(--red-soft);color:var(--red)}.t2{background:var(--blue-soft);color:var(--blue)}.t3{background:var(--gold-soft);color:var(--muted)}
+.t-seed{background:var(--green-soft);color:var(--green)}
+.note p{margin:0;font-size:14px;overflow-wrap:anywhere}
+.note .prop{font-size:13px;color:var(--muted);border-top:1px dashed var(--line);padding-top:.3rem;overflow-wrap:anywhere}
+.note .prop b{color:var(--ink)}
+.del{margin-inline-start:auto;background:none;border:0;color:var(--muted);cursor:pointer;font-size:11.5px;font-family:var(--body);padding:.05rem .35rem;border-radius:6px}
+.del:hover{color:var(--red);background:var(--red-soft)}
+.notes{display:grid;gap:8px;margin-top:.6rem}
+.hint{font-size:12.5px;color:var(--muted);background:var(--sunk);border-radius:8px;padding:.5rem .7rem}
+.empty{text-align:center;padding:1.4rem .8rem;color:var(--muted);border:1px dashed var(--line);border-radius:10px;font-size:13.5px}
+.msg{font-size:12.5px;border-radius:8px;padding:.5rem .7rem;margin-top:.55rem}
+.msg.ok{background:var(--green-soft);color:var(--green)}.msg.err{background:var(--red-soft);color:var(--red)}
+.sep{height:1px;background:var(--line);margin:.85rem 0}
+.kinds{display:flex;gap:5px;flex-wrap:wrap;margin-bottom:.5rem}
+.kbtn{font-size:12px;border:1px solid var(--line);background:transparent;color:var(--muted);border-radius:999px;padding:.22rem .7rem;cursor:pointer;font-family:var(--body)}
+.kbtn[aria-pressed="true"]{background:var(--gold-soft);border-color:var(--gold);color:var(--gold);font-weight:600}
+.grid2{display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}
+.stat{background:var(--gold-soft);border-radius:10px;padding:.5rem .8rem}
+.stat b{display:block;font-family:var(--display);font-size:19px;font-variant-numeric:tabular-nums}
+.stat span{font-size:11px;color:var(--muted)}
+.gate{max-width:520px;margin:12vh auto;text-align:center;padding:0 16px}
+.gate .logo{font-size:40px}
+.cloud{font-size:11px;color:var(--muted);display:inline-flex;align-items:center;gap:4px}
+.dot{width:7px;height:7px;border-radius:50%;background:var(--muted);display:inline-block}
+.dot.on{background:var(--green)}
+</style>
+</head>
+<body>
+
+<div class="bar"><div class="bar-in">
+  <div class="brandrow">
+    <h1 id="ttl">مراجعة الخطة الاستراتيجية</h1>
+    <span class="sub" id="sub">—</span>
+    <span class="who" id="who"></span>
+  </div>
+  <nav class="stages" id="stages"></nav>
+</div></div>
+
+<div class="wrap" id="root"><div class="empty">جارٍ التحميل…</div></div>
+
+<script>
+/* ============ مراجعة الخطة الاستراتيجية — صفحة المراجع (رابط خاص بلا تسجيل دخول) ============ */
+var FB_CFG={apiKey:"AIzaSyBnbzqr2VL-oa9fENHF53thIXrdzDzqEaA",authDomain:"my-apps-4544f.firebaseapp.com",projectId:"my-apps-4544f",storageBucket:"my-apps-4544f.appspot.com",messagingSenderId:"956890008527",appId:"1:956890008527:web:c862fe7f1da7b62f62e0ba"};
+
+/* افتراضيات تُستخدم إن نقصت من وثيقة الجلسة */
+var DEF_DAYS=[
+ {n:1,t:"اليوم الأول",d:"التشخيص: الأرقام والقضايا والبيئة والمنافسة",a:1,b:9,v:"اليوم الأول — الشرائح ١–٩"},
+ {n:2,t:"اليوم الثاني",d:"الرؤية والوعد والقيم، ثم الركائز والأهداف",a:10,b:16,v:"اليوم الثاني — الشرائح ١٠–١٦"},
+ {n:3,t:"اليوم الثالث",d:"المبادرات وترتيبها والتسلسل والبوابات",a:17,b:22,v:"اليوم الثالث — الشرائح ١٧–٢٢"},
+ {n:4,t:"اليوم الرابع",d:"أدوار الإدارات وموازناتها ولوحة المؤشرات",a:23,b:29,v:"اليوم الرابع — الشرائح ٢٣–٢٩"},
+ {n:5,t:"اليوم الخامس",d:"الحوكمة والمخاطر والمال وجدول القرارات",a:30,b:36,v:"اليوم الخامس — الشرائح ٣٠–٣٦"}
+];
+var DEF_KINDS={"1":"جوهرية","2":"نقص بيانات","3":"تحريرية"};
+var AD="٠١٢٣٤٥٦٧٨٩";
+function AR(n){return String(n).replace(/[0-9]/g,function(d){return AD[+d]})}
+function esc(s){var d=document.createElement("div");d.textContent=(s==null?"":String(s));return d.innerHTML}
+function el(id){return document.getElementById(id)}
+function pad(n){return n<10?"0"+n:""+n}
+
+var DB=null,TOKEN="",ME={name:"",dept:"",sid:""},SES=null;
+var DAYS=DEF_DAYS,KINDS=DEF_KINDS,SEEDS=[],SLIDECOUNT=36;
+var SLIDES={},LOADING={},MINE=[];
+var stage=1,slide=1,kind="1",msg=null,buf={t:"",p:""},cloudOk=false;
+
+function getToken(){
+  var m=location.search.match(/[?&]t=([^&]+)/)||location.hash.match(/[?&]?t=([^&]+)/);
+  return m?decodeURIComponent(m[1]):"";
+}
+function dayOf(s){for(var i=0;i<DAYS.length;i++){if(s>=DAYS[i].a&&s<=DAYS[i].b)return DAYS[i]}return DAYS[0]}
+function setMsg(t,ok){msg={t:t,ok:ok};render();setTimeout(function(){msg=null;render()},3500)}
+function msgHTML(){return msg?'<div class="msg '+(msg.ok?"ok":"err")+'">'+esc(msg.t)+"</div>":""}
+function seedFor(s){return SEEDS.filter(function(x){return +x.s===s})}
+function mineFor(s){return MINE.filter(function(x){return +x.slide===s})}
+function countFor(s){return seedFor(s).length+mineFor(s).length}
+
+/* ---------- تحميل البيانات ---------- */
+function boot(){
+  TOKEN=getToken();
+  if(!TOKEN){gate("رابط غير صالح","لا يحتوي هذا الرابط على رمز مراجع. استخدم الرابط الخاص الذي وصلك.");return}
+  try{if(!firebase.apps.length)firebase.initializeApp(FB_CFG);}catch(e){}
+  DB=firebase.firestore();
+  firebase.auth().signInAnonymously().then(start).catch(function(e){
+    gate("تعذّر الاتصال","لم نتمكّن من تهيئة الجلسة الآمنة. حدّث الصفحة لاحقاً. ("+esc(e.code||e.message||"")+")");
+  });
+}
+function start(){
+  DB.collection("plan_reviewers").doc(TOKEN).get().then(function(d){
+    if(!d.exists){gate("رابط غير صالح أو منتهٍ","لم نجد هذا المراجع. تواصل مع منسّق المراجعة للحصول على رابط صحيح.");return}
+    var r=d.data();ME={name:r.name||"",dept:r.dept||"",sid:r.sid||"main"};cloudOk=true;
+    return DB.collection("plan_sessions").doc(ME.sid).get();
+  }).then(function(s){
+    if(!s)return;
+    if(!s.exists){gate("الجلسة غير متاحة","لم يتم إعداد هذه الجلسة بعد. تواصل مع المنسّق.");return}
+    SES=s.data();
+    DAYS=(SES.days&&SES.days.length)?SES.days:DEF_DAYS;
+    KINDS=SES.kinds||DEF_KINDS;
+    SEEDS=SES.seeds||[];
+    SLIDECOUNT=SES.slideCount||36;
+    el("ttl").textContent=SES.title||"مراجعة الخطة الاستراتيجية";
+    el("sub").textContent=(SES.subtitle||"")+(SES.version?(" · "+SES.version):"");
+    loadMine().then(function(){ stage=1;slide=DAYS[0].a;render();prefetchDay(); });
+  }).catch(function(e){
+    gate("تعذّر التحميل",esc(e.message||String(e)));
+  });
+}
+function myUid(){var u=firebase.auth().currentUser;return u?u.uid:null;}
+function loadMine(){
+  var uid=myUid();
+  if(!uid){MINE=[];return Promise.resolve();}
+  return DB.collection("plan_feedback").where("uid","==",uid).get().then(function(q){
+    MINE=[];q.forEach(function(doc){var o=doc.data();o.id=doc.id;if(o.sid===ME.sid)MINE.push(o);});
+  }).catch(function(){MINE=[];});
+}
+function loadSlide(n,cb){
+  if(SLIDES[n]){cb&&cb();return}
+  if(LOADING[n])return; LOADING[n]=true;
+  DB.collection("plan_sessions").doc(ME.sid).collection("slides").doc(String(n)).get().then(function(d){
+    LOADING[n]=false;
+    SLIDES[n]=(d.exists&&d.data().b64)?d.data().b64:"";
+    cb&&cb();
+    if(el("slimg")&&slide===n)paintSlide();
+  }).catch(function(){LOADING[n]=false;SLIDES[n]="";cb&&cb();});
+}
+function prefetchDay(){var d=DAYS[stage-1];if(!d)return;for(var s=d.a;s<=d.b;s++)loadSlide(s);}
+
+/* ---------- واجهة ---------- */
+function gate(h,p){el("root").innerHTML='<div class="gate"><div class="logo">🔒</div><h2 style="margin:.5rem 0">'+esc(h)+'</h2><p style="color:var(--muted)">'+esc(p)+'</p></div>';el("stages").innerHTML="";el("who").innerHTML="";}
+function stages(){
+  var h="",i;
+  for(i=0;i<DAYS.length;i++)h+='<button class="stg" data-go="'+DAYS[i].n+'" aria-current="'+(stage===DAYS[i].n)+'">'+esc(DAYS[i].t)+"</button>";
+  h+='<button class="stg" data-go="7" aria-current="'+(stage===7)+'">ملاحظاتي ('+AR(MINE.length)+")</button>";
+  el("stages").innerHTML=h;
+  el("who").innerHTML=(ME.name?esc(ME.name)+" · "+esc(ME.dept||"—"):"")+' <span class="cloud"><span class="dot '+(cloudOk?"on":"")+'"></span>'+(cloudOk?"متصل":"غير متصل")+"</span>";
+}
+function paintSlide(){
+  var im=el("slimg"),fr=el("frame");if(!fr)return;
+  if(SLIDES[slide]===undefined){fr.innerHTML='<div class="ld">جارٍ تحميل الشريحة…</div>';loadSlide(slide);return}
+  if(!SLIDES[slide]){fr.innerHTML='<div class="ld">الشريحة '+AR(slide)+' غير متوفّرة</div>';return}
+  fr.innerHTML='<img id="slimg" alt="الشريحة '+AR(slide)+'" src="'+SLIDES[slide]+'">';
+}
+function viewer(d){
+  var h='<div class="card viewer"><div class="frame" id="frame"><div class="ld">جارٍ تحميل الشريحة…</div></div>'+
+   '<div class="nav"><button class="btn sm quiet" data-nav="-1"'+(slide<=d.a?" disabled":"")+'>السابقة</button>'+
+   '<button class="btn sm quiet" data-nav="1"'+(slide>=d.b?" disabled":"")+'>التالية</button>'+
+   '<span class="idx">شريحة '+AR(slide)+' من '+AR(SLIDECOUNT)+" · نطاق اليوم "+AR(d.a)+"–"+AR(d.b)+"</span></div>"+
+   '<div class="thumbs" id="thumbs">';
+  for(var s=d.a;s<=d.b;s++){
+    var c=countFor(s),img=SLIDES[s];
+    h+='<button class="th" data-th="'+s+'" aria-current="'+(s===slide)+'">'+
+       (img?'<img src="'+img+'" alt="شريحة '+AR(s)+'">':'<div class="box">'+AR(s)+'</div>')+
+       (c?'<span class="cnt">'+AR(c)+"</span>":"")+"</button>";
+  }
+  return h+"</div></div>";
+}
+function noteHTML(n,seed){
+  var k=n.k||n.kind;
+  return '<div class="note k'+esc(k)+(seed?"":" mine")+'">'+
+   '<div class="meta"><span class="tag t'+esc(k)+'">'+esc(KINDS[k]||"")+"</span>"+
+   (seed?'<span class="tag t-seed">مراجعة مسبقة · إدارة التطوير</span>':'<span class="tag t-seed">محفوظة</span>')+
+   (seed?"":'<button class="del" data-del="'+esc(n.id)+'">حذف</button>')+"</div>"+
+   "<p>"+esc(n.t||n.text)+"</p>"+
+   ((n.p||n.prop)?'<div class="prop"><b>المقترح:</b> '+esc(n.p||n.prop)+"</div>":"")+"</div>";
+}
+function panel(){
+  var seeds=seedFor(slide),mine=mineFor(slide);
+  var h='<div class="card"><h3 style="font-size:15px">ملاحظات الشريحة '+AR(slide)+"</h3>";
+  var list=seeds.map(function(x){return noteHTML(x,true)}).concat(mine.map(function(x){return noteHTML(x,false)}));
+  h+='<div class="notes">'+(list.length?list.join(""):'<div class="empty">لا ملاحظات على هذه الشريحة بعد.</div>')+"</div>";
+  h+='<div class="sep"></div>';
+  h+='<div class="kinds">'+["1","2","3"].map(function(k){return '<button class="kbtn" data-k="'+k+'" aria-pressed="'+(kind===k)+'">'+esc(KINDS[k]||"")+"</button>"}).join("")+"</div>"+
+    '<div style="margin-bottom:.5rem"><label for="n-t">الملاحظة</label><textarea id="n-t" placeholder="ما الذي لوحظ على هذه الشريحة؟">'+esc(buf.t)+"</textarea></div>"+
+    '<div style="margin-bottom:.6rem"><label for="n-p">المقترح</label><textarea id="n-p" placeholder="ما البديل أو التعديل المقترح؟">'+esc(buf.p)+"</textarea></div>"+
+    '<button class="btn" id="n-add">حفظ وإرسال الملاحظة</button>';
+  h+=msgHTML()+'<div class="sep"></div><div class="hint">ملاحظاتك تُحفظ وتُرسل مباشرةً للمنسّق بمجرد الضغط على «حفظ وإرسال»، وتبقى لديك نسخة في «ملاحظاتي».</div>';
+  return h+"</div>";
+}
+function dayView(){
+  var d=DAYS[stage-1];
+  var h='<div class="dayhead"><h2>'+esc(d.t)+'</h2><span class="rng">'+esc(d.d)+" · الشرائح "+AR(d.a)+"–"+AR(d.b)+"</span></div>";
+  el("root").innerHTML=h+'<div class="stage">'+viewer(d)+panel()+"</div>";
+  paintSlide();
+}
+function mineView(){
+  var h='<div class="dayhead"><h2>ملاحظاتي</h2><span class="rng">'+esc(ME.name)+" · "+esc(ME.dept||"—")+"</span></div>"+msgHTML();
+  h+='<div class="grid2" style="margin-bottom:1rem"><div class="stat"><b>'+AR(MINE.length)+"</b><span>إجمالي ملاحظاتي المرسلة</span></div></div>";
+  if(!MINE.length){el("root").innerHTML=h+'<div class="empty">لم ترسل ملاحظة بعد. ابدأ من أي يوم واكتب على الشريحة.</div>';return}
+  var rows=MINE.slice().sort(function(a,b){return (a.slide-b.slide)});
+  h+='<div class="notes">'+rows.map(function(n){
+    return '<div class="note k'+esc(n.kind)+' mine"><div class="meta"><span class="tag t'+esc(n.kind)+'">'+esc(KINDS[n.kind]||"")+"</span>"+
+      '<span class="tag t3">شريحة '+AR(n.slide)+"</span><span class=\"tag t-seed\">محفوظة</span>"+
+      '<button class="del" data-del="'+esc(n.id)+'">حذف</button></div>'+
+      "<p>"+esc(n.text)+"</p>"+(n.prop?'<div class="prop"><b>المقترح:</b> '+esc(n.prop)+"</div>":"")+"</div>";
+  }).join("")+"</div>";
+  el("root").innerHTML=h;
+}
+function render(){
+  stages();
+  if(stage<=5)dayView(); else mineView();
+}
+
+/* ---------- أحداث ---------- */
+document.addEventListener("input",function(e){
+  if(e.target.id==="n-t")buf.t=e.target.value;
+  if(e.target.id==="n-p")buf.p=e.target.value;
+});
+document.addEventListener("click",function(e){
+  var t=e.target,b;
+  if((b=t.closest("[data-go]"))){
+    stage=+b.dataset.go;
+    if(stage<=5){var d=DAYS[stage-1];if(slide<d.a||slide>d.b)slide=d.a;}
+    render();if(stage<=5)prefetchDay();window.scrollTo({top:0});return;
+  }
+  if((b=t.closest("[data-nav]"))){
+    var dd=DAYS[stage-1],ns=slide+(+b.dataset.nav);
+    if(ns>=dd.a&&ns<=dd.b){slide=ns;render();loadSlide(slide);}
+    return;
+  }
+  if((b=t.closest("[data-th]"))){slide=+b.dataset.th;render();loadSlide(slide);return}
+  if((b=t.closest("[data-k]"))){kind=b.dataset.k;render();return}
+  if(t.closest("#n-add")){addNote();return}
+  if((b=t.closest("[data-del]"))){delNote(b.dataset.del);return}
+});
+function addNote(){
+  var tx=(el("n-t").value||"").trim(),pr=(el("n-p").value||"").trim();
+  if(!tx){setMsg("اكتب نصّ الملاحظة.",false);return}
+  var d=dayOf(slide);
+  var rec={sid:ME.sid,token:TOKEN,uid:myUid(),name:ME.name,dept:ME.dept,slide:slide,day:d.v,kind:kind,text:tx,prop:pr,at:new Date().toISOString()};
+  var btn=el("n-add");if(btn){btn.disabled=true;btn.textContent="جارٍ الإرسال…";}
+  DB.collection("plan_feedback").add(rec).then(function(ref){
+    rec.id=ref.id;MINE.push(rec);buf.t="";buf.p="";setMsg("حُفظت وأُرسلت. شكراً.",true);
+  }).catch(function(err){
+    if(btn){btn.disabled=false;btn.textContent="حفظ وإرسال الملاحظة";}
+    setMsg("تعذّر الإرسال، حاول مجدداً. ("+esc(err.code||"")+")",false);
+  });
+}
+function delNote(id){
+  if(!confirm("حذف هذه الملاحظة؟ سيُحذف إرسالها أيضاً."))return;
+  DB.collection("plan_feedback").doc(id).delete().then(function(){
+    MINE=MINE.filter(function(x){return x.id!==id});render();
+  }).catch(function(){setMsg("تعذّر الحذف.",false)});
+}
+boot();
+</script>
+</body>
+</html>
