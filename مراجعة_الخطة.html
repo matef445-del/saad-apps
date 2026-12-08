@@ -188,8 +188,14 @@ function loadSlide(n,cb){
     LOADING[n]=false;
     SLIDES[n]=(d.exists&&d.data().b64)?d.data().b64:"";
     cb&&cb();
-    if(el("slimg")&&slide===n)paintSlide();
+    if(slide===n)paintSlide();
+    refreshThumb(n);
   }).catch(function(){LOADING[n]=false;SLIDES[n]="";cb&&cb();});
+}
+function refreshThumb(n){
+  if(!SLIDES[n])return;
+  var tb=document.querySelector('[data-th="'+n+'"]');
+  if(tb&&tb.querySelector('.box'))tb.innerHTML='<img src="'+SLIDES[n]+'" alt="شريحة '+AR(n)+'">'+(countFor(n)?'<span class="cnt">'+AR(countFor(n))+"</span>":"");
 }
 function prefetchDay(){var d=DAYS[stage-1];if(!d)return;for(var s=d.a;s<=d.b;s++)loadSlide(s);}
 
