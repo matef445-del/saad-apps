@@ -147,9 +147,9 @@ function countFor(s){return seedFor(s).length+mineFor(s).length}
 function boot(){
   TOKEN=getToken();
   if(!TOKEN){gate("رابط غير صالح","لا يحتوي هذا الرابط على رمز مراجع. استخدم الرابط الخاص الذي وصلك.");return}
-  try{if(!firebase.apps.length)firebase.initializeApp(FB_CFG);}catch(e){}
-  DB=firebase.firestore();
-  firebase.auth().signInAnonymously().then(start).catch(function(e){
+  var APPR;try{APPR=firebase.app('rev');}catch(e){APPR=firebase.initializeApp(FB_CFG,'rev');}
+  DB=APPR.firestore();
+  APPR.auth().signInAnonymously().then(start).catch(function(e){
     gate("تعذّر الاتصال","لم نتمكّن من تهيئة الجلسة الآمنة. حدّث الصفحة لاحقاً. ("+esc(e.code||e.message||"")+")");
   });
 }
@@ -173,7 +173,7 @@ function start(){
     gate("تعذّر التحميل",esc(e.message||String(e)));
   });
 }
-function myUid(){var u=firebase.auth().currentUser;return u?u.uid:null;}
+function myUid(){try{var u=firebase.app('rev').auth().currentUser;return u?u.uid:null;}catch(e){return null;}}
 function loadMine(){
   var uid=myUid();
   if(!uid){MINE=[];return Promise.resolve();}
