@@ -218,7 +218,7 @@ img[src*="logo_green"],img[src*="logo_badge"]{max-height:96px;max-width:150px;he
  <select id="fs"><option value="">كل الحالات</option><option value="ok">سليمة</option><option value="warn">فيها تنبيه</option></select>
  <button class="btn gold" onclick="openForm()">+ إضافة سيارة</button>
  <button class="btn" onclick="window.print()">🖨 طباعة</button>
- <button class="btn" onclick="exportXls()">⬇ Excel</button><button class="btn" onclick="openReport()">📊 تقرير الأسطول</button><button class="btn" id="calbtn" onclick="toggleCal()">🗓 عرض ميلادي</button>
+ <button class="btn" onclick="exportXls()">⬇ Excel</button><button class="btn" onclick="openReport()">📊 تقرير الأسطول</button><button class="btn" onclick="openAbsherMatch()">🔄 مطابقة من أبشر</button><button class="btn" id="calbtn" onclick="toggleCal()">🗓 عرض ميلادي</button>
 </div>
 <div class="carGrid" id="carGrid"></div>
 <div class="acc" id="acc" style="display:none"></div>
@@ -426,6 +426,43 @@ function doRenewSave(i,field){
  if(field==='insurance'){var co=((g('rn_co')||{}).value||'').trim(); if(co)c.ins_co=co; c.ins_status='سارية';}
  save();render();openDetail(i);alert('✓ تم حفظ التاريخ الجديد: '+fd(v));
 }
+/* ============ مطابقة من أبشر (يدوية بالكامل) ============ */
+var _ABS={}; /* { 'plate|field': 'نص مُدخل' } قيم مؤقتة لا تُحفظ إلا بالاعتماد */
+var _ABSFIELDS=[['license_exp','📋 رخصة السير (الاستمارة)'],['inspection_exp','🔍 الفحص الدوري'],['ins_exp','🛡 انتهاء التأمين']];
+function _absKey(c,f){return (c.plate||'')+'|'+f;}
+function _absParse(s){s=String(s||'').trim();if(!s)return '';var m=s.match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})$/);if(m)return m[3]+'-'+('0'+m[2]).slice(-2)+'-'+('0'+m[1]).slice(-2);return norm(s);}
+function _absState(c,f){var cur=norm(c[f]);var ab=_absParse(_ABS[_absKey(c,f)]);if(!ab)return {k:'none'};if(!cur)return {k:'new',ab:ab};if(ab===cur)return {k:'match',ab:ab};return {k:'diff',ab:ab,cur:cur};}
+function _absBadge(st){return st.k==='match'?'<span style="color:#7bd88f">✓ مطابق</span>':st.k==='diff'?'<span style="color:#e8b84b">⚠ مختلف</span>':st.k==='new'?'<span style="color:#e8b84b">＋ غير مسجّل</span>':'<span class="muted">—</span>';}
+function openAbsherMatch(){
+ var diffN=0;
+ var rows=CARS.map(function(c,i){
+  return _ABSFIELDS.map(function(ff,fi){
+   var f=ff[0],lbl=ff[1];var cur=c[f];var st=_absState(c,f);if(st.k==='diff'||st.k==='new')diffN++;
+   var nameCell=(fi===0)?('<td rowspan="'+_ABSFIELDS.length+'" style="padding:8px;border-bottom:2px solid #1f5233;vertical-align:middle;font-weight:600">'+e(c.brand)+' '+e(c.model)+'<div class="muted" dir="auto" style="font-family:monospace;font-weight:400">'+e(c.plate)+'</div></td>'):'';
+   var canApply=(st.k==='diff'||st.k==='new');
+   return '<tr data-car="'+i+'" data-f="'+f+'" style="border-bottom:1px solid #15271c">'+nameCell+
+     '<td style="padding:6px 8px">'+lbl+'</td>'+
+     '<td class="c" style="padding:6px 8px">'+(cur?fdBoth(cur):'<span class="muted">لا يوجد</span>')+'</td>'+
+     '<td class="c" style="padding:6px 8px"><input id="abs-'+i+'-'+f+'" value="'+e(_ABS[_absKey(c,f)]||'')+'" placeholder="1450-03-30" oninput="_absOn('+i+",'"+f+"')\" style=\"width:118px;text-align:center\"></td>"+
+     '<td class="c" id="absst-'+i+'-'+f+'" style="padding:6px 8px">'+_absBadge(st)+'</td>'+
+     '<td class="c" style="padding:6px 8px"><button class="btn gold" id="absb-'+i+'-'+f+'" '+(canApply?'':'disabled')+' onclick="_absApply('+i+",'"+f+"')\">اعتماد</button></td>"+
+   '</tr>';
+  }).join('');
+ }).join('');
+ g('modalIn').innerHTML=
+  '<div class="modal-head"><h2>🔄 مطابقة بيانات المركبات من أبشر</h2><button class="x" onclick="closeModal()">×</button></div>'+
+  '<div style="background:#12241a;border:1px solid #1f5233;border-radius:10px;padding:10px;color:#9fd9ad;font-size:12.5px;margin:6px 0">أدخِل التاريخ الرسمي من أبشر (هجري) في خانة كل بند، فتظهر حالة المطابقة فوراً. لا يتغيّر أي تاريخ في البيانات إلا عند ضغط «اعتماد» — كل الحقول قابلة للتعديل والاعتماد يدوي بالكامل. تنسيق مقبول: 1450-03-30 أو 30/03/1450.</div>'+
+  '<div style="overflow:auto;max-height:62vh;border:1px solid #15271c;border-radius:10px"><table class="abstbl" style="width:100%;border-collapse:collapse;font-size:13px">'+
+   '<thead><tr style="position:sticky;top:0;background:#0d1812;color:#c9a63a">'+
+    '<th style="text-align:right;padding:8px">المركبة</th><th style="text-align:right;padding:8px">البند</th><th style="padding:8px">الحالي (التطبيق)</th><th style="padding:8px">قيمة أبشر</th><th style="padding:8px">الحالة</th><th style="padding:8px">إجراء</th>'+
+   '</tr></thead><tbody>'+rows+'</tbody></table></div>'+
+  '<div class="actions"><button class="btn gold" onclick="_absApplyAll()">✓ اعتماد كل الفروقات ('+diffN+')</button><button class="backbtn" onclick="closeModal()">إغلاق</button></div>';
+ g('modalIn').classList.add('wide');
+ g('modal').classList.add('open');
+}
+function _absOn(i,f){var el=g('abs-'+i+'-'+f);if(!el)return;_ABS[_absKey(CARS[i],f)]=el.value;var st=_absState(CARS[i],f);var sc=g('absst-'+i+'-'+f),bb=g('absb-'+i+'-'+f);if(sc)sc.innerHTML=_absBadge(st);if(bb)bb.disabled=!(st.k==='diff'||st.k==='new');}
+function _absApply(i,f){var c=CARS[i];var st=_absState(c,f);if(!(st.k==='diff'||st.k==='new'))return;c[f]=st.ab;save();try{render();}catch(_e){}openAbsherMatch();}
+function _absApplyAll(){var n=0;CARS.forEach(function(c){_ABSFIELDS.forEach(function(ff){var st=_absState(c,ff[0]);if(st.k==='diff'||st.k==='new'){c[ff[0]]=st.ab;n++;}});});if(!n){alert('لا توجد فروقات لاعتمادها');return;}save();try{render();}catch(_e){}openAbsherMatch();alert('✓ تم اعتماد '+n+' تاريخاً من أبشر');}
 /* ============ نظام سجل الأحداث للمركبات ============ */
 var EVTYPES=[
  {k:'violation',l:'مخالفة',ic:'🚫'},
