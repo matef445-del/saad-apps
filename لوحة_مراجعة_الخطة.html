@@ -143,8 +143,8 @@ function newId(){
 function baseURL(){return location.href.replace(/[^\/]*(\?.*)?$/,'');}
 function reviewerLink(id){return baseURL()+'مراجعة_الخطة.html?t='+id;}
 function inviteText(r){
-  return (r.name?((r.title?r.title+' ':'')+r.name+'\n\n'):'')+
-   'مراجعة الخطة الاستراتيجية — حاشي باشا ٢٠٢٧–٢٠٢٩\n'+
+  return '‏'+(r.name?('‏'+(r.title?r.title+' ':'')+r.name+'\n\n'):'')+
+   '‏مراجعة الخطة الاستراتيجية — حاشي باشا ٢٠٢٧–٢٠٢٩\n'+
    'بناءً على ما اتُّفق عليه، تُوزَّع مراجعة الملف على خمس جلسات، جلسة واحدة يومياً في الموعد نفسه.\n'+
    'الموعد: ١٢:٠٠ – ١:٠٠ ظهراً — بتوقيت السعودية\n'+
    'الجدول:\n'+
