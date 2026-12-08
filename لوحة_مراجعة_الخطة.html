@@ -143,7 +143,8 @@ function newId(){
 function baseURL(){return location.href.replace(/[^\/]*(\?.*)?$/,'');}
 function reviewerLink(id){return baseURL()+'مراجعة_الخطة.html?t='+id;}
 function inviteText(r){
-  return 'مراجعة الخطة الاستراتيجية — حاشي باشا ٢٠٢٧–٢٠٢٩\n'+
+  return (r.name?((r.title?r.title+' ':'')+r.name+'\n\n'):'')+
+   'مراجعة الخطة الاستراتيجية — حاشي باشا ٢٠٢٧–٢٠٢٩\n'+
    'بناءً على ما اتُّفق عليه، تُوزَّع مراجعة الملف على خمس جلسات، جلسة واحدة يومياً في الموعد نفسه.\n'+
    'الموعد: ١٢:٠٠ – ١:٠٠ ظهراً — بتوقيت السعودية\n'+
    'الجدول:\n'+
@@ -190,7 +191,8 @@ function viewRev(){
   var h='<div class="card"><h2>إضافة مُراجِع وإنشاء رابط خاص</h2>'+
     '<div class="hint">لكل مُراجِع رابط فريد لا يحتاج تسجيل دخول. انسخ «نص الدعوة» وأرسله له كما هو.</div>'+
     '<div class="grid2">'+
-    '<div><label>اسم المُراجِع</label><input id="rvName" placeholder="مثال: محمد عاطف"></div>'+
+    '<div><label>اللقب</label><select id="rvTitle"><option>Mr.</option><option>Ms.</option></select></div>'+
+    '<div><label>اسم المُراجِع (بالإنجليزية)</label><input id="rvName" placeholder="e.g. Salman"></div>'+
     '<div><label>الإدارة</label><select id="rvDept">'+opts+'</select></div>'+
     '</div><div class="row" style="margin-top:.8rem"><button class="btn" id="rvAdd">+ إضافة وإنشاء الرابط</button></div>'+
     '<div id="rvMsg"></div></div>';
@@ -222,12 +224,12 @@ function viewRev(){
   bindRevActions();
 }
 function addReviewer(){
-  var nm=(g('rvName').value||'').trim(), dp=g('rvDept').value||'';
+  var nm=(g('rvName').value||'').trim(), dp=g('rvDept').value||'', tt=(g('rvTitle')&&g('rvTitle').value)||'Mr.';
   var m=g('rvMsg');
   if(!nm){m.innerHTML='<div class="msg err">أدخل اسم المُراجِع.</div>';return;}
   var id=newId(), btn=g('rvAdd');btn.disabled=true;btn.textContent='جارٍ الإنشاء…';
-  DB.collection("plan_reviewers").doc(id).set({sid:SID,name:nm,dept:dp,createdAt:new Date().toISOString()}).then(function(){
-    var o={sid:SID,name:nm,dept:dp,id:id};REVS.push(o);
+  DB.collection("plan_reviewers").doc(id).set({sid:SID,name:nm,dept:dp,title:tt,createdAt:new Date().toISOString()}).then(function(){
+    var o={sid:SID,name:nm,dept:dp,title:tt,id:id};REVS.push(o);
     btn.disabled=false;btn.textContent='+ إضافة وإنشاء الرابط';
     viewRev();
     copy(inviteText(o),'تم إنشاء الرابط ونسخ نص الدعوة ✓');
