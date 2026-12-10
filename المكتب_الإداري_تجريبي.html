@@ -1415,6 +1415,161 @@ var PR=(function(){
 })();
 </script>
 
+<!-- ===================== قسم السيارات ===================== -->
+<script>
+/* يقرأ من برنامج «سيارات الشيخ سعد» (سيارات_الشيخ_سعد.html):
+   السحابة cars_db/main (قراءة فقط)، وإن تعذّرت فمن نسخة المتصفح لنفس البرنامج.
+   صور الاستمارة ومرفقات المخالفات والفواتير تبقى في الذاكرة فقط ولا تُحفظ في هذا البرنامج. */
+var VH=(function(){
+  var D=null,UI={view:'cars',q:''},ROWS=[],MEM={};
+  var HF=null;try{HF=new Intl.DateTimeFormat('en-u-ca-islamic-umalqura',{year:'numeric',month:'numeric',day:'numeric',timeZone:'UTC'});}catch(e){}
+  function hParts(dt){var o={};HF.formatToParts(dt).forEach(function(p){o[p.type]=+p.value;});return o;}
+  /* تاريخ هجري (أم القرى) → ميلادي YYYY-MM-DD */
+  function h2g(s){
+    var m=String(s||'').match(/(\d{4})[-\/](\d{1,2})[-\/](\d{1,2})/);if(!m)return '';
+    var y=+m[1],mo=+m[2],d=+m[3];if(y>1700)return m[1]+'-'+('0'+mo).slice(-2)+'-'+('0'+d).slice(-2);
+    if(!HF)return '';
+    var est=Date.UTC(622,6,16)+((y-1)*354.367+(mo-1)*29.53+(d-1))*864e5;
+    for(var k=-4;k<=4;k++){var t=new Date(est+k*864e5),p=hParts(t);if(p.year===y&&p.month===mo&&p.day===d)return t.toISOString().slice(0,10);}
+    for(var j=-25;j<=25;j++){var t2=new Date(est+j*864e5),q=hParts(t2);if(q.year===y&&q.month===mo&&q.day===d)return t2.toISOString().slice(0,10);}
+    return '';
+  }
+  function isH(s){var m=String(s||'').match(/^(\d{4})/);return !!(m&&+m[1]<1700);}
+  function dShow(s){if(!s)return '—';var g2=h2g(s);return isH(s)?(esc(s)+' هـ'+(g2?' <span class="mut">('+fdate(g2)+')</span>':'')):fdate(s);}
+  function expCell(s){if(!s)return '<span class="mut">—</span>';var g2=h2g(s),n=g2?daysTo(g2):null;if(n==null)return dShow(s);var c=n<0?'b-out':n<=30?'b-warn':'b-in';return dShow(s)+' <span class="badge '+c+'">'+(n<0?'منتهية منذ '+(-n)+' يوم':'باقي '+n+' يوم')+'</span>';}
+  function isCarArr(a){return Array.isArray(a)&&a.length&&a.filter(function(x){return x&&typeof x==='object'&&('plate' in x||'brand' in x);}).length>=Math.ceil(a.length/2);}
+  function findCars(o,depth){
+    if(depth>3||o==null)return null;
+    if(typeof o==='string'){if(o.length>2&&/^[\[{]/.test(o.trim())){try{return findCars(JSON.parse(o),depth+1);}catch(e){}}return null;}
+    if(isCarArr(o))return o;
+    if(typeof o==='object'&&!Array.isArray(o)){var ks=['cars','CARS','list','data','payload','state'];for(var i=0;i<ks.length;i++)if(o[ks[i]]!=null){var r=findCars(o[ks[i]],depth+1);if(r)return r;}
+      for(var k in o){if(ks.indexOf(k)>=0)continue;var r2=findCars(o[k],depth+1);if(r2)return r2;}}
+    return null;
+  }
+  function isData(v){return typeof v==='string'&&/^data:/.test(v);}
+  /* يفصل المرفقات (data URLs) عن البيانات: تبقى في الذاكرة فقط */
+  function lite(cars){
+    MEM={};
+    return cars.map(function(c,i){
+      var x={};for(var k in c){if(k==='events')continue;if(isData(c[k])){if(k!=='logo')MEM['c'+i+':'+k]=c[k];x['_has_'+k]=true;continue;}x[k]=c[k];}
+      x._i=i;
+      x.events=(Array.isArray(c.events)?c.events:[]).map(function(ev,j){var e={};for(var k2 in ev){if(isData(ev[k2])){MEM['e'+i+':'+j+':'+k2]=ev[k2];e._att=k2;continue;}e[k2]=ev[k2];}e._j=j;return e;});
+      return x;
+    });
+  }
+  function scanLocal(){
+    try{for(var i=0;i<localStorage.length;i++){var k=localStorage.key(i);if(!k||/^SAAD_ATT_|saad_unified|SAAD_UNIFIED/.test(k))continue;var v=localStorage.getItem(k);if(!v||v.length<20||!/plate/.test(v))continue;var c=findCars(v,0);if(c)return {cars:c,key:k};}}catch(e){}
+    return null;
+  }
+  function load(){
+    return new Promise(function(res,rej){
+      function local(why){var l=scanLocal();if(l){res({cars:lite(l.cars),_src:'نسخة المتصفح من برنامج السيارات ('+l.key+')'});return;}rej(new Error(why||'تعذّرت القراءة'));}
+      var db=fsdb();if(!db){local('لا يوجد اتصال بالسحابة');return;}
+      db.collection('cars_db').doc('main').get().then(function(s){var d=s&&s.exists&&s.data();var c=d&&findCars(d,0);if(!c||!c.length){local('سجل السيارات فارغ في السحابة');return;}res({cars:lite(c),_src:'السحابة: cars_db/main'});})
+        .catch(function(e){local('تعذّرت قراءة السحابة: '+(e&&e.message||e));});
+    });
+  }
+  function cars(){return (D.cars||[]).filter(function(c){return !isExcl(c);});}
+  function title(c){return [c.brand,c.model,c.year].filter(Boolean).join(' ')||'سيارة';}
+  function kindOf(ev){var t=String(ev.type||'');return /مخالف|violation|fine/i.test(t)?'vio':/تأمين|insur/i.test(t)?'ins':/صيان|maint|إصلاح|غيار/i.test(t)?'mnt':/فحص|inspect/i.test(t)?'insp':'oth';}
+  function unpaid(ev){return kindOf(ev)==='vio'&&!(ev.paid===true||ev.paid==='true'||ev.paid==='yes'||ev.paid==='مسدد'||ev.paid==='مسددة'||ev.paid===1);}
+  function vio(c){var v=(c.events||[]).filter(function(e){return kindOf(e)==='vio';}),u=v.filter(unpaid);return {n:v.length,un:u.length,unAmt:u.reduce(function(s,e){return s+(+e.amount||0);},0),amt:v.reduce(function(s,e){return s+(+e.amount||0);},0)};}
+  var EXPS=[['license_exp','الاستمارة'],['inspection_exp','الفحص'],['ins_exp','التأمين']];
+  function expiring(){var out=[];cars().forEach(function(c){EXPS.forEach(function(x){var v=c[x[0]];if(!v)return;var g2=h2g(v),n=g2?daysTo(g2):null;if(n!=null&&n<=60)out.push({c:c,what:x[1],v:v,n:n});});});return out.sort(function(a,b){return a.n-b.n;});}
+  function custodyOf(plate){
+    var out=[];try{var cd=APP.data.custody;if(!cd||!plate)return out;var np=String(plate).replace(/\s+/g,'');
+      CU._withBalance(cd,'3000').forEach(function(r){var l=r.link;if(r._ref||!l||l.type!=='veh')return;if(String(l.plate||'').replace(/\s+/g,'')===np)out.push(r);});}catch(e){}
+    return out;
+  }
+  function render(host,d,opt){
+    D=d;if(opt&&opt.view)UI.view=opt.view;
+    var views=[['cars','السيارات'],['exp','تجديدات قريبة (٦٠ يوماً)'],['vio','المخالفات'],['ev','كل الأحداث']];
+    var h='<div class="bar"><label>العرض</label><select onchange="VH.setView(this.value)">'+views.map(function(v){return '<option value="'+v[0]+'"'+(UI.view===v[0]?' selected':'')+'>'+v[1]+'</option>';}).join('')+'</select>'+
+      '<input type="text" id="vh-q" placeholder="بحث بالماركة أو اللوحة…" value="'+esc(UI.q)+'" oninput="VH.search(this.value)">'+
+      '<button class="btn ghost sm" onclick="VH.exportView()">⬇ Excel</button><button class="btn ghost sm" onclick="window.print()">🖨 طباعة</button></div>';
+    h+='<div class="cards" style="margin-bottom:14px">'+cards(D).map(card).join('')+'</div>';
+    var q=UI.q.toLowerCase(),match=function(c){return !q||[c.brand,c.model,c.plate,c.color,c.year].join(' ').toLowerCase().indexOf(q)>=0;};
+    var cs=cars().filter(match);
+    if(UI.view==='cars'){
+      ROWS=cs;
+      if(!cs.length)h+='<div class="empty">لا توجد سيارات مطابقة</div>';
+      else{h+='<div class="tblw"><table><thead><tr><th>السيارة</th><th>اللوحة</th><th>اللون</th><th>انتهاء الاستمارة</th><th>انتهاء الفحص</th><th>انتهاء التأمين</th><th class="num">مخالفات غير مسددة</th><th>مرفقات</th></tr></thead><tbody>';
+        cs.forEach(function(c,i){var v=vio(c);h+='<tr class="click" onclick="VH.open('+i+')"><td>'+esc(title(c))+'</td><td>'+esc(c.plate||'')+'</td><td>'+esc(c.color||'')+'</td><td>'+expCell(c.license_exp)+'</td><td>'+expCell(c.inspection_exp)+'</td><td>'+expCell(c.ins_exp)+'</td><td class="num'+(v.un?' out':'')+'">'+(v.un?v.un+' · '+fmt(v.unAmt)+' ر.س':'—')+'</td><td>'+(attCount(c)?'<button class="btn ghost sm" onclick="event.stopPropagation();VH.open('+i+')">📎 '+attCount(c)+'</button>':'')+'</td></tr>';});
+        h+='</tbody></table></div>';}
+    }else if(UI.view==='exp'){
+      var xs=expiring().filter(function(x){return match(x.c);});
+      if(!xs.length)h+='<div class="empty">لا توجد تجديدات خلال ٦٠ يوماً</div>';
+      else{h+='<div class="tblw"><table><thead><tr><th>السيارة</th><th>اللوحة</th><th>البند</th><th>تاريخ الانتهاء</th></tr></thead><tbody>';
+        xs.forEach(function(x){h+='<tr><td>'+esc(title(x.c))+'</td><td>'+esc(x.c.plate||'')+'</td><td>'+x.what+'</td><td>'+expCell(x.v)+'</td></tr>';});h+='</tbody></table></div>';}
+    }else{
+      ROWS=[];cs.forEach(function(c){(c.events||[]).forEach(function(e){if(UI.view==='vio'&&kindOf(e)!=='vio')return;ROWS.push({c:c,e:e});});});
+      ROWS.sort(function(a,b){return String(h2g(b.e.date)||b.e.date||'').localeCompare(String(h2g(a.e.date)||a.e.date||''));});
+      if(!ROWS.length)h+='<div class="empty">'+(UI.view==='vio'?'لا توجد مخالفات مسجّلة':'لا توجد أحداث مسجّلة')+'</div>';
+      else{h+='<div class="tblw"><table><thead><tr><th>التاريخ</th><th>السيارة</th><th>النوع</th><th>البيان</th><th class="num">المبلغ</th>'+(UI.view==='vio'?'<th>السداد</th>':'')+'<th>مرفق</th></tr></thead><tbody>';
+        ROWS.forEach(function(x,i){var e=x.e;h+='<tr><td>'+dShow(e.date)+'</td><td>'+esc(title(x.c))+' · '+esc(x.c.plate||'')+'</td><td>'+esc(e.type||'')+'</td><td>'+esc([e.party,e.ref,e.notes].filter(Boolean).join(' · '))+'</td><td class="num">'+(e.amount?fmt(e.amount):'—')+'</td>'+(UI.view==='vio'?'<td>'+(unpaid(e)?'<span class="badge b-out">غير مسددة</span>':'<span class="badge b-in">مسددة</span>')+'</td>':'')+'<td>'+(e._att?'<button class="btn ghost sm" onclick="VH.evAtt('+x.c._i+','+e._j+')">📎</button>':'')+'</td></tr>';});
+        h+='</tbody></table></div>';}
+    }
+    var ex=(D.cars||[]).length-cars().length;if(ex)h+='<div class="note">مستبعد حسب الإعدادات: '+ex+' سيارة.</div>';
+    h+='<div class="note">قراءة فقط من برنامج السيارات. للتعديل أو تسجيل حدث استخدم برنامج السيارات نفسه.</div>';
+    host.innerHTML=h;
+  }
+  function attKeys(c){return Object.keys(c).filter(function(k){return /^_has_/.test(k)&&k!=='_has_logo';}).map(function(k){return k.slice(5);});}
+  function attCount(c){return attKeys(c).length+(c.events||[]).filter(function(e){return e._att;}).length;}
+  var ATT_LBL={form:'صورة الاستمارة',img:'صورة',license_img:'صورة الاستمارة',ins_img:'وثيقة التأمين'};
+  function open(i){
+    var c=ROWS[i];if(!c||!c.events)return;var v=vio(c);
+    var h=dr('السيارة',title(c))+dr('اللوحة',c.plate)+dr('اللون',c.color)+dr('رقم الهيكل',c.vin)+dr('الرقم التسلسلي',c.serial)+dr('نوع التسجيل',c.reg)+
+      dr('انتهاء الاستمارة',expCell(c.license_exp),true)+dr('انتهاء الفحص',expCell(c.inspection_exp),true)+
+      dr('شركة التأمين',c.ins_co)+dr('بداية التأمين',dShow(c.ins_start),true)+dr('انتهاء التأمين',expCell(c.ins_exp),true)+
+      dr('المخالفات',v.n?(v.n+' مخالفة · غير المسدد '+v.un+' بمبلغ '+fmt(v.unAmt)+' ر.س'):'لا توجد');
+    var ks=attKeys(c);if(ks.length)h+='<div style="margin:10px 0;display:flex;gap:6px;flex-wrap:wrap">'+ks.map(function(k){return '<button class="btn sm" onclick="VH.carAtt('+c._i+',\''+k+'\')">📎 '+esc(ATT_LBL[k]||k)+'</button>';}).join('')+'</div>';
+    var evs=(c.events||[]).slice().sort(function(a,b){return String(h2g(b.date)||b.date||'').localeCompare(String(h2g(a.date)||a.date||''));});
+    if(evs.length){h+='<h3 style="margin:12px 0 6px;color:var(--gold2)">سجل السيارة</h3><div class="tblw"><table><thead><tr><th>التاريخ</th><th>النوع</th><th>البيان</th><th class="num">المبلغ</th><th>مرفق</th></tr></thead><tbody>'+
+      evs.map(function(e){return '<tr><td>'+dShow(e.date)+'</td><td>'+esc(e.type||'')+(kindOf(e)==='vio'?(unpaid(e)?' <span class="badge b-out">غير مسددة</span>':' <span class="badge b-in">مسددة</span>'):'')+'</td><td>'+esc([e.party,e.ref,e.notes].filter(Boolean).join(' · '))+'</td><td class="num">'+(e.amount?fmt(e.amount):'—')+'</td><td>'+(e._att?'<button class="btn ghost sm" onclick="VH.evAtt('+c._i+','+e._j+','+i+')">📎</button>':'')+'</td></tr>';}).join('')+'</tbody></table></div>';}
+    var cu=custodyOf(c.plate);
+    if(cu.length){var tot=cu.reduce(function(s,r){return s+(+r.amount||0);},0);h+='<h3 style="margin:12px 0 6px;color:var(--gold2)">مصروفاتها من العهدة: '+fmt(tot)+' ر.س</h3><div class="tblw"><table><thead><tr><th>التاريخ</th><th>البيان</th><th>التصنيف</th><th class="num">المبلغ</th></tr></thead><tbody>'+
+      cu.map(function(r){return '<tr><td>'+fdate(r.date)+'</td><td>'+esc(r.desc||'')+'</td><td>'+esc(r.cat||'')+'</td><td class="num">'+fmt(r.amount)+'</td></tr>';}).join('')+'</tbody></table></div>';}
+    openModal('ملف السيارة',h);
+  }
+  function fromSource(key){
+    if(MEM[key])return Promise.resolve({dataUrl:MEM[key]});
+    return load().then(function(d){if(MEM[key])return {dataUrl:MEM[key]};throw new Error('المرفق غير موجود في برنامج السيارات');});
+  }
+  function backBtn(ci){var k=-1;ROWS.forEach(function(c,i){if(c&&c._i===ci)k=i;});return k>=0?'<button class="btn ghost sm" onclick="VH.open('+k+')">↩ ملف السيارة</button>':'';}
+  function carAtt(ci,k){var c=(D.cars||[])[ci]||{};ATV.show((ATT_LBL[k]||k)+' — '+(c.plate||''),fromSource('c'+ci+':'+k),UI.view==='cars'?backBtn(ci):'');}
+  function evAtt(ci,j,back){var c=(D.cars||[])[ci]||{},e=(c.events||[])[j]||{};ATV.show((e.type||'مرفق')+' — '+(c.plate||''),fromSource('e'+ci+':'+j+':'+(e._att||'img')),back!=null?'<button class="btn ghost sm" onclick="VH.open('+back+')">↩ ملف السيارة</button>':'');}
+  function cards(d){
+    D=d;var cs=cars(),xs=expiring(),uv=0,ua=0;cs.forEach(function(c){var v=vio(c);uv+=v.un;ua+=v.unAmt;});
+    var ins=cs.filter(function(c){var g2=h2g(c.ins_exp),n=g2?daysTo(g2):null;return n!=null&&n>=0;}).length;
+    return [{label:'🚗 السيارات',value:String(cs.length),unit:'سيارة',tone:'gold',note:'تأمينها ساري: '+ins,go:"APP.go('cars',{view:'cars'})"},
+      {label:'تجديدات خلال ٦٠ يوماً',value:String(xs.length),unit:'بند',tone:xs.length?'out':'in',acc:xs.length?'var(--out)':'var(--in)',note:xs.length?(title(xs[0].c)+' — '+xs[0].what):'لا شيء قريب',go:"APP.go('cars',{view:'exp'})"},
+      {label:'مخالفات غير مسددة',value:fmt(ua),unit:'ر.س',tone:uv?'out':'in',acc:uv?'var(--out)':'var(--in)',note:uv+' مخالفة',go:"APP.go('cars',{view:'vio'})"}];
+  }
+  function sheets(d){
+    D=d;var r1=[['السيارة','اللوحة','اللون','رقم الهيكل','انتهاء الاستمارة (هـ)','انتهاء الاستمارة (م)','انتهاء الفحص (هـ)','انتهاء الفحص (م)','شركة التأمين','انتهاء التأمين (هـ)','انتهاء التأمين (م)','مخالفات غير مسددة','مبلغها']];
+    cars().forEach(function(c){var v=vio(c);r1.push([title(c),c.plate||'',c.color||'',c.vin||'',c.license_exp||'',h2g(c.license_exp),c.inspection_exp||'',h2g(c.inspection_exp),c.ins_co||'',c.ins_exp||'',h2g(c.ins_exp),v.un,v.unAmt]);});
+    var r2=[['التاريخ','التاريخ (م)','السيارة','اللوحة','النوع','الجهة','المرجع','ملاحظات','المبلغ','مسددة']];
+    cars().forEach(function(c){(c.events||[]).forEach(function(e){r2.push([e.date||'',h2g(e.date),title(c),c.plate||'',e.type||'',e.party||'',e.ref||'',e.notes||'',+e.amount||0,kindOf(e)==='vio'?(unpaid(e)?'لا':'نعم'):'']);});});
+    return [{name:'السيارات',rows:r1},{name:'السيارات - الأحداث',rows:r2}];
+  }
+  function exportView(){
+    if(typeof XLSX==='undefined'){toast('مكتبة Excel لم تُحمَّل (تحقّق من الإنترنت)');return;}
+    var wb=XLSX.utils.book_new();sheets(APP.data.cars).forEach(function(s){var ws=XLSX.utils.aoa_to_sheet(RPT_HEAD.concat(s.rows));ws['!views']=[{RTL:true}];XLSX.utils.book_append_sheet(wb,ws,s.name);});
+    XLSX.writeFile(wb,'السيارات_'+today()+'.xlsx');
+  }
+  var _qT=null;
+  APP.register({
+    id:'cars',title:'السيارات',icon:'🚗',
+    source:'برنامج سيارات الشيخ سعد (السحابة: cars_db/main)',
+    load:load,
+    count:function(d){return (d.cars||[]).length;},
+    cards:cards,render:render,sheets:sheets
+  });
+  return {setView:function(v){UI.view=v;APP.go('cars');},open:open,carAtt:carAtt,evAtt:evAtt,exportView:exportView,_h2g:h2g,
+    search:function(v){clearTimeout(_qT);_qT=setTimeout(function(){UI.q=v.trim();APP.go('cars');var el=g('vh-q');if(el){el.focus();el.setSelectionRange(el.value.length,el.value.length);}},300);}};
+})();
+</script>
+
 <!-- ===================== النسخ والمصادر ===================== -->
 <script>
 var BK={
