@@ -3645,7 +3645,7 @@ async function loadFromCloud(force) {
       const data = snap.data();
       if (data.emps && data.emps.length) {
         // الأحدث يفوز: إن كانت نسخة هذا الجهاز أحدث من السحابة لا نكتب فوقها
-        try{ var lraw=localStorage.getItem(STORAGE_KEY); if(!force && lraw){ var ld=JSON.parse(lraw); if(ld&&ld.savedAt&&data.savedAt&&new Date(ld.savedAt)>new Date(data.savedAt)){ _cloudBaseAt=data.savedAt||_cloudBaseAt; return false; } } }catch(_){}
+        try{ var lraw=localStorage.getItem(STORAGE_KEY); if(!force && lraw){ var ld=JSON.parse(lraw); if(ld&&ld.savedAt&&data.savedAt&&new Date(ld.savedAt)>new Date(data.savedAt)){ _cloudBaseAt=data.savedAt||_cloudBaseAt; try{ const ms0=await MEDIA_COL.get(); ms0.forEach(function(doc){ var id=doc.id, m=doc.data()||{}; profiles[id]=profiles[id]||{}; if(m.photo) profiles[id].photo=m.photo; if(m.docs&&m.docs.length) profiles[id].docs=m.docs; _mediaHash[id]=_mh(profiles,id); }); }catch(_me0){ console.error('Media load error:',_me0); } return false; } } }catch(_){}
         emps = data.emps; att = data.att || att; lvReqs = data.lvReqs || lvReqs;
         _cloudBaseAt = data.savedAt || _cloudBaseAt;
         disc = data.disc || disc; if (data.profiles) profiles = data.profiles; if (data.loans) loans = data.loans; if (data.payrollArchive) payrollArchive = data.payrollArchive; if (data.closedMonths) closedMonths = data.closedMonths;
