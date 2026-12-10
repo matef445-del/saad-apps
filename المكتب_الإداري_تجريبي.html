@@ -250,6 +250,7 @@ var PRIV={n3001:'',n3002:'',nOffice:'',excl:'',ownerRx:'',accPrefix:'',extraProp
 try{var _p=JSON.parse(localStorage.getItem(PRIV_KEY)||'null');if(_p)for(var _q in _p)PRIV[_q]=_p[_q];}catch(e){}
 function ACC(n){return PRIV.accPrefix?PRIV.accPrefix+n:'\u0000\u0000';}
 function hasPriv(){try{return !!localStorage.getItem(PRIV_KEY);}catch(e){return false;}}
+var EXCL_NAME=PRIV.excl||'';
 
 /* ---------- التطبيق ---------- */
 var APP={
@@ -359,7 +360,7 @@ var CU=(function(){
   function derivedGrants(key){
     if(key!=='3001'&&key!=='3002')return [];
     var main=acc('3000');var out=[];
-    (main.rows||[]).forEach(function(r){if(CUST_ROUTE[r.cat]===key){out.push({id:'der_'+r.id,date:r.date,desc:r.desc,amount:+r.amount||0,type:'منح عهدة',cat:r.cat,inv:r.inv||'',note:r.note||'',att:[],_derived:true,_src:r.id});}});
+    (main.rows||[]).forEach(function(r){if(CUST_ROUTE[r.cat]===key){out.push({id:'der_'+r.id,date:r.date,desc:r.desc,amount:+r.amount||0,type:'منح عهدة',cat:r.cat,inv:r.inv||'',note:r.note||'',att:r.att||[],_derived:true,_src:r.id});}});
     return out;
   }
   function derivedPropExp(){
@@ -371,13 +372,13 @@ var CU=(function(){
       if(!(dirOf(r.type)>0)||(r.date||'')<PROP_FROM)return;
       var k=(r.date||'')+'|'+(+r.amount||0)+'|'+((r.desc||'')+'').slice(0,12);
       if(seenDep[k])return;seenDep[k]=1;
-      out.push({id:'derdep_'+(r.id||(r.date+'_'+r.amount+'_'+(r.desc||'').slice(0,8))),date:r.date,desc:r.desc,amount:+r.amount||0,type:'إيداع',cat:r.cat||'إيراد عقار',inv:r.inv||r.invoice||'',note:r.note||'',att:[],_derived:true,_srcAcc:src});
+      out.push({id:'derdep_'+(r.id||(r.date+'_'+r.amount+'_'+(r.desc||'').slice(0,8))),date:r.date,desc:r.desc,amount:+r.amount||0,type:'إيداع',cat:r.cat||'إيراد عقار',inv:r.inv||r.invoice||'',note:r.note||'',att:r.att||[],_derived:true,_srcAcc:src});
     }
     (acc('bank').rows||[]).forEach(function(r){addDep(r,'bank');});
     (acc('3003').rows||[]).forEach(function(r){addDep(r,'3003');});
     (acc('3000').rows||[]).forEach(function(r){
       if((r.cat==='تحويل من حساب العقار'||r.cat==='تحويل من العقار')&&(r.date||'')>=PROP_FROM){
-        out.push({id:'derxfer_'+r.id,date:r.date,desc:r.desc,amount:+r.amount||0,type:'تحويل للرئيسي',cat:'تحويل من حساب العقار',inv:r.inv||'',note:r.note||'',att:[],_derived:true,_src:r.id,_srcAcc:'3000'});
+        out.push({id:'derxfer_'+r.id,date:r.date,desc:r.desc,amount:+r.amount||0,type:'تحويل للرئيسي',cat:'تحويل من حساب العقار',inv:r.inv||'',note:r.note||'',att:r.att||[],_derived:true,_src:r.id,_srcAcc:'3000'});
       }
     });
     return out;
@@ -451,13 +452,13 @@ var CU=(function(){
     h+='<div class="cards" style="margin-bottom:14px">'+cs.map(card).join('')+'</div>';
     var view=rows.slice().reverse(); ROWS_VIEW=view;
     if(!view.length){h+='<div class="empty">لا توجد قيود مطابقة</div>';host.innerHTML=h;return;}
-    h+='<div class="tblw"><table><thead><tr><th>التاريخ</th><th>رقم</th><th>البيان</th><th>التصنيف</th><th>النوع</th><th class="num">وارد</th><th class="num">صادر</th><th class="num">الرصيد</th></tr></thead><tbody>';
+    h+='<div class="tblw"><table><thead><tr><th>التاريخ</th><th>رقم</th><th>البيان</th><th>التصنيف</th><th>النوع</th><th class="num">وارد</th><th class="num">صادر</th><th class="num">الرصيد</th><th>مرفق</th></tr></thead><tbody>';
     view.forEach(function(r,i){
       var k=r._ref?'ref':kind(r), a=+r.amount||0, isIn=!m.simple&&r._dir>0;
       var badge=r._ref?'<span class="badge">مرجعية</span>':k==='in'?'<span class="badge b-in">وارد</span>':k==='tr'?'<span class="badge b-tr">تحويل</span>':'<span class="badge b-out">مصروف</span>';
       var lk=r.link?(' <span class="mut">'+(r.link.type==='emp'?'👤':r.link.type==='veh'?'🚗':'🏠')+' '+esc(r.link.name||'')+'</span>'):'';
       h+='<tr class="click" onclick="CU.openRow('+i+')"><td>'+fdate(normDate(r.date)||r.date)+'</td><td>'+esc(r.inv||'')+'</td><td>'+esc(r.desc||'')+lk+'</td><td>'+esc(r.cat||'')+'</td><td>'+badge+'</td>'+
-        '<td class="num in">'+(isIn?fmt(a):'')+'</td><td class="num out">'+(!isIn?fmt(a):'')+'</td><td class="num">'+fmt(r._bal)+'</td></tr>';
+        '<td class="num in">'+(isIn?fmt(a):'')+'</td><td class="num out">'+(!isIn?fmt(a):'')+'</td><td class="num">'+fmt(r._bal)+'</td><td>'+((r.att&&r.att.length)?'<button class="btn ghost sm" title="عرض المرفق" onclick="event.stopPropagation();CU.viewAtt('+i+',0)">📎'+(r.att.length>1?' '+r.att.length:'')+'</button>':'')+'</td></tr>';
     });
     h+='</tbody></table></div><div class="note">الترتيب من الأحدث إلى الأقدم، والرصيد التراكمي محسوب زمنياً بنفس طريقة برنامج العهد. للتعديل أو الإضافة استخدم برنامج العهد نفسه.</div>';
     host.innerHTML=h;
@@ -468,9 +469,40 @@ var CU=(function(){
     var h=dr('الحساب',META[UI.acc].name)+dr('التاريخ',fdate(normDate(r.date)||r.date))+dr('رقم الفاتورة',r.inv)+dr('البيان',r.desc)+dr('المبلغ',fmt(r.amount)+' ر.س')+dr('النوع',r.type)+dr('التصنيف',r.cat)+
       dr('التصنيف في التقارير',r._ref?'مرجعية (لا تؤثر في الرصيد)':k==='in'?'وارد':k==='tr'?'تحويل داخلي':'مصروف')+dr('الرصيد بعد القيد',fmt(r._bal)+' ر.س')+
       dr('مرتبط بـ',r.link?((r.link.type==='emp'?'موظف: ':r.link.type==='veh'?'سيارة: ':'عقار: ')+(r.link.name||'')):'')+dr('ملاحظة',r.note)+
-      dr('المرفقات',(r.att&&r.att.length)?r.att.map(function(a){return a.name||'مرفق';}).join('، '):'')+
+      ((r.att&&r.att.length)?'<div class="dr"><span>المرفقات</span><b>'+r.att.map(function(a,j){return '<button class="btn ghost sm" style="margin:2px" onclick="CU.viewAtt('+i+','+j+')">'+((a.type||'').indexOf('pdf')>=0?'📄 ':'🖼️ ')+esc(String(a.name||'مرفق').slice(0,30))+'</button>';}).join('')+'</b></div>':dr('المرفقات',''))+
       (r._derived?dr('المصدر','قيد مشتقّ تلقائياً من '+(r._srcAcc==='bank'?'الكشف البنكي':'الحساب الرئيسي')):'');
     openModal('تفاصيل القيد',h);
+  }
+  /* عرض المرفق: قراءة فقط من برنامج العهد (نسخة المتصفح ثم السحابة)، بلا نسخ ولا حفظ */
+  var ATT_COL='custody_attachments_db';
+  function getAtt(a){
+    return new Promise(function(res,rej){
+      if(!a||!a.id||!/^[A-Za-z0-9_\-]+$/.test(a.id)){rej(new Error('مرجع غير صالح'));return;}
+      try{var l=localStorage.getItem('SAAD_ATT_'+a.id);if(l){res(l);return;}}catch(e){}
+      var db=null;try{if(!APP.offline&&typeof firebase!=='undefined'&&firebase.apps.length)db=firebase.firestore();}catch(e){}
+      if(!db){rej(new Error('المرفق غير موجود في هذا المتصفح، ويحتاج تسجيل الدخول لقراءته من السحابة'));return;}
+      db.collection(ATT_COL).doc(a.id).get().then(function(d){var x=d&&d.exists&&d.data();if(x&&x.data)res(x.data);else rej(new Error('المرفق غير موجود في السحابة'));}).catch(function(e){rej(new Error('تعذّرت قراءة المرفق من السحابة'));});
+    });
+  }
+  function toBlobUrl(du){var p=String(du).split(','),mime=((p[0]||'').match(/data:([^;,]+)/)||[])[1]||'application/octet-stream';
+    var bin=atob(p[1]||''),u=new Uint8Array(bin.length);for(var i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);return {url:URL.createObjectURL(new Blob([u],{type:mime})),mime:mime};}
+  var _attUrl=null;
+  function viewAtt(i,j){
+    var r=ROWS_VIEW[i];if(!r||!r.att||!r.att[j])return;var a=r.att[j],nm=a.name||'مرفق';
+    openModal('📎 '+nm,'<div class="mut">جارٍ فتح المرفق…</div>');
+    getAtt(a).then(function(du){
+      if(_attUrl){try{URL.revokeObjectURL(_attUrl);}catch(e){}}
+      var b=toBlobUrl(du);_attUrl=b.url;var h='';
+      if(/^image\//.test(b.mime))h='<div style="text-align:center"><img src="'+b.url+'" alt="" style="max-width:100%;max-height:70vh;border-radius:8px;background:#fff"></div>';
+      else if(b.mime==='application/pdf')h='<iframe src="'+b.url+'" style="width:100%;height:70vh;border:0;border-radius:8px;background:#fff"></iframe>';
+      else h='<div class="note">هذا النوع من الملفات لا يُعرض هنا، استخدم زر الفتح.</div>';
+      h+='<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">'+
+        (r.att.length>1?r.att.map(function(x,k){return '<button class="btn '+(k===j?'':'ghost ')+'sm" onclick="CU.viewAtt('+i+','+k+')">'+(k+1)+'</button>';}).join(''):'')+
+        '<a class="btn ghost sm" href="'+b.url+'" target="_blank" rel="noopener">↗ فتح في نافذة</a>'+
+        '<button class="btn ghost sm" onclick="CU.openRow('+i+')">↩ تفاصيل القيد</button></div>'+
+        '<div class="note">يُعرض من برنامج العهد للقراءة فقط، ولا يُحفظ في هذا البرنامج.</div>';
+      g('mBody').innerHTML=h;
+    }).catch(function(e){g('mBody').innerHTML='<div class="note">'+esc(e.message||'تعذّر فتح المرفق')+'</div>';});
   }
   function exportAcc(){
     if(typeof XLSX==='undefined'){toast('مكتبة Excel لم تُحمَّل (تحقّق من الإنترنت)');return;}
@@ -526,7 +558,7 @@ var CU=(function(){
       return out;
     }
   });
-  return {setAcc:function(k){UI.acc=k;APP.go('custody');},openRow:openRow,exportAcc:exportAcc,search:search,
+  return {setAcc:function(k){UI.acc=k;APP.go('custody');},openRow:openRow,viewAtt:viewAtt,exportAcc:exportAcc,search:search,
     goMonth:function(){var t=today();UI.acc='3000';UI.years=[t.slice(0,4)];UI.months=[t.slice(5,7)];APP.go('custody');},
     _summary:function(d,k){use(d);return summary(k);}, _withBalance:function(d,k){use(d);return withBalance(k);}};
 })();
@@ -1096,6 +1128,290 @@ var RE=(function(){
     showFiles:function(){openModal('كشوف حساب العقار المستوردة','<div class="tblw"><table><thead><tr><th>الملف</th><th>الفترة</th><th class="num">الإيداعات</th><th class="num">السحوبات</th><th>المطابقة مع الترويسة</th></tr></thead><tbody>'+(ST.files||[]).map(function(x){return '<tr><td>'+esc(x.name)+'</td><td>'+fdate(x.from)+' – '+fdate(x.to)+'</td><td class="num">'+x.nIn+' · '+fmt(x.sIn)+'</td><td class="num">'+x.nOut+' · '+fmt(x.sOut)+'</td><td>'+(x.ok?'<span class="badge b-ok">مطابق</span>':'<span class="badge b-out">غير مطابق</span><div class="note">'+esc(x.msg||'')+'</div>')+'</td></tr>';}).join('')+'</tbody></table></div><div style="margin-top:12px"><button class="btn ghost sm" onclick="RE.clearImported()">مسح كل الكشوف المستوردة</button></div>');},
     _check:checkHead,_period:periodOf,_gaps:gaps,
     _parse:parseAlinmaRows,_prep:prep,_rows:function(d){prep(d);return R();},_ST:function(){return ST;},_ncv:function(){return NCV;},_setST:function(s){ST=s;bump();}};
+})();
+</script>
+
+<!-- ===================== أدوات مشتركة: عارض المرفقات والقراءة من السحابة ===================== -->
+<script>
+function fsdb(){try{if(!APP.offline&&typeof firebase!=='undefined'&&firebase.apps&&firebase.apps.length)return firebase.firestore();}catch(e){}return null;}
+function lsRead(k){try{var s=localStorage.getItem(k);return s?JSON.parse(s):null;}catch(e){return null;}}
+function daysTo(d){var m=String(d||'').match(/^(\d{4})-(\d{2})-(\d{2})/);if(!m)return null;var t=new Date(+m[1],+m[2]-1,+m[3]),n=new Date();n.setHours(0,0,0,0);return Math.round((t-n)/86400000);}
+function expBadge(d){var n=daysTo(d);if(n==null)return esc(d||'—');var c=n<0?'b-out':n<=60?'b-warn':'b-in';return fdate(d)+' <span class="badge '+c+'">'+(n<0?'منتهية منذ '+(-n)+' يوم':'باقي '+n+' يوم')+'</span>';}
+function isExcl(o){if(!SETTINGS.excludeSaeed||!EXCL_NAME)return false;try{return JSON.stringify(o).indexOf(EXCL_NAME)>=0;}catch(e){return false;}}
+/* عارض موحّد للمرفقات: يعرض صورة أو PDF للقراءة فقط، ولا يحفظ شيئاً في هذا البرنامج */
+var ATV=(function(){
+  var cur=null;
+  function blob(du){var p=String(du).split(','),mime=((p[0]||'').match(/data:([^;,]+)/)||[])[1]||'application/octet-stream';var bin=atob(p[1]||''),u=new Uint8Array(bin.length);for(var i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);return {url:URL.createObjectURL(new Blob([u],{type:mime})),mime:mime};}
+  function show(title,promise,extra){
+    openModal('📎 '+title,'<div class="mut">جارٍ فتح المرفق…</div>');
+    Promise.resolve(promise).then(function(o){
+      if(cur){try{URL.revokeObjectURL(cur);}catch(e){}cur=null;}
+      var url,mime;
+      if(o&&o.dataUrl){var b=blob(o.dataUrl);url=b.url;mime=b.mime;cur=url;}
+      else if(o&&o.url){url=o.url;mime=/\.pdf$/i.test(o.url)?'application/pdf':/\.(png|jpe?g|webp|gif)$/i.test(o.url)?'image/x':'';}
+      else throw new Error('المرفق غير موجود');
+      var h=/^image\//.test(mime)?'<div style="text-align:center"><img src="'+url+'" alt="" style="max-width:100%;max-height:70vh;border-radius:8px;background:#fff"></div>':
+        mime==='application/pdf'?'<iframe src="'+url+'" style="width:100%;height:70vh;border:0;border-radius:8px;background:#fff"></iframe>':'<div class="note">هذا النوع لا يُعرض هنا، استخدم زر الفتح.</div>';
+      h+='<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">'+(extra||'')+'<a class="btn ghost sm" href="'+url+'" target="_blank" rel="noopener">↗ فتح في نافذة</a></div><div class="note">يُعرض من برنامجه الأصلي للقراءة فقط، ولا يُحفظ في هذا البرنامج.</div>';
+      g('mBody').innerHTML=h;
+    }).catch(function(e){var m=e&&e.message||'';if(!/[\u0600-\u06FF]/.test(m))m='تعذّرت قراءة المرفق من السحابة. تأكّد من الاتصال وتسجيل الدخول.';g('mBody').innerHTML='<div class="note">'+esc(m)+'</div>'+(extra?'<div style="margin-top:10px">'+extra+'</div>':'');});
+  }
+  return {show:show};
+})();
+</script>
+
+<!-- ===================== قسم الرواتب وشؤون الموظفين ===================== -->
+<script>
+/* يقرأ من برنامج «الرواتب والموارد البشرية» (payroll_hr_saad_alawdah_v2.html):
+   السحابة saad_apps/payroll_data (قراءة فقط)، وإن تعذّرت فمن نسخة المتصفح saad_awadah_hr_v2.
+   مستندات الموظفين تُقرأ عند الطلب فقط من saad_apps/payroll_data/media ولا تُنسخ هنا. */
+var HR=(function(){
+  var MONTHS=['يناير','فبراير','مارس','أبريل','مايو','يونيو','يوليو','أغسطس','سبتمبر','أكتوبر','نوفمبر','ديسمبر'];
+  var LV={annual:'سنوية',sick:'مرضية',emergency:'اضطرارية',unpaid:'بدون راتب'};
+  var KIND={loan:'سلفة',recurring:'خصم متكرر',once:'مرة واحدة'};
+  var D=null,UI={view:'emps',q:''},LOCALDOCS={},ROWS=[];
+  function lite(p){var o={};Object.keys(p||{}).forEach(function(id){var x=Object.assign({},p[id]);if(x.docs&&x.docs.length)LOCALDOCS[id]=x.docs;delete x.photo;delete x.docs;o[id]=x;});return o;}
+  function pick(d,src){return {emps:d.emps||[],profiles:lite(d.profiles),payrollArchive:d.payrollArchive||[],loans:d.loans||[],lvReqs:d.lvReqs||[],closedMonths:d.closedMonths||[],mediaIds:d.mediaIds||null,savedAt:d.savedAt||null,_src:src};}
+  function load(){
+    return new Promise(function(res,rej){
+      function local(why){var l=lsRead('saad_awadah_hr_v2');if(l&&l.emps&&l.emps.length){res(pick(l,'نسخة المتصفح من برنامج الرواتب (saad_awadah_hr_v2)'));return;}rej(new Error(why||'تعذّرت القراءة'));}
+      var db=fsdb();if(!db){local('لا يوجد اتصال بالسحابة');return;}
+      db.collection('saad_apps').doc('payroll_data').get().then(function(s){var d=s&&s.exists&&s.data();if(!d||!d.emps||!d.emps.length){local('مستند الرواتب فارغ في السحابة');return;}res(pick(d,'السحابة: saad_apps/payroll_data'));})
+        .catch(function(e){local('تعذّرت قراءة السحابة: '+(e&&e.message||e));});
+    });
+  }
+  function emps(){return (D.emps||[]).filter(function(e){return !isExcl(e);});}
+  function prof(id){return (D.profiles||{})[id]||{};}
+  function nameOf(id){var e=(D.emps||[]).filter(function(x){return x.id===id;})[0];return e?e.name:('#'+id);}
+  function mser(y,m0){return y*12+m0;}
+  function lCount(l){return l.kind==='once'?1:Math.max(1,Math.ceil((+l.total||0)/((+l.monthly||0)||1)));}
+  function lStart(l){var p=(l.start||'').split('-').map(Number);return mser(p[0]||new Date().getFullYear(),(p[1]||1)-1);}
+  function lInst(l,s){if(!l||l.status==='paused')return 0;var off=s-lStart(l),n=lCount(l);if(off<0||off>=n)return 0;if(l.kind==='once')return +l.total||0;if(off===n-1)return Math.max(0,(+l.total||0)-(+l.monthly||0)*(n-1));return +l.monthly||0;}
+  function lPaid(l){var now=new Date(),es=mser(now.getFullYear(),now.getMonth()),s=0,ss=lStart(l),n=lCount(l);for(var k=0;k<n;k++)if(ss+k<=es)s+=lInst(l,ss+k);return s;}
+  function lLbl(s){return MONTHS[s%12]+' '+Math.floor(s/12);}
+  function arch(){return (D.payrollArchive||[]).slice().sort(function(a,b){return (b.year*12+b.month)-(a.year*12+a.month);});}
+  function expiring(){var out=[];emps().forEach(function(e){var p=prof(e.id);[['الإقامة/الهوية',p.idExp],['الجواز',p.passExp],['العقد',p.contractEnd]].forEach(function(x){var n=daysTo(x[1]);if(n!=null&&n<=60)out.push({e:e,what:x[0],d:x[1],n:n});});});return out.sort(function(a,b){return a.n-b.n;});}
+  function hasMedia(id){return !D.mediaIds||D.mediaIds.map(String).indexOf(String(id))>=0||!!LOCALDOCS[id];}
+  function render(host,d,opt){
+    D=d;if(opt&&opt.view)UI.view=opt.view;
+    var views=[['emps','الموظفون'],['arch','كشوف الرواتب المصروفة'],['loans','السلف والخصومات المجدولة'],['leaves','الإجازات'],['exp','وثائق تنتهي قريباً']];
+    var h='<div class="bar"><label>العرض</label><select onchange="HR.setView(this.value)">'+views.map(function(v){return '<option value="'+v[0]+'"'+(UI.view===v[0]?' selected':'')+'>'+v[1]+'</option>';}).join('')+'</select>'+
+      '<input type="text" placeholder="بحث باسم أو وظيفة…" value="'+esc(UI.q)+'" oninput="HR.search(this.value)" id="hr-q">'+
+      '<button class="btn ghost sm" onclick="HR.exportView()">⬇ Excel</button><button class="btn ghost sm" onclick="window.print()">🖨 طباعة</button></div>';
+    var ex=(D.emps||[]).length-emps().length;
+    h+='<div class="cards" style="margin-bottom:14px">'+cards(D).map(card).join('')+'</div>';
+    var q=UI.q.toLowerCase(),match=function(s){return !q||String(s||'').toLowerCase().indexOf(q)>=0;};
+    if(UI.view==='emps'){
+      ROWS=emps().filter(function(e){return match(e.name)||match(e.job)||match(e.code)||match(prof(e.id).nameEN);});
+      h+='<div class="tblw"><table><thead><tr><th>الكود</th><th>الاسم</th><th>الوظيفة</th><th class="num">الراتب الأساسي</th><th>المباشرة</th><th>الحالة</th><th>انتهاء الإقامة</th><th>انتهاء الجواز</th><th>مستندات</th></tr></thead><tbody>';
+      ROWS.forEach(function(e,i){var p=prof(e.id);h+='<tr class="click" onclick="HR.openEmp('+i+')"><td>'+esc(e.code||'')+'</td><td>'+esc(e.name||'')+'</td><td>'+esc(e.job||'')+'</td><td class="num">'+fmt(e.sal)+'</td><td>'+fdate(e.hire)+'</td><td>'+(e.st==='active'?'<span class="badge b-in">على رأس العمل</span>':e.st==='leave'?'<span class="badge b-warn">في إجازة</span>':'<span class="badge">'+esc(e.st||'—')+'</span>')+'</td><td>'+(p.idExp?expBadge(p.idExp):'—')+'</td><td>'+(p.passExp?expBadge(p.passExp):'—')+'</td><td>'+(hasMedia(e.id)?'<button class="btn ghost sm" onclick="event.stopPropagation();HR.docs('+e.id+')">📎</button>':'')+'</td></tr>';});
+      h+='</tbody></table></div>';
+    }else if(UI.view==='arch'){
+      ROWS=arch();
+      if(!ROWS.length)h+='<div class="empty">لا توجد كشوف مؤرشفة في برنامج الرواتب</div>';
+      else{h+='<div class="tblw"><table><thead><tr><th>الشهر</th><th>تاريخ الأرشفة</th><th class="num">الموظفون</th><th class="num">الأساسي</th><th class="num">أقساط السلف</th><th class="num">خصومات</th><th class="num">جزاءات</th><th class="num">الصافي</th></tr></thead><tbody>';
+        ROWS.forEach(function(a,i){var T=a.totals||{};h+='<tr class="click" onclick="HR.openArch('+i+')"><td>'+esc(a.period||(MONTHS[a.month]+' '+a.year))+'</td><td>'+fdate(String(a.paidAt||'').slice(0,10))+'</td><td class="num">'+((a.rows||[]).length)+'</td><td class="num">'+fmt(T.sal)+'</td><td class="num">'+fmt(T.loan)+'</td><td class="num">'+fmt(T.ded)+'</td><td class="num">'+fmt(T.penalty)+'</td><td class="num in">'+fmt(T.net)+'</td></tr>';});
+        h+='</tbody></table></div>';}
+    }else if(UI.view==='loans'){
+      ROWS=(D.loans||[]).filter(function(l){return match(nameOf(l.eid));});
+      if(!ROWS.length)h+='<div class="empty">لا توجد سلف أو خصومات مجدولة</div>';
+      else{h+='<div class="tblw"><table><thead><tr><th>الموظف</th><th>النوع</th><th class="num">الإجمالي</th><th class="num">القسط</th><th>البداية</th><th>النهاية</th><th class="num">المسدَّد</th><th class="num">المتبقي</th><th>الحالة</th><th>ملاحظة</th></tr></thead><tbody>';
+        ROWS.forEach(function(l){var pd=lPaid(l),rem=Math.max(0,(+l.total||0)-pd);h+='<tr><td>'+esc(nameOf(l.eid))+'</td><td>'+esc(KIND[l.kind]||l.kind||'')+'</td><td class="num">'+fmt(l.total)+'</td><td class="num">'+fmt(l.kind==='once'?l.total:l.monthly)+'</td><td>'+lLbl(lStart(l))+'</td><td>'+lLbl(lStart(l)+lCount(l)-1)+'</td><td class="num">'+fmt(pd)+'</td><td class="num out">'+fmt(rem)+'</td><td>'+(l.status==='paused'?'<span class="badge b-warn">موقوفة</span>':rem>0?'<span class="badge b-tr">قائمة</span>':'<span class="badge b-in">انتهت</span>')+'</td><td>'+esc(l.note||'')+'</td></tr>';});
+        h+='</tbody></table></div>';}
+    }else if(UI.view==='leaves'){
+      ROWS=(D.lvReqs||[]).filter(function(r){return match(nameOf(r.eid));}).sort(function(a,b){return String(b.from).localeCompare(String(a.from));});
+      if(!ROWS.length)h+='<div class="empty">لا توجد إجازات مسجّلة</div>';
+      else{h+='<div class="tblw"><table><thead><tr><th>الموظف</th><th>النوع</th><th>من</th><th>إلى</th><th class="num">الأيام</th><th>خصم من الراتب</th><th>آخر يوم عمل</th><th>العودة</th><th>ملاحظة</th></tr></thead><tbody>';
+        ROWS.forEach(function(r){h+='<tr><td>'+esc(nameOf(r.eid))+'</td><td>'+esc(LV[r.type]||r.type||'')+'</td><td>'+fdate(r.from)+'</td><td>'+fdate(r.to)+'</td><td class="num">'+(r.days||'')+'</td><td>'+((r.deduct||r.type==='unpaid')?'نعم':'لا')+'</td><td>'+fdate(r.lastWork||'')+'</td><td>'+fdate(r.returnWork||'')+'</td><td>'+esc(r.note||'')+'</td></tr>';});
+        h+='</tbody></table></div>';}
+    }else{
+      var xs=expiring();
+      if(!xs.length)h+='<div class="empty">لا توجد وثائق تنتهي خلال ٦٠ يوماً</div>';
+      else{h+='<div class="tblw"><table><thead><tr><th>الموظف</th><th>الوثيقة</th><th>تاريخ الانتهاء</th></tr></thead><tbody>';
+        xs.forEach(function(x){h+='<tr><td>'+esc(x.e.name)+'</td><td>'+x.what+'</td><td>'+expBadge(x.d)+'</td></tr>';});h+='</tbody></table></div>';}
+    }
+    if(ex)h+='<div class="note">مستبعد حسب الإعدادات: '+ex+' سجل.</div>';
+    h+='<div class="note">قراءة فقط من برنامج الرواتب. للتعديل أو الصرف استخدم برنامج الرواتب نفسه.</div>';
+    host.innerHTML=h;
+  }
+  function openEmp(i){
+    var e=ROWS[i];if(!e)return;var p=prof(e.id);
+    var h=dr('الاسم',e.name)+dr('الاسم بالإنجليزية',p.nameEN)+dr('الكود',e.code)+dr('الوظيفة',e.job)+dr('مهنة الإقامة',p.idJob)+dr('الجنسية',p.nationality)+
+      dr('الراتب الأساسي',fmt(e.sal)+' ر.س')+dr('تاريخ المباشرة',fdate(e.hire))+dr('الجوال',e.ph)+
+      dr('رقم الإقامة/الهوية',p.idNum)+dr('انتهاء الإقامة',p.idExp?expBadge(p.idExp):'',true)+dr('رقم الجواز',p.passNum)+dr('انتهاء الجواز',p.passExp?expBadge(p.passExp):'',true)+
+      dr('آخر تذكرة',fdate(p.lastTicket||''))+dr('ملاحظات العقد',p.contractNotes);
+    var ar=arch().map(function(a){var r=(a.rows||[]).filter(function(x){return x.eid===e.id;})[0];return r?[a.period||(MONTHS[a.month]+' '+a.year),r]:null;}).filter(Boolean).slice(0,12);
+    if(ar.length){h+='<h3 style="margin:12px 0 6px;color:var(--gold2)">آخر الرواتب المصروفة</h3><div class="tblw"><table><thead><tr><th>الشهر</th><th class="num">الأساسي</th><th class="num">خصومات</th><th class="num">الصافي</th></tr></thead><tbody>'+
+      ar.map(function(x){var r=x[1];return '<tr><td>'+esc(x[0])+'</td><td class="num">'+fmt(r.sal)+'</td><td class="num out">'+fmt((+r.loanInst||0)+(+r.ded||0)+(+r.penalty||0))+'</td><td class="num in">'+fmt(r.net)+'</td></tr>';}).join('')+'</tbody></table></div>';}
+    if(hasMedia(e.id))h+='<div style="margin-top:10px"><button class="btn sm" onclick="HR.docs('+e.id+')">📎 مستندات الموظف</button></div>';
+    openModal('ملف الموظف',h);
+  }
+  function openArch(i){
+    var a=ROWS[i];if(!a)return;var T=a.totals||{};
+    var h='<div class="tblw"><table><thead><tr><th>الموظف</th><th>الوظيفة</th><th class="num">الأساسي</th><th class="num">قسط سلفة</th><th class="num">خصم</th><th class="num">جزاء</th><th class="num">الصافي</th><th>سبب الخصم</th></tr></thead><tbody>'+
+      (a.rows||[]).filter(function(r){return !isExcl(r);}).map(function(r){return '<tr><td>'+esc(r.name)+'</td><td>'+esc(r.job||'')+'</td><td class="num">'+fmt(r.sal)+'</td><td class="num">'+fmt(r.loanInst)+'</td><td class="num">'+fmt(r.ded)+'</td><td class="num">'+fmt(r.penalty)+'</td><td class="num in">'+fmt(r.net)+'</td><td>'+esc(r.dedReason||'')+'</td></tr>';}).join('')+
+      '<tr><td><b>الإجمالي</b></td><td></td><td class="num"><b>'+fmt(T.sal)+'</b></td><td class="num"><b>'+fmt(T.loan)+'</b></td><td class="num"><b>'+fmt(T.ded)+'</b></td><td class="num"><b>'+fmt(T.penalty)+'</b></td><td class="num in"><b>'+fmt(T.net)+'</b></td><td></td></tr></tbody></table></div>';
+    openModal('كشف رواتب '+(a.period||''),h);
+  }
+  var DOCS={id:null,list:[]};
+  function getDocs(id){
+    if(LOCALDOCS[id])return Promise.resolve(LOCALDOCS[id]);
+    var db=fsdb();if(!db)return Promise.reject(new Error('المستندات تحتاج تسجيل الدخول لقراءتها من السحابة'));
+    return db.collection('saad_apps').doc('payroll_data').collection('media').doc(String(id)).get().then(function(s){var m=s&&s.exists&&s.data()||{};var l=(m.docs||[]).slice();if(m.photo)l.unshift({name:'الصورة الشخصية',img:m.photo});return l;});
+  }
+  function docs(id,j){
+    j=j||0;var nm=nameOf(id);
+    var p=(DOCS.id===id&&DOCS.list.length?Promise.resolve(DOCS.list):getDocs(id)).then(function(l){DOCS={id:id,list:l||[]};if(!DOCS.list.length)throw new Error('لا توجد مستندات مرفقة لهذا الموظف في برنامج الرواتب');var x=DOCS.list[j]||DOCS.list[0];return {dataUrl:x.img||x.data};});
+    var nav=function(){return DOCS.list.length>1?DOCS.list.map(function(x,k){return '<button class="btn '+(k===j?'':'ghost ')+'sm" onclick="HR.docs('+id+','+k+')">'+esc(String(x.name||('مستند '+(k+1))).slice(0,24))+'</button>';}).join(''):'';};
+    ATV.show('مستندات: '+nm,p.then(function(o){setTimeout(function(){var b=g('mBody');if(b&&nav()){var d=document.createElement('div');d.style.cssText='display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px';d.innerHTML=nav();b.insertBefore(d,b.firstChild);}},0);return o;}));
+  }
+  function cards(d){
+    D=d;var es=emps(),act=es.filter(function(e){return e.st!=='left';}),a=arch()[0],xs=expiring(),ol=(D.loans||[]).filter(function(l){return l.status!=='paused'&&(+l.total||0)-lPaid(l)>0;});
+    var out=[{label:'👥 الموظفون',value:String(act.length),unit:'موظف',tone:'gold',note:'إجمالي الرواتب الأساسية '+fmt(act.reduce(function(s,e){return s+(+e.sal||0);},0))+' ر.س',go:"APP.go('hr',{view:'emps'})"}];
+    if(a)out.push({label:'آخر كشف مصروف — '+(a.period||''),value:fmt((a.totals||{}).net),unit:'ر.س',tone:'out',acc:'var(--out)',note:((a.rows||[]).length)+' موظف',go:"APP.go('hr',{view:'arch'})"});
+    out.push({label:'وثائق تنتهي خلال ٦٠ يوماً',value:String(xs.length),unit:'وثيقة',tone:xs.length?'out':'in',acc:xs.length?'var(--out)':'var(--in)',note:xs.length?(xs[0].e.name+' — '+xs[0].what):'لا شيء قريب',go:"APP.go('hr',{view:'exp'})"});
+    out.push({label:'سلف وخصومات قائمة',value:fmt(ol.reduce(function(s,l){return s+Math.max(0,(+l.total||0)-lPaid(l));},0)),unit:'ر.س',tone:'blue',acc:'var(--blue)',note:ol.length+' بند',go:"APP.go('hr',{view:'loans'})"});
+    return out;
+  }
+  function sheets(d){
+    D=d;var out=[];
+    var r1=[['الكود','الاسم','الوظيفة','الراتب الأساسي','المباشرة','الحالة','انتهاء الإقامة','انتهاء الجواز']];
+    emps().forEach(function(e){var p=prof(e.id);r1.push([e.code||'',e.name||'',e.job||'',+e.sal||0,e.hire||'',e.st||'',p.idExp||'',p.passExp||'']);});
+    out.push({name:'الرواتب - الموظفون',rows:r1});
+    var r2=[['الشهر','الموظف','الوظيفة','الأساسي','قسط سلفة','خصم','جزاء','الصافي','سبب الخصم']];
+    arch().forEach(function(a){(a.rows||[]).forEach(function(r){if(!isExcl(r))r2.push([a.period||'',r.name||'',r.job||'',+r.sal||0,+r.loanInst||0,+r.ded||0,+r.penalty||0,+r.net||0,r.dedReason||'']);});});
+    out.push({name:'الرواتب - الكشوف',rows:r2});
+    var r3=[['الموظف','النوع','الإجمالي','القسط','البداية','المسدَّد','المتبقي','الحالة']];
+    (D.loans||[]).forEach(function(l){var pd=lPaid(l);r3.push([nameOf(l.eid),KIND[l.kind]||l.kind||'',+l.total||0,+(l.kind==='once'?l.total:l.monthly)||0,l.start||'',pd,Math.max(0,(+l.total||0)-pd),l.status||'']);});
+    out.push({name:'الرواتب - السلف',rows:r3});
+    var r4=[['الموظف','النوع','من','إلى','الأيام','خصم من الراتب']];
+    (D.lvReqs||[]).forEach(function(r){r4.push([nameOf(r.eid),LV[r.type]||r.type||'',r.from||'',r.to||'',+r.days||0,(r.deduct||r.type==='unpaid')?'نعم':'لا']);});
+    out.push({name:'الرواتب - الإجازات',rows:r4});
+    return out;
+  }
+  function exportView(){
+    if(typeof XLSX==='undefined'){toast('مكتبة Excel لم تُحمَّل (تحقّق من الإنترنت)');return;}
+    var wb=XLSX.utils.book_new();sheets(APP.data.hr).forEach(function(s){var ws=XLSX.utils.aoa_to_sheet(RPT_HEAD.concat(s.rows));ws['!views']=[{RTL:true}];XLSX.utils.book_append_sheet(wb,ws,s.name.slice(0,30));});
+    XLSX.writeFile(wb,'الرواتب_وشؤون_الموظفين_'+today()+'.xlsx');
+  }
+  var _qT=null;
+  APP.register({
+    id:'hr',title:'الرواتب وشؤون الموظفين',icon:'👥',
+    source:'برنامج الرواتب والموارد البشرية (السحابة: saad_apps/payroll_data)',
+    load:load,
+    count:function(d){return (d.emps||[]).length;},
+    cards:cards,render:render,sheets:sheets
+  });
+  return {setView:function(v){UI.view=v;APP.go('hr');},openEmp:openEmp,openArch:openArch,docs:docs,exportView:exportView,
+    search:function(v){clearTimeout(_qT);_qT=setTimeout(function(){UI.q=v.trim();APP.go('hr');var el=g('hr-q');if(el){el.focus();el.setSelectionRange(el.value.length,el.value.length);}},300);}};
+})();
+</script>
+
+<!-- ===================== قسم الممتلكات ===================== -->
+<script>
+/* يقرأ من برنامج «سجل أملاك الشيخ سعد العقارية»:
+   السحابة property_registry_db/main (قراءة فقط)، وإن تعذّرت فمن نسخة المتصفح saad_property_registry_v1.
+   الصكوك والصحائف تُفتح من مجلد deeds على الموقع، والمرفقات الإضافية من property_attachments_db عند الطلب فقط. */
+var PR=(function(){
+  var DEEDS_BASE='https://matef445-del.github.io/saad-apps/deeds/';
+  var D=null,UI={view:'list',q:'',city:'',type:''},ROWS=[],EXTRA={};
+  function arr(x){if(typeof x==='string'){try{x=JSON.parse(x);}catch(e){x=[];}}return Array.isArray(x)?x:[];}
+  function load(){
+    return new Promise(function(res,rej){
+      function local(why){var l=lsRead('saad_property_registry_v1');var p=l&&arr(l.props);if(p&&p.length){res({props:p,_src:'نسخة المتصفح من سجل الأملاك (saad_property_registry_v1)'});return;}rej(new Error(why||'تعذّرت القراءة'));}
+      var db=fsdb();if(!db){local('لا يوجد اتصال بالسحابة');return;}
+      db.collection('property_registry_db').doc('main').get().then(function(s){var d=s&&s.exists&&s.data();var p=d&&arr(d.props);if(!p||!p.length){local('سجل الأملاك فارغ في السحابة');return;}res({props:p,_src:'السحابة: property_registry_db/main'});})
+        .catch(function(e){local('تعذّرت قراءة السحابة: '+(e&&e.message||e));});
+    });
+  }
+  function all(){return (D.props||[]).filter(function(p){return !isExcl(p);});}
+  function loc(p){return [p.district,p.city].filter(Boolean).join('، ');}
+  function plot(p){return [p.plan?('مخطط '+p.plan):'',p.plot?('قطعة '+p.plot):'',p.unitNo?('وحدة '+p.unitNo):''].filter(Boolean).join(' · ');}
+  function area(p){return +(p.area||p.unitArea||0)||0;}
+  function safeFile(f){f=String(f||'').trim();return /^[^\/\\:?#]+\.(pdf|png|jpe?g)$/i.test(f)?f:'';}
+  function deedUrl(f){f=safeFile(f);return f?DEEDS_BASE+encodeURIComponent(f):'';}
+  function legal(p){return p.legal&&String(p.legal).trim();}
+  function render(host,d,opt){
+    D=d;if(opt&&opt.view)UI.view=opt.view;
+    var ps=all(),cities={},types={};ps.forEach(function(p){if(p.city)cities[p.city]=1;if(p.propType)types[p.propType]=1;});
+    var h='<div class="bar"><label>العرض</label><select onchange="PR.set(\'view\',this.value)">'+[['list','قائمة الممتلكات'],['report','التقرير الشامل'],['legal','تحت متابعة قانونية']].map(function(v){return '<option value="'+v[0]+'"'+(UI.view===v[0]?' selected':'')+'>'+v[1]+'</option>';}).join('')+'</select>'+
+      '<label>المدينة</label><select onchange="PR.set(\'city\',this.value)"><option value="">الكل</option>'+Object.keys(cities).sort().map(function(c){return '<option'+(UI.city===c?' selected':'')+'>'+esc(c)+'</option>';}).join('')+'</select>'+
+      '<label>النوع</label><select onchange="PR.set(\'type\',this.value)"><option value="">الكل</option>'+Object.keys(types).sort().map(function(c){return '<option'+(UI.type===c?' selected':'')+'>'+esc(c)+'</option>';}).join('')+'</select>'+
+      '<input type="text" id="pr-q" placeholder="بحث برقم صك أو حي أو مخطط…" value="'+esc(UI.q)+'" oninput="PR.search(this.value)">'+
+      '<button class="btn ghost sm" onclick="PR.exportView()">⬇ Excel</button><button class="btn ghost sm" onclick="window.print()">🖨 طباعة</button></div>';
+    var q=UI.q.toLowerCase();
+    var vs=ps.filter(function(p){if(UI.city&&p.city!==UI.city)return false;if(UI.type&&p.propType!==UI.type)return false;if(!q)return true;return [p.deedNo,p.realtyNo,p.district,p.city,p.plan,p.plot,p.propType,p.note,p.address].join(' ').toLowerCase().indexOf(q)>=0;});
+    if(UI.view==='legal')vs=vs.filter(legal);
+    h+='<div class="cards" style="margin-bottom:14px">'+cardsOf(vs).map(card).join('')+'</div>';
+    if(UI.view==='report'){
+      var by=function(k){var o={};vs.forEach(function(p){var key=p[k]||'غير محدد';var x=o[key]=o[key]||{n:0,a:0,v:0};x.n++;x.a+=area(p);x.v+=+p.purchasePrice||0;});return o;};
+      var tb=function(t,o){var ks=Object.keys(o).sort(function(a,b){return o[b].n-o[a].n;}),T={n:0,a:0,v:0};var s='<div class="sec"><h2>'+t+'</h2><div class="tblw"><table><thead><tr><th>'+t.replace('حسب ','')+'</th><th class="num">العدد</th><th class="num">المساحة م²</th><th class="num">قيمة الشراء</th></tr></thead><tbody>';
+        ks.forEach(function(k){var x=o[k];T.n+=x.n;T.a+=x.a;T.v+=x.v;s+='<tr><td>'+esc(k)+'</td><td class="num">'+x.n+'</td><td class="num">'+fmt(x.a)+'</td><td class="num">'+fmt(x.v)+'</td></tr>';});
+        return s+'<tr><td><b>الإجمالي</b></td><td class="num"><b>'+T.n+'</b></td><td class="num"><b>'+fmt(T.a)+'</b></td><td class="num"><b>'+fmt(T.v)+'</b></td></tr></tbody></table></div></div>';};
+      h+='<div class="grid2">'+tb('حسب المدينة',by('city'))+tb('حسب النوع',by('propType'))+'</div>';
+    }else{
+      ROWS=vs;
+      if(!vs.length)h+='<div class="empty">لا توجد ممتلكات مطابقة</div>';
+      else{h+='<div class="tblw"><table><thead><tr><th>النوع</th><th>الموقع</th><th>المخطط/القطعة</th><th class="num">المساحة م²</th><th>رقم الصك</th><th class="num">قيمة الشراء</th><th>ملاحظة قانونية</th><th>المرفقات</th></tr></thead><tbody>';
+        vs.forEach(function(p,i){h+='<tr class="click" onclick="PR.open('+i+')"><td>'+esc(p.propType||'')+'</td><td>'+esc(loc(p))+'</td><td>'+esc(plot(p))+'</td><td class="num">'+fmt(area(p))+'</td><td>'+esc(p.deedNo||'')+'</td><td class="num">'+(p.purchasePrice?fmt(p.purchasePrice):'—')+'</td><td>'+(legal(p)?'<span class="badge b-warn">'+esc(String(p.legal).slice(0,40))+'</span>':'')+'</td><td style="white-space:nowrap">'+attBtns(i,p,true)+'</td></tr>';});
+        h+='</tbody></table></div>';}
+    }
+    var ex=(D.props||[]).length-ps.length;if(ex)h+='<div class="note">مستبعد حسب الإعدادات: '+ex+' عقار.</div>';
+    h+='<div class="note">قراءة فقط من سجل الأملاك. للتعديل استخدم سجل الأملاك نفسه.</div>';
+    host.innerHTML=h;
+  }
+  function attBtns(i,p,stop){var s=stop?'event.stopPropagation();':'';return (safeFile(p.deedFile)?'<button class="btn ghost sm" title="الصك" onclick="'+s+'PR.file('+i+',\'deed\')">📜</button> ':'')+(safeFile(p.pageFile)?'<button class="btn ghost sm" title="الصحيفة العقارية" onclick="'+s+'PR.file('+i+',\'page\')">🗺️</button> ':'')+(p.realtyNo?'<button class="btn ghost sm" title="مرفقات أخرى" onclick="'+s+'PR.extra('+i+')">📎</button>':'');}
+  function open(i){
+    var p=ROWS[i];if(!p)return;
+    var h=dr('النوع',p.propType)+dr('الاستعمال',p.usage)+dr('المدينة',p.city)+dr('الحي',p.district)+dr('المخطط',p.plan)+dr('القطعة',p.plot)+dr('البلك',p.block)+dr('الوحدة',p.unitNo)+
+      dr('المساحة',fmt(area(p))+' م²')+dr('رقم الصك',p.deedNo)+dr('تاريخ الصك',p.deedDate)+dr('رقم العقار',p.realtyNo)+dr('العنوان',p.address)+
+      dr('تاريخ الشراء',p.purchaseDate)+dr('قيمة الشراء',p.purchasePrice?fmt(p.purchasePrice)+' ر.س':'')+dr('القيمة التقديرية',p.salePrice?fmt(p.salePrice)+' ر.س':'')+
+      dr('القيود',p.restrictions)+dr('ملاحظة قانونية',p.legal)+dr('ملاحظات',p.note);
+    var fin=Array.isArray(p.finance)?p.finance:[];
+    if(fin.length){h+='<h3 style="margin:12px 0 6px;color:var(--gold2)">السجل المالي</h3><div class="tblw"><table><thead><tr><th>البند</th><th>التاريخ</th><th class="num">المبلغ</th><th>الطرف</th><th>ملاحظة</th></tr></thead><tbody>'+
+      fin.map(function(f){return '<tr><td>'+esc(f.kind||'')+'</td><td>'+fdate(f.date||'')+'</td><td class="num">'+fmt(f.amount)+'</td><td>'+esc(f.party||'')+'</td><td>'+esc(f.note||'')+'</td></tr>';}).join('')+'</tbody></table></div>';}
+    h+='<div style="margin-top:10px;display:flex;gap:6px;flex-wrap:wrap">'+attBtns(i,p,false)+'</div>';
+    openModal('بطاقة العقار',h);
+  }
+  function back(i){return '<button class="btn ghost sm" onclick="PR.open('+i+')">↩ بطاقة العقار</button>';}
+  function file(i,k){var p=ROWS[i];if(!p)return;var u=deedUrl(k==='deed'?p.deedFile:p.pageFile);ATV.show((k==='deed'?'الصك ':'الصحيفة ')+(p.deedNo||''),u?Promise.resolve({url:u}):Promise.reject(new Error('لا يوجد ملف مرتبط')),back(i));}
+  function extra(i,j){
+    var p=ROWS[i];if(!p)return;j=j||0;var key=String(p.realtyNo);
+    var get=EXTRA[key]?Promise.resolve(EXTRA[key]):(function(){var db=fsdb();if(!db)return Promise.reject(new Error('المرفقات الإضافية تحتاج تسجيل الدخول لقراءتها من السحابة'));
+      return db.collection('property_attachments_db').doc(key).get().then(function(s){var l=(s&&s.exists&&(s.data()||{}).files)||[];EXTRA[key]=l;return l;});})();
+    var nav='';
+    ATV.show('مرفقات العقار '+(p.deedNo||''),get.then(function(l){if(!l.length)throw new Error('لا توجد مرفقات إضافية لهذا العقار في سجل الأملاك');var x=l[j]||l[0];
+      if(l.length>1)nav=l.map(function(y,k){return '<button class="btn '+(k===j?'':'ghost ')+'sm" onclick="PR.extra('+i+','+k+')">'+esc(String(y.name||('مرفق '+(k+1))).slice(0,24))+'</button>';}).join('');
+      setTimeout(function(){var b=g('mBody');if(b&&nav){var dv=document.createElement('div');dv.style.cssText='display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px';dv.innerHTML=nav;b.insertBefore(dv,b.firstChild);}},0);
+      return {dataUrl:x.data||x.img};}),back(i));
+  }
+  function cardsOf(ps){
+    var a=ps.reduce(function(s,p){return s+area(p);},0),v=ps.reduce(function(s,p){return s+(+p.purchasePrice||0);},0),lg=ps.filter(legal).length,cs={};ps.forEach(function(p){if(p.city)cs[p.city]=1;});
+    return [{label:'🏛️ الممتلكات',value:String(ps.length),unit:'عقار',tone:'gold',note:Object.keys(cs).length+' مدن',go:"APP.go('props',{view:'list'})"},
+      {label:'إجمالي المساحة',value:fmt(a),unit:'م²',tone:'blue',acc:'var(--blue)',go:"APP.go('props',{view:'report'})"},
+      {label:'قيمة الشراء الموثّقة',value:fmt(v),unit:'ر.س',tone:'in',acc:'var(--in)',note:ps.filter(function(p){return +p.purchasePrice;}).length+' عقار مسعّر',go:"APP.go('props',{view:'report'})"},
+      {label:'تحت متابعة قانونية',value:String(lg),unit:'عقار',tone:lg?'out':'in',acc:lg?'var(--out)':'var(--in)',go:"APP.go('props',{view:'legal'})"}];
+  }
+  function sheets(d){
+    D=d;var r=[['النوع','الاستعمال','المدينة','الحي','المخطط','القطعة','الوحدة','المساحة','رقم الصك','تاريخ الصك','رقم العقار','تاريخ الشراء','قيمة الشراء','القيمة التقديرية','ملاحظة قانونية']];
+    all().forEach(function(p){r.push([p.propType||'',p.usage||'',p.city||'',p.district||'',p.plan||'',p.plot||'',p.unitNo||'',area(p),p.deedNo||'',p.deedDate||'',p.realtyNo||'',p.purchaseDate||'',+p.purchasePrice||0,+p.salePrice||0,p.legal||'']);});
+    return [{name:'الممتلكات',rows:r}];
+  }
+  function exportView(){
+    if(typeof XLSX==='undefined'){toast('مكتبة Excel لم تُحمَّل (تحقّق من الإنترنت)');return;}
+    var wb=XLSX.utils.book_new();sheets(APP.data.props).forEach(function(s){var ws=XLSX.utils.aoa_to_sheet(RPT_HEAD.concat(s.rows));ws['!views']=[{RTL:true}];XLSX.utils.book_append_sheet(wb,ws,s.name);});
+    XLSX.writeFile(wb,'الممتلكات_'+today()+'.xlsx');
+  }
+  var _qT=null;
+  APP.register({
+    id:'props',title:'الممتلكات',icon:'🏛️',
+    source:'سجل أملاك الشيخ سعد العقارية (السحابة: property_registry_db/main)',
+    load:load,
+    count:function(d){return (d.props||[]).length;},
+    cards:function(d){D=d;return cardsOf(all());},render:render,sheets:sheets
+  });
+  return {set:function(k,v){UI[k]=v;APP.go('props');},open:open,file:file,extra:extra,exportView:exportView,
+    search:function(v){clearTimeout(_qT);_qT=setTimeout(function(){UI.q=v.trim();APP.go('props');var el=g('pr-q');if(el){el.focus();el.setSelectionRange(el.value.length,el.value.length);}},300);}};
 })();
 </script>
 
