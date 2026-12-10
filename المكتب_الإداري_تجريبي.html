@@ -1423,7 +1423,7 @@ var PX=(function(){
   var TRS={pending:['لم يُحوَّل','b-warn'],done:['حُوِّل','b-in'],partial:['حُوِّل جزئياً','b-tr'],cash:['سُلِّم نقداً','b-in'],hold:['معلّق','b-out']};
   var ATS={'حاضر':'b-in','غائب':'b-out','متأخر':'b-warn','إجازة':'b-tr','مهمة':'b-tr'};
   var NAT={SA:'سعودي',EG:'مصري',PK:'باكستاني',BD:'بنغلاديشي',IN:'هندي',YE:'يمني',SD:'سوداني',PH:'فلبيني',NP:'نيبالي',LK:'سريلانكي',ID:'إندونيسي',SY:'سوري',JO:'أردني',ET:'إثيوبي',AF:'أفغاني',MA:'مغربي',OT:'أخرى'};
-  var CFG0={autoLeave:true,autoLoans:true,autoCustodyDirect:true,autoReason:true,attAbsDeduct:false,prorateHire:false,closeOnPay:true,eosAutoFill:true,expDays:60,autoFile:true,slipNote:''};
+  var CFG0={autoLeave:true,autoLoans:true,autoCustodyDirect:true,autoReason:true,attAbsDeduct:false,prorateHire:false,closeOnPay:true,eosAutoFill:true,expDays:60,autoFile:true,slipNote:'',entCar:true,entEmp:true,entAutoDesc:true,entChargeVio:true};
   var CFGT=[
     ['autoLeave','أيام الحضور تُحسب تلقائياً من الإجازات','الإجازة بدون راتب أو المؤشّرة للخصم تُنقص أيام الشهر. أي موظف تثبّت أيامه يدوياً يُستثنى'],
     ['autoLoans','أقساط السلف والخصومات المجدولة تُخصم تلقائياً','إذا أوقفته لا يُخصم أي قسط حتى تعيد تشغيله، ويمكنك تأجيل قسط شهر بعينه من صفحة السلف'],
@@ -1433,6 +1433,10 @@ var PX=(function(){
     ['prorateHire','أول شهر للموظف الجديد يُحسب من تاريخ المباشرة','متوقف حتى تشغّله؛ البرنامج الحالي لا يفعل ذلك'],
     ['closeOnPay','قفل الشهر بعد صرفه وأرشفته','يمكنك إعادة فتحه في أي وقت'],
     ['eosAutoFill','تعبئة بيانات نهاية الخدمة من ملف الموظف','الراتب وبداية الخدمة ورصيد الإجازة؛ كلها قابلة للتعديل'],
+    ['entAutoDesc','القيد الموحّد: البيان يُكتب تلقائياً من الخانات','يمكنك تعديله أو إيقافه لكل قيد'],
+    ['entCar','القيد الموحّد: القيد يظهر في سجل السيارة','يمكنك إخفاؤه لكل قيد'],
+    ['entEmp','القيد الموحّد: القيد يظهر في ملف الموظف','يمكنك إخفاؤه لكل قيد'],
+    ['entChargeVio','القيد الموحّد: المخالفة التي سدّدتها العهدة تُخصم من المتسبّب','يُقترح الخصم تلقائياً ويمكنك إلغاؤه أو تقسيطه لكل قيد'],
     ['autoFile','حفظ ملف نسخة العمل في المجلد المربوط بعد كل تعديل','يعمل فقط إذا ربطت مجلداً من صفحة النسخ والمصادر']
   ];
   var W=null, MEDIA={}, UNDO=[], REF=null, ROWS=[], RDOCS={}, LAST=null;
@@ -1465,7 +1469,7 @@ var PX=(function(){
   function nameOf(id){var e=bid(id);return e?e.name:('#'+id);}
   function norm(){
     W.cfg=Object.assign({},CFG0,W.cfg||{});
-    ['emps','loans','lvReqs','disc','payrollArchive','closedMonths','log','eos'].forEach(function(k){if(!Array.isArray(W[k]))W[k]=[];});
+    ['emps','loans','lvReqs','disc','payrollArchive','closedMonths','log','eos','entries'].forEach(function(k){if(!Array.isArray(W[k]))W[k]=[];});
     ['profiles','sheet','att','txt'].forEach(function(k){if(!W[k]||typeof W[k]!=='object'||Array.isArray(W[k]))W[k]={};});
   }
   function openSer(){var mx=-1;(W.closedMonths||[]).forEach(function(x){var v=serOf(x);if(v>mx)mx=v;});return mx>=0?mx+1:nowSer()-1;}
@@ -1502,7 +1506,7 @@ var PX=(function(){
       ab=BASE-wd,abD=Math.round(sal/BASE*ab),rate=i.rate!=null&&i.rate!==''?n(i.rate):n(e.hr),otH=n(i.otH),ot=otH*rate,allow=n(i.allow),ded=n(i.ded),
       lnList=cfg('autoLoans')?(W.loans||[]).filter(function(l){return l.eid===e.id&&lInst(l,s)>0;}):[],ln=lnList.reduce(function(t,l){return t+lInst(l,s);},0),
       pl=penList(e.id,s),pen=pl.reduce(function(t,x){return t+n(x.amt);},0),net=sal+ot+allow-abD-ded-ln-pen;
-    var parts=[];if(ded)parts.push((i.dedType||'خصم')+(i.dedNote?': '+i.dedNote:''));if(ab>0)parts.push((manual?'غياب':'غياب/إجازة بدون راتب')+' ('+ab+'ي)');if(ln)parts.push('قسط سلفة ('+fmt(ln)+')');if(pen)parts.push('جزاء ('+fmt(pen)+')');
+    var parts=[];if(ded)parts.push((i.dedType||'خصم')+(i.dedNote?': '+i.dedNote:''));if(ab>0)parts.push((manual?'غياب':'غياب/إجازة بدون راتب')+' ('+ab+'ي)');if(ln)parts.push('قسط سلفة ('+fmt(ln)+')');if(pen)pl.forEach(function(x){parts.push(discLabel(x)+' ('+fmt(n(x.amt))+')');});
     var auto=parts.join(' + '),reason=i.reasonSet?String(i.reasonTxt||''):(cfg('autoReason')?auto:(ded?(i.dedType||'')+(i.dedNote?': '+i.dedNote:''):''));
     return {e:e,s:s,sal:sal,wd:wd,manual:manual,absent:ab,absDed:abD,otH:otH,rate:rate,ot:ot,allow:allow,ded:ded,dedType:i.dedType||'',dedNote:i.dedNote||'',loan:ln,loanList:lnList,pen:pen,penList:pl,gross:sal+ot+allow,net:net,reason:reason,autoReason:auto,reasonSet:!!i.reasonSet,note:i.note||''};
   }
@@ -1529,8 +1533,12 @@ var PX=(function(){
   function ccRows(){var c=APP.data.custody;if(!c||!c.raw)return [];var S;try{S=JSON.parse(c.raw);}catch(e){return [];}var rows=(((S.accounts||{})['3000']||{}).rows)||[];
     return rows.filter(function(r){return r&&r.empCharge&&r.empCharge.id!=null;}).map(function(r){return {id:String(r.id),eid:+r.empCharge.id,name:r.empCharge.name||'',mode:r.empCharge.mode||'approve',inst:Math.max(1,parseInt(r.empCharge.inst,10)||1),amount:n(r.amount),date:String(r.date||'').slice(0,10),desc:r.desc||'',cat:r.cat||'',car:(r.link&&r.link.name)||''};});}
   function ccState(id){var ds=(W.disc||[]).filter(function(d){return d.srcCharge===id;});if(!ds.length)return 'pending';return ds.every(function(d){return d.st==='void';})?'void':'applied';}
-  function ccPush(r,amt,inst,ym,direct){var per=Math.round(amt/inst),p=ym.split('-'),yy=+p[0],mm=(+p[1])-1;
-    for(var k=0;k<inst;k++){var s=yy*12+mm+k;W.disc.push({id:uid()+k,eid:r.eid,type:'traffic',desc:(direct?'خصم مباشر من العهد: ':'خصم من العهد: ')+(r.desc||'مصروف')+(r.car?' — '+r.car:'')+(inst>1?' (قسط '+(k+1)+'/'+inst+')':''),amt:k===inst-1?amt-per*(inst-1):per,ym:ymOfSer(s),dt:r.date||today(),st:'applied',app:true,srcCharge:r.id,direct:!!direct});}}
+  function ccType(r){return /مخالف/.test(String(r.desc||'')+' '+String(r.cat||''))?'traffic':'money';}
+  function ccDesc(r){var d=String(r.desc||r.cat||'مصروف').trim();if(!/^(استقطاع|خصم)/.test(d))d='استقطاع '+d;if(r.car&&d.indexOf(r.car)<0)d+=' — '+r.car;return d;}
+  /* نص البند كما يظهر في الكشف والقسيمة: بيان القيد نفسه؛ وبنود العهد القديمة تُعرض بلا البادئة «خصم من العهد:» */
+  function discLabel(d){var t=String(d.desc||'').trim();if(d.srcCharge){t=t.replace(/^خصم( مباشر)? من العهد:\s*/,'');if(!/^(استقطاع|خصم)/.test(t))t='استقطاع '+t;return t;}return t||DT[d.type]||'جزاء';}
+  function ccPush(r,amt,inst,ym,direct){var per=Math.round(amt/inst),p=ym.split('-'),yy=+p[0],mm=(+p[1])-1,ty=ccType(r),ds=ccDesc(r);
+    for(var k=0;k<inst;k++){var s=yy*12+mm+k;W.disc.push({id:uid()+k,eid:r.eid,type:ty,desc:ds+(inst>1?' (قسط '+(k+1)+'/'+inst+')':''),amt:k===inst-1?amt-per*(inst-1):per,ym:ymOfSer(s),dt:r.date||today(),st:'applied',app:true,srcCharge:r.id,direct:!!direct});}}
   function ccAutoDirect(){if(!W||!cfg('autoCustodyDirect'))return 0;var c=0;ccRows().forEach(function(r){if(r.mode==='direct'&&ccState(r.id)==='pending'&&r.amount>0&&bid(r.eid)){ccPush(r,r.amount,r.inst,(r.date||today()).slice(0,7),true);c++;}});return c;}
 
   /* ---------- الحفظ والتراجع ---------- */
@@ -1540,7 +1548,7 @@ var PX=(function(){
   function log(msg){W.log.unshift({t:Date.now(),m:msg});if(W.log.length>400)W.log.length=400;}
   function mut(msg,fn,keep){UNDO.push(JSON.stringify(W));if(UNDO.length>60)UNDO.shift();try{fn();}catch(e){UNDO.pop();toast('تعذّر: '+(e.message||e));console.error(e);return false;}log(msg);persist();if(!keep)rerender();toast(msg+' ✓');return true;}
   function undo(){if(!UNDO.length){toast('لا يوجد ما يُتراجع عنه');return;}W=JSON.parse(UNDO.pop());norm();log('تراجع عن آخر تعديل');persist();rerender();toast('تم التراجع ✓');}
-  function rerender(){if(APP.cur==='hr')APP.go('hr');}
+  function rerender(){if(APP.cur==='hr'||APP.cur==='entry')APP.go(APP.cur);}
   function fileObj(){return {app:'saad_unified_payroll_ws',version:1,savedAt:Date.now(),ws:W,media:MEDIA};}
   function saveFile(silent){var txt=JSON.stringify(fileObj());
     if(BK.dir){var h=BK.dir;return (h.queryPermission?h.queryPermission({mode:'readwrite'}):Promise.resolve('granted')).then(function(p){if(p!=='granted'){if(silent)return 'skip';return h.requestPermission({mode:'readwrite'});}return p;}).then(function(p){if(p!=='granted')return false;
@@ -1655,7 +1663,7 @@ var PX=(function(){
   var ETAB='info';
   function openEmp(id,tab){
     var e=bid(id);if(!e)return;ETAB=tab||ETAB||'info';var p=prof(id),os=openSer();
-    var tabs=[['info','البيانات'],['docs','المستندات'],['pay','الراتب والكشوف'],['lv','الإجازات'],['fin','السلف والجزاءات'],['cu','من العهدة']];
+    var tabs=[['info','البيانات'],['docs','المستندات'],['pay','الراتب والكشوف'],['lv','الإجازات'],['fin','السلف والجزاءات'],['cu','من العهدة والقيود']];
     var h='<div style="display:flex;gap:12px;align-items:center;margin-bottom:10px"><div class="av lg">'+esc(ini(e.name))+'</div><div style="flex:1"><div style="font-size:18px;font-weight:800">'+esc(e.name)+'</div><div class="mut">'+esc(e.job||'')+' · '+esc(e.code||'')+' · مباشرة '+fdate(e.hire)+'</div></div>'+
       '<div class="acts"><button class="btn sm" onclick="PX.empForm('+id+')">✎ تعديل</button><button class="btn ghost sm" onclick="PX.slip('+id+','+os+')">🧾 قسيمة '+esc(lblSer(os))+'</button><button class="btn ghost sm" onclick="PX.printEmp('+id+')">🖨 ملف شامل</button></div></div>';
     h+='<div class="mtabs">'+tabs.map(function(t){return '<button class="'+(ETAB===t[0]?'on':'')+'" onclick="PX.openEmp('+id+',\''+t[0]+'\')">'+t[1]+'</button>';}).join('')+'</div>';
@@ -1676,7 +1684,7 @@ var PX=(function(){
     }else if(ETAB==='fin'){
       h+=finTable(finItems().filter(function(x){return x.eid===id;}))+'<div class="acts" style="margin-top:8px"><button class="btn sm" onclick="PX.finForm('+id+')">＋ سلفة أو جزاء</button></div>';
     }else{
-      h+=custodyOf(id);
+      h+=empEntriesHtml(id)+custodyOf(id);
     }
     pxOpen('ملف الموظف',h,true);
   }
@@ -1758,7 +1766,7 @@ var PX=(function(){
       '<span style="flex:1"></span>'+
       (!A?'<button class="btn sm" onclick="PX.payMonth('+s+')">✅ صرف وأرشفة الشهر</button>':'<button class="btn ghost sm" onclick="PX.openArch('+Math.floor(s/12)+','+(s%12)+')">🗄 الكشف المؤرشف</button>')+
       '<button class="btn ghost sm" onclick="PX.toggleClose('+s+')">'+(isClosed(s)?'🔓 فتح الشهر':'🔒 قفل الشهر')+'</button>'+
-      '<button class="btn ghost sm" onclick="PX.slipAll('+s+')">🧾 كل القسائم</button><button class="btn ghost sm" onclick="PX.printSheet('+s+')">🖨 طباعة</button><button class="btn ghost sm" onclick="PX.wordSheet('+s+')">📄 Word</button><button class="btn ghost sm" onclick="PX.xlsSheet('+s+')">⬇ Excel</button></div>';
+      '<button class="btn ghost sm" onclick="PX.slipAll('+s+')">🧾 كل القسائم</button><button class="btn ghost sm" onclick="PX.slipAll('+s+',\'pdf\')">⬇️ كل القسائم PDF</button><button class="btn ghost sm" onclick="PX.sheetPdf('+s+',\'share\')">📎 مشاركة الكشف PDF</button><button class="btn ghost sm" onclick="PX.sheetPdf('+s+',\'save\')">⬇️ الكشف PDF</button><button class="btn ghost sm" onclick="PX.printSheet('+s+')">🖨 طباعة</button><button class="btn ghost sm" onclick="PX.wordSheet('+s+')">📄 Word</button><button class="btn ghost sm" onclick="PX.xlsSheet('+s+')">⬇ Excel</button></div>';
     if(lock)h+='<div class="lockbar">'+(A?'هذا الشهر مصروف ومؤرشف. الأرقام هنا محسوبة من البيانات الحالية، والمعتمد هو الكشف المؤرشف. ':'هذا الشهر مقفل. ')+'لتعديل الإدخالات افتح الشهر أولاً'+(A?' أو أعد فتح الكشف من الأرشيف':'')+'.</div>';
     h+='<div class="kpis">'+kpi('الموظفون',String(rows.length),'موظف')+kpi('الإجمالي (أساسي + إضافي + بدلات)',fmt(T.gross),'ر.س')+kpi('إجمالي الخصومات',fmt(T.abs+T.ded+T.loan+T.pen),'ر.س','out','غياب '+fmt(T.abs)+' · سلف '+fmt(T.loan)+' · جزاءات '+fmt(T.pen)+' · أخرى '+fmt(T.ded))+kpi('صافي الكشف',fmt(T.net),'ر.س','in')+'</div>';
     var dis=lock?' disabled':'';
@@ -1792,7 +1800,7 @@ var PX=(function(){
       else if(f==='reasonAuto'){delete i.reasonSet;delete i.reasonTxt;}
     });
   }
-  function penInfo(id,s){var l=penList(id,s);pxOpen('جزاءات '+nameOf(id)+' — '+lblSer(s),'<div class="tblw"><table><thead><tr><th>التاريخ</th><th>النوع</th><th>البيان</th><th class="num">المبلغ</th></tr></thead><tbody>'+l.map(function(x){return '<tr><td>'+fdate(x.dt)+'</td><td>'+esc(DT[x.type]||x.type||'')+'</td><td>'+esc(x.desc||'')+'</td><td class="num">'+fmt(x.amt)+'</td></tr>';}).join('')+'</tbody></table></div><div class="acts" style="margin-top:10px"><button class="btn ghost sm" onclick="PX.set(\'finEmp\','+id+');PX.pg(\'fin\');closeModal()">إدارة الجزاءات</button></div>');}
+  function penInfo(id,s){var l=penList(id,s);pxOpen('جزاءات '+nameOf(id)+' — '+lblSer(s),'<div class="tblw"><table><thead><tr><th>التاريخ</th><th>النوع</th><th>البيان</th><th class="num">المبلغ</th></tr></thead><tbody>'+l.map(function(x){return '<tr><td>'+fdate(x.dt)+'</td><td>'+esc(DT[x.type]||x.type||'')+'</td><td>'+esc(discLabel(x))+'</td><td class="num">'+fmt(x.amt)+'</td></tr>';}).join('')+'</tbody></table></div><div class="acts" style="margin-top:10px"><button class="btn ghost sm" onclick="PX.set(\'finEmp\','+id+');PX.pg(\'fin\');closeModal()">إدارة الجزاءات</button></div>');}
   function payMonth(s){
     if(archOf(s)){toast('الشهر مؤرشف مسبقاً');return;}var rows=monthRows(s),T=totals(rows);
     var h='<div class="kpis">'+kpi('الموظفون',String(rows.length),'موظف')+kpi('إجمالي الخصومات',fmt(T.abs+T.ded+T.loan+T.pen),'ر.س','out')+kpi('صافي الصرف',fmt(T.net),'ر.س','in')+'</div>'+
@@ -1820,7 +1828,7 @@ var PX=(function(){
           '<td>'+(done?'<span class="badge b-in">مكتملة</span>':ps?'<span class="badge b-warn">موقوفة</span>':'<span class="badge b-tr">نشطة</span>')+(cur&&!done?'<div class="mut" style="font-size:11px">قسط '+esc(lblSer(os))+': '+fmt(cur)+'</div>':'')+'</td>'+
           '<td><div class="acts">'+(!done?'<button class="minibtn" onclick="PX.loanAct('+x.i+',\'pause\')">'+(ps?'استئناف':'إيقاف')+'</button>'+(cur&&!ps?'<button class="minibtn" onclick="PX.loanAct('+x.i+',\'skip\')">تأجيل قسط '+esc(MONTHS[os%12])+'</button>':''):'')+((o.skip||[]).length?'<button class="minibtn" onclick="PX.loanAct('+x.i+',\'unskip\')">إلغاء التأجيل</button>':'')+'<button class="minibtn" onclick="PX.loanEdit('+x.i+')">تعديل</button><button class="minibtn" onclick="PX.loanAct('+x.i+',\'del\')">حذف</button></div></td></tr>';
       }else{var st=o.st==='applied'?'<span class="badge b-out">يُخصم '+esc(monthName(discYM(o)))+'</span>':o.st==='deferred'?'<span class="badge b-warn">مؤجّل</span>':'<span class="badge">'+esc(o.st||'')+'</span>';
-        h+='<tr><td>'+fdate(o.dt)+'</td><td>'+esc(nameOf(o.eid))+'</td><td><span class="badge b-out">'+esc(DT[o.type]||o.type||'جزاء')+'</span>'+(o.srcCharge?' <span class="badge">من العهد</span>':'')+'</td><td>'+esc(o.desc||'')+(o.discDays?' ('+o.discDays+' يوم)':'')+'</td><td class="num">'+fmt(o.amt)+'</td><td>'+esc(monthName(discYM(o)))+'</td><td>'+st+'</td>'+
+        h+='<tr><td>'+fdate(o.dt)+'</td><td>'+esc(nameOf(o.eid))+'</td><td><span class="badge b-out">'+esc(DT[o.type]||o.type||'جزاء')+'</span>'+(o.srcCharge?' <span class="badge">من العهد</span>':'')+(o.srcEntry?' <span class="badge">من القيد الموحّد</span>':'')+'</td><td>'+esc(discLabel(o))+(o.discDays?' ('+o.discDays+' يوم)':'')+'</td><td class="num">'+fmt(o.amt)+'</td><td>'+esc(monthName(discYM(o)))+'</td><td>'+st+'</td>'+
           '<td><div class="acts">'+(o.st==='deferred'?'<button class="minibtn" onclick="PX.discAct('+x.i+',\'apply\')">خصم الآن</button>':o.st==='applied'?'<button class="minibtn" onclick="PX.discAct('+x.i+',\'defer\')">تأجيل</button>':'')+'<button class="minibtn" onclick="PX.discAct('+x.i+',\'move\')">نقل لشهر</button><button class="minibtn" onclick="PX.discAct('+x.i+',\'del\')">حذف</button></div></td></tr>';}});
     return h+'</tbody></table></div>';}
   function pFin(){
@@ -2023,22 +2031,108 @@ var PX=(function(){
   /* ---------- القسائم وواتساب ---------- */
   function slipData(eid,s){var D=sheetRows(s);return {D:D,r:D.rows.filter(function(x){return x.eid===eid;})[0]||null};}
   function slipBody(r,s,arch){var e=bid(r.eid)||{},p=prof(r.eid),ern=[['الراتب الأساسي',r.sal]];if(r.ot)ern.push(['العمل الإضافي'+(r.otH?' ('+r.otH+' ساعة × '+fmt(r.rate)+')':''),r.ot]);if(r.allow)ern.push(['بدلات ومكافآت',r.allow]);
-    var ded=[];if(r.absDed)ded.push(['غياب'+(r.absent?' ('+r.absent+' يوم)':''),r.absDed]);if(r.loan)ded.push(['قسط سلفة / خصم مجدول',r.loan]);if(r.pen)ded.push(['جزاءات ومخالفات',r.pen]);if(r.ded)ded.push(['خصم آخر'+(r.dedNote?' — '+r.dedNote:''),r.ded]);
+    var ded=[];if(r.absDed)ded.push(['غياب'+(r.absent?' ('+r.absent+' يوم)':''),r.absDed]);if(r.loan)ded.push(['قسط سلفة / خصم مجدول',r.loan]);if(r.pen){if(r.penList&&r.penList.length)r.penList.forEach(function(x){ded.push([discLabel(x),n(x.amt)]);});else ded.push(['جزاءات ومخالفات',r.pen]);}if(r.ded)ded.push(['خصم آخر'+(r.dedNote?' — '+r.dedNote:''),r.ded]);
     var ge=ern.reduce(function(t,x){return t+x[1];},0),gd=ded.reduce(function(t,x){return t+x[1];},0);
     return '<h2>قسيمة راتب شهر '+esc(lblSer(s))+'</h2><table class="kv"><tr><th>الموظف</th><td>'+esc(r.name)+(p.nameEN?' — '+esc(p.nameEN):'')+'</td></tr><tr><th>الوظيفة</th><td>'+esc(r.job||'')+'</td></tr>'+(r.code?'<tr><th>الرقم الوظيفي</th><td>'+esc(r.code)+'</td></tr>':'')+'<tr><th>أيام الحضور</th><td>'+esc(r.wd===''?'—':r.wd+' من 30')+'</td></tr><tr><th>حالة الكشف</th><td>'+(arch?'مصروف':'قبل الصرف')+'</td></tr></table>'+
       '<h3>المستحقات</h3>'+tbl(['البند','المبلغ (ر.س)'],ern,['إجمالي المستحقات',ge],1)+'<h3>الاستقطاعات</h3>'+(ded.length?tbl(['البند','المبلغ (ر.س)'],ded,['إجمالي الاستقطاعات',gd],1):'<p class="mut">لا توجد استقطاعات</p>')+
       '<table class="kv"><tr class="tot"><th>صافي الراتب</th><td>'+fmt(r.net)+' ر.س</td></tr>'+(r.reason?'<tr><th>سبب الخصم</th><td>'+esc(r.reason)+'</td></tr>':'')+'</table>'+(cfg('slipNote')?'<p class="mut">'+esc(cfg('slipNote'))+'</p>':'')+sigs(['توقيع الموظف بالاستلام','المحاسب']);}
-  function waText(r,s){var t='السلام عليكم '+r.name+'\nقسيمة راتب شهر '+lblSer(s)+':\nالراتب الأساسي: '+fmt(r.sal)+' ر.س';if(r.ot)t+='\nالإضافي: '+fmt(r.ot);if(r.allow)t+='\nبدلات: '+fmt(r.allow);var d=n(r.absDed)+n(r.loan)+n(r.pen)+n(r.ded);if(d)t+='\nالخصومات: '+fmt(d)+(r.reason?' ('+r.reason+')':'');t+='\nالصافي: '+fmt(r.net)+' ر.س';if(cfg('slipNote'))t+='\n'+cfg('slipNote');return t+'\nالمكتب الإداري';}
+  function waText(r,s){var t='السلام عليكم '+r.name+'\nقسيمة راتب شهر '+lblSer(s)+':\nالراتب الأساسي: '+fmt(r.sal)+' ر.س';if(r.ot)t+='\nالإضافي: '+fmt(r.ot);if(r.allow)t+='\nبدلات: '+fmt(r.allow);var d=n(r.absDed)+n(r.loan)+n(r.pen)+n(r.ded);if(d)t+='\nالخصومات: '+fmt(d)+(r.reason?' ('+r.reason+')':'');else if(r.reason)t+='\n'+r.reason;t+='\nالصافي: '+fmt(r.net)+' ر.س';if(cfg('slipNote'))t+='\n'+cfg('slipNote');return t+'\nالمكتب الإداري';}
   function waNum(ph){var d=String(ph||'').replace(/\D/g,'');if(/^05\d{8}$/.test(d))return '966'+d.slice(1);if(/^5\d{8}$/.test(d))return '966'+d;if(/^00/.test(d))return d.slice(2);return d;}
   function slip(eid,s){var X=slipData(eid,s);if(!X.r){toast(nameOf(eid)+' غير موجود في كشف '+lblSer(s));return;}LAST={eid:eid,s:s};var r=X.r,ph=waNum(r.ph||(bid(eid)||{}).ph);
-    var h='<div style="background:#fff;color:#1a1a1a;border-radius:10px;padding:14px;max-height:52vh;overflow:auto">'+slipBody(r,s,X.D.arch).replace(/<h2>/,'<h2 style="text-align:center;color:#06240c">')+'</div>'+
-      '<div class="acts" style="margin-top:10px"><button class="btn sm" onclick="PX.slipOut(\'print\')">🖨 طباعة PDF</button><button class="btn ghost sm" onclick="PX.slipOut(\'word\')">📄 Word</button></div>'+
-      '<div class="wabox" style="margin-top:10px"><label>رسالة واتساب (عدّلها كما تريد، ثم انسخها أو افتح واتساب وأرسلها بنفسك)</label><textarea id="pxwa" rows="7">'+esc(waText(r,s))+'</textarea><div class="acts"><button class="btn ghost sm" onclick="PX.waCopy()">📋 نسخ النص</button>'+(ph?'<button class="btn ghost sm" onclick="PX.waOpen(\''+ph+'\')">💬 فتح واتساب للرقم '+esc(r.ph||'')+'</button>':'<span class="note">لا يوجد رقم جوال في ملف الموظف</span>')+'</div></div>';
-    pxOpen('قسيمة '+r.name+' — '+lblSer(s),h);}
-  function slipOut(k){if(!LAST)return;var X=slipData(LAST.eid,LAST.s);if(!X.r)return;outDoc(k,'قسيمة '+X.r.name+' '+lblSer(LAST.s),slipBody(X.r,LAST.s,X.D.arch));}
+    var cap='السلام عليكم '+r.name+'\nمرفق قسيمة راتب شهر '+lblSer(s)+'.\nالمكتب الإداري';
+    var h='<div style="background:#d9dcd8;border-radius:10px;overflow:auto;max-height:52vh;padding:6px"><iframe id="pxslipf" title="القسيمة" style="width:840px;height:1160px;border:0;display:block;margin:0 auto;zoom:.55"></iframe></div>'+
+      '<div class="acts" style="margin-top:10px"><button class="btn sm" onclick="PX.slipPdf(\'share\')">📎 مشاركة القسيمة PDF</button><button class="btn sm" id="pxshareNow" style="display:none" onclick="PX.shareNow()">📤 شارك الآن</button>'+(ph?'<button class="btn ghost sm" onclick="PX.slipPdf(\'dlwa\')">💬 تنزيل PDF وفتح واتساب '+esc(r.ph||'')+'</button>':'')+'<button class="btn ghost sm" onclick="PX.slipPdf(\'save\')">⬇️ حفظ PDF</button><button class="btn ghost sm" onclick="PX.slipPrint()">🖨 طباعة</button><button class="btn ghost sm" onclick="PX.slipOut(\'word\')">📄 Word</button></div>'+
+      '<div class="wabox" style="margin-top:10px"><label>النص المرافق لملف القسيمة (عدّله أو امسحه كما تريد)</label><textarea id="pxcap" rows="3">'+esc(cap)+'</textarea><div class="note">«مشاركة القسيمة PDF» تفتح قائمة المشاركة في جهازك فتختار منها واتساب ثم الموظف؛ لا يُرسل شيء وحده.'+(ph?' وإن لم تظهر القائمة يُنزَّل الملف وتفتح محادثة الموظف لترفقه بنفسك.':'')+'</div></div>'+
+      '<details style="margin-top:8px"><summary style="cursor:pointer">رسالة نصية بتفاصيل الراتب (اختياري)</summary><div class="wabox" style="margin-top:6px"><textarea id="pxwa" rows="7">'+esc(waText(r,s))+'</textarea><div class="acts"><button class="btn ghost sm" onclick="PX.waCopy()">📋 نسخ النص</button>'+(ph?'<button class="btn ghost sm" onclick="PX.waOpen(\''+ph+'\')">💬 فتح واتساب بالنص</button>':'<span class="note">لا يوجد رقم جوال في ملف الموظف</span>')+'</div></div></details>';
+    pxOpen('قسيمة '+r.name+' — '+lblSer(s),h,true);READYF=null;var fr=g('pxslipf');if(fr)fr.srcdoc=oldDoc(slipName(r,s),oldSheet(r,s));pdfLibs().catch(function(){});}
+  function slipOut(k){if(!LAST)return;if(k==='print')return slipPrint();var X=slipData(LAST.eid,LAST.s);if(!X.r)return;outDoc(k,'قسيمة '+X.r.name+' '+lblSer(LAST.s),slipBody(X.r,LAST.s,X.D.arch));}
   function waCopy(){var t=val('pxwa');(navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).then(function(){toast('نُسخ النص ✓');},function(){var x=g('pxwa');x.select();try{document.execCommand('copy');toast('نُسخ النص ✓');}catch(e){toast('انسخ النص يدوياً');}});}
   function waOpen(ph){window.open('https://wa.me/'+ph+'?text='+encodeURIComponent(val('pxwa')),'_blank');}
   function slipAll(s,k){var D=sheetRows(s);if(!D.rows.length){toast('لا يوجد موظفون في الكشف');return;}outDoc(k||'print','قسائم رواتب '+lblSer(s),'',D.rows.map(function(r){return slipBody(r,s,D.arch);}));}
+  /* ---------- القسيمة بالشكل القديم (نفس تصميم برنامج الرواتب) + PDF ومشاركته ---------- */
+  var MEN=['January','February','March','April','May','June','July','August','September','October','November','December'];
+  var DTL={money:'خصم مالي',days:'خصم أيام',advance:'سلفة',traffic:'مخالفة مرورية'},DTE={money:'Financial Deduction',days:'Absence Deduction',advance:'Salary Advance',traffic:'Traffic Violation'};
+  function perEN(s){return MEN[s%12]+' '+Math.floor(s/12);}
+  function trDesc(d,t){var m=[['مخالفة مرورية - تجاوز السرعة','Traffic violation - Speeding'],['مخالفة مرورية - مخالفة وقوف','Traffic violation - Illegal parking'],['مخالفة مرورية','Traffic violation'],['تجاوز السرعة','Speeding'],['مخالفة وقوف','Illegal parking'],['تجاوز إشارة','Running a red light'],['عدم ربط الحزام','No seatbelt'],['استخدام الجوال','Using phone while driving'],['خصم غياب','Absence deduction'],['غياب','Absence'],['استقطاع سلفة','Advance deduction'],['سلفة','Salary advance'],['خصم مالي','Financial deduction'],['جزاء','Penalty'],['تأخير','Lateness'],['إنذار','Warning'],['خصم إداري','Administrative deduction'],['استقطاع','Deduction'],['خصم','Deduction']];d=String(d||'');
+    for(var i=0;i<m.length;i++)if(d.indexOf(m[i][0])>=0)return m[i][1];return {money:'Financial deduction',days:'Absence deduction',advance:'Salary advance',traffic:'Traffic violation'}[t]||'Deduction';}
+  var OSCSS="*{box-sizing:border-box;margin:0;padding:0;}body{font-family:'Tajawal',sans-serif;background:#d9dcd8;display:flex;flex-direction:column;align-items:center;gap:16px;padding:16px;}"+
+    ".sheet{width:210mm;height:297mm;background:#fff;padding:13mm;display:flex;flex-direction:column;box-shadow:0 6px 30px rgba(0,0,0,0.18);}.inner{flex:1;display:flex;flex-direction:column;border:1px solid #ece4cf;border-radius:14px;overflow:hidden;}"+
+    ".hdr{background:#06240c;padding:20px 26px;display:flex;align-items:center;gap:16px;}.hdr-logo{width:84px;height:58px;object-fit:cover;border-radius:8px;border:2px solid #C9A84C;flex-shrink:0;}.hdr-info{flex:1;}"+
+    ".hdr-ar{font-family:'Amiri',serif;font-size:16px;color:#E2C074;font-weight:700;line-height:1.5;}.hdr-en{font-family:'Roboto',sans-serif;font-size:10px;color:rgba(201,168,76,0.6);margin-top:2px;letter-spacing:0.4px;}"+
+    ".hdr-badge{text-align:left;direction:ltr;}.hdr-badge .period-ar{font-family:'Tajawal',sans-serif;font-size:12px;color:#C9A84C;text-align:right;direction:rtl;}.hdr-badge .period-en{font-family:'Roboto',sans-serif;font-size:9px;color:rgba(201,168,76,0.5);text-align:right;margin-top:2px;}"+
+    ".emp-band{background:#163A22;padding:13px 26px;display:grid;grid-template-columns:repeat(3,1fr);gap:10px;}.emp-field{display:flex;flex-direction:column;gap:2px;}.emp-lbl-ar{font-size:9px;color:rgba(201,168,76,0.55);}.emp-lbl-en{font-family:'Roboto',sans-serif;font-size:8px;color:rgba(201,168,76,0.3);letter-spacing:0.3px;}.emp-val{font-size:13px;color:#E2C074;font-weight:600;}"+
+    ".body{flex:1;display:flex;flex-direction:column;padding:22px 26px;}.section{margin-bottom:16px;}.sec-title{display:flex;align-items:center;gap:8px;margin-bottom:9px;padding-bottom:7px;border-bottom:2px solid rgba(13,40,24,0.1);}"+
+    ".sec-title-ar{font-family:'Amiri',serif;font-size:14px;color:#06240c;font-weight:700;}.sec-title-en{font-family:'Roboto',sans-serif;font-size:9px;color:#8A7A50;letter-spacing:0.4px;}.sec-title::before{content:'';width:4px;height:17px;background:linear-gradient(to bottom,#F0D080,#8A6A20);border-radius:2px;flex-shrink:0;}"+
+    ".row{display:flex;justify-content:space-between;align-items:center;padding:9px 10px;border-radius:6px;}.row:nth-child(even){background:#FAF7EE;}.row-lbl{display:flex;flex-direction:column;gap:1px;}.row-ar{font-size:12.5px;color:#2A2A1A;}.row-en{font-family:'Roboto',sans-serif;font-size:9px;color:#8A7A50;letter-spacing:0.3px;}"+
+    ".row-val{font-size:12.5px;font-weight:600;color:#06240c;}.row-val.neg{color:#A32D2D;}.row-val.pos{color:#2E7D4F;}.ded-table{width:100%;border-collapse:collapse;font-size:11px;margin-top:4px;}.ded-table th{background:#06240c;color:rgba(201,168,76,0.75);padding:8px 10px;text-align:right;font-weight:500;font-size:10px;}"+
+    ".ded-table td{padding:8px 10px;border-bottom:1px solid #EAE5D5;}.ded-table tr:last-child td{border-bottom:none;}.alert-box{background:#FEF0EF;border-right:4px solid #A32D2D;border-radius:6px;padding:10px 14px;margin-bottom:11px;}.alert-ar{font-size:11.5px;color:#A32D2D;font-weight:600;}.alert-en{font-family:'Roboto',sans-serif;font-size:10px;color:#C0392B;margin-top:2px;}"+
+    ".spacer{flex:1;min-height:12px;}.total-box{background:#06240c;border-radius:10px;padding:18px 22px;margin-top:4px;}.total-inner{display:flex;justify-content:space-between;align-items:center;}.total-lbl-ar{font-family:'Amiri',serif;font-size:16px;color:#C9A84C;}.total-lbl-en{font-family:'Roboto',sans-serif;font-size:9px;color:rgba(201,168,76,0.5);margin-top:2px;}"+
+    ".total-val{font-size:24px;font-weight:700;color:#F0D080;text-align:left;}.total-val-en{font-family:'Roboto',sans-serif;font-size:9px;color:rgba(201,168,76,0.5);text-align:left;}.ftr{background:#FAF7EE;padding:13px 26px;border-top:1px solid #EAE5D5;display:flex;justify-content:space-between;align-items:center;}"+
+    ".ftr-ar{font-family:'Amiri',serif;font-size:10px;color:#8A7A50;}.ftr-en{font-family:'Roboto',sans-serif;font-size:8px;color:#AAA;letter-spacing:0.3px;}@page{size:A4 portrait;margin:0;}"+
+    "@media print{html,body{background:#fff;padding:0;margin:0;display:block;-webkit-print-color-adjust:exact;print-color-adjust:exact;}.sheet{width:210mm;height:297mm;box-shadow:none;page-break-after:always;}.sheet:last-child{page-break-after:auto;}}";
+  var OSFONT='<link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;600;700&family=Amiri:wght@400;700&family=Roboto:wght@400;500;700&display=swap" rel="stylesheet">';
+  function oRow(ar,en,v,cls){return '<div class="row"><div class="row-lbl"><span class="row-ar">'+ar+'</span><span class="row-en">'+en+'</span></div><div class="row-val'+(cls?' '+cls:'')+'">'+v+'</div></div>';}
+  function oDed(tAr,tEn,rAr,rEn,amt){return '<tr><td><div style="font-size:12px;color:#2A2A1A;font-weight:600">'+tAr+'</div><div style="font-family:\'Roboto\',sans-serif;font-size:10px;color:#888;margin-top:1px">'+tEn+'</div></td><td><div style="font-size:11.5px;color:#444">'+rAr+'</div><div style="font-family:\'Roboto\',sans-serif;font-size:10px;color:#888;margin-top:1px;font-style:italic">'+rEn+'</div></td><td style="text-align:center"><div style="color:#A32D2D;font-weight:700;font-size:13px">-'+fmt(amt)+'</div><div style="font-family:\'Roboto\',sans-serif;font-size:10px;color:#A32D2D">SAR / ر.س</div></td></tr>';}
+  function oldSheet(r,s){var B=BASE,dr=Math.round(n(r.sal)/B),wd=(r.wd===''||r.wd==null)?B:r.wd,ab=n(r.absent)||(r.absDed?Math.max(0,B-n(wd)):0),per=lblSer(s);
+    var rows='',pl=r.penList||[],penShown=0;
+    pl.forEach(function(d){var t=d.type,lb=DTL[t]||'خصم',le=DTE[t]||'Deduction',xa=t==='days'?' ('+n(d.discDays)+' يوم)':t==='traffic'?' - مخالفة مرورية':'',xe=t==='days'?' ('+n(d.discDays)+' days)':t==='traffic'?' - Traffic Violation':'',lab=discLabel(d);
+      rows+=oDed(esc(lb+xa),esc(le+xe),esc(lab),esc(trDesc(lab,t)),n(d.amt));penShown+=n(d.amt);});
+    if(n(r.pen)>penShown)rows+=oDed('جزاءات/خصومات','Penalties',esc(r.reason||'جزاء'),esc(trDesc(r.reason||'','money')),n(r.pen)-penShown);
+    if(n(r.ded)>0){var why=r.dedNote||(r.reason&&!pl.length?r.reason:'');rows+=oDed('خصم آخر'+(why?' — '+esc(why):''),'Other Deduction',esc(why||'خصم'),esc(trDesc(why,'money')),n(r.ded));}
+    if(n(r.loan)>0)rows+=oDed('قسط سلفة/خصم','Loan / Scheduled Installment','قسط هذا الشهر',"This month's installment",n(r.loan));
+    var gross=n(r.sal)+n(r.ot)+n(r.allow),tded=n(r.absDed)+n(r.ded)+n(r.loan)+n(r.pen),p=prof(r.eid)||{};
+    return '<div class="sheet"><div class="inner"><div class="hdr"><img class="hdr-logo" src="'+OFFICE_LOGO+'" alt="Logo"><div class="hdr-info"><div class="hdr-ar">المكتب الإداري للشيخ سعد علي آل عوضه</div><div class="hdr-en">Administrative Office of Sheikh Saad Ali Al-Awadah</div></div>'+
+      '<div class="hdr-badge"><div class="period-ar">📋 كشف راتب · '+esc(per)+'</div><div class="period-en">SALARY STATEMENT · '+perEN(s)+'</div></div></div>'+
+      '<div class="emp-band"><div class="emp-field"><span class="emp-lbl-ar">اسم الموظف</span><span class="emp-lbl-en">Employee Name</span><span class="emp-val">'+esc(r.name)+'</span></div><div class="emp-field"><span class="emp-lbl-ar">كود الموظف</span><span class="emp-lbl-en">Employee Code</span><span class="emp-val">'+esc(r.code||'')+'</span></div><div class="emp-field"><span class="emp-lbl-ar">المسمى الوظيفي</span><span class="emp-lbl-en">Job Title</span><span class="emp-val">'+esc(r.job||'')+'</span></div></div>'+
+      '<div class="body"><div class="section"><div class="sec-title"><div><div class="sec-title-ar">تفاصيل الراتب</div><div class="sec-title-en">SALARY DETAILS</div></div></div>'+
+      oRow('الراتب الأساسي','Basic Salary (based on 30 days)',fmt(r.sal)+' ر.س')+oRow('أجر اليوم الواحد','Daily Rate',fmt(dr)+' ر.س')+oRow('أيام الحضور الفعلية','Actual Working Days',esc(wd)+' / '+B+' يوم',ab>0?'neg':'')+
+      (n(r.ot)?oRow('ساعات إضافية'+(r.otH?' ('+r.otH+' ساعة)':''),'Overtime Hours','+'+fmt(r.ot)+' ر.س','pos'):'')+(n(r.allow)?oRow('بدلات ومكافآت','Allowances & Bonuses','+'+fmt(r.allow)+' ر.س','pos'):'')+'</div>'+
+      ((n(r.absDed)>0||rows)?'<div class="section"><div class="sec-title"><div><div class="sec-title-ar">الخصومات والاستقطاعات</div><div class="sec-title-en">DEDUCTIONS &amp; WITHHELD AMOUNTS</div></div></div>'+
+        (n(r.absDed)>0?'<div class="alert-box"><div class="alert-ar">⚠️ خصم غياب: '+ab+' يوم × '+fmt(dr)+' ر.س/يوم ('+fmt(r.sal)+' ر.س ÷ 30) = <b>'+fmt(r.absDed)+' ر.س</b></div><div class="alert-en">Absence Deduction: '+ab+' absent day(s) × '+fmt(dr)+' SAR/day (Basic: '+fmt(r.sal)+' SAR ÷ 30 days) = <b>'+fmt(r.absDed)+' SAR</b></div></div>':'')+
+        (rows?'<table class="ded-table"><thead><tr><th>النوع / Type</th><th>السبب / Reason</th><th style="text-align:center">المبلغ / Amount</th></tr></thead><tbody>'+rows+'</tbody></table>':'')+'</div>':'')+
+      '<div class="section"><div class="sec-title"><div><div class="sec-title-ar">الملخص المالي</div><div class="sec-title-en">FINANCIAL SUMMARY</div></div></div>'+oRow('إجمالي الراتب قبل الخصم','Gross Salary (before deductions)',fmt(gross)+' ر.س')+oRow('إجمالي الخصومات','Total Deductions','-'+fmt(tded)+' ر.س','neg')+'</div>'+
+      '<div class="spacer"></div><div class="total-box"><div class="total-inner"><div><div class="total-lbl-ar">صافي الراتب المستحق</div><div class="total-lbl-en">NET SALARY DUE</div></div><div><div class="total-val">'+fmt(r.net)+' ر.س</div><div class="total-val-en">'+fmt(r.net)+' Saudi Riyals</div></div></div></div>'+
+      (cfg('slipNote')?'<div style="margin-top:8px;font-size:11px;color:#8A7A50">'+esc(cfg('slipNote'))+'</div>':'')+'</div>'+
+      '<div class="ftr"><div><div class="ftr-ar">المكتب الإداري للشيخ سعد علي آل عوضه · نظام الموارد البشرية</div><div class="ftr-en">Saad Ali Al-Awadah Administrative Office · HR System</div></div><div class="ftr-en" style="text-align:left">'+new Date().toLocaleDateString('en-US',{year:'numeric',month:'long',day:'numeric'})+'</div></div></div></div>';}
+  function oldDoc(title,sheetsHtml){return '<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="UTF-8"><title>'+esc(title)+'</title>'+OSFONT+'<style>'+OSCSS+'</style></head><body>'+sheetsHtml+'</body></html>';}
+  function slipName(r,s){var p=prof(r.eid)||{},en=String(p.nameEN||'').replace(/[^\x20-\x7E]/g,'').replace(/\s+/g,' ').trim();return 'Salary Slip - '+(en||r.code||('EMP'+r.eid))+' - '+perEN(s);}
+  function printWin(html){var w=window.open('','_blank');if(!w){toast('اسمح بالنوافذ المنبثقة لهذا الموقع للطباعة');return;}w.document.open();w.document.write(html);w.document.close();setTimeout(function(){try{w.focus();w.print();}catch(e){}},900);}
+  /* أدوات PDF: html2canvas وjsPDF بنفس إصدارات برنامج الرواتب، تُحمَّل عند أول حاجة */
+  var LIBS=[['html2canvas','https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js'],['jspdf','https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js']],LIBP=null;
+  function pdfLibs(){if(window.html2canvas&&window.jspdf&&window.jspdf.jsPDF)return Promise.resolve();if(LIBP)return LIBP;
+    LIBP=Promise.all(LIBS.map(function(L){return new Promise(function(ok,no){if(window[L[0]])return ok();var sc=document.createElement('script');sc.src=L[1];sc.onload=function(){ok();};sc.onerror=function(){no(new Error('تعذّر تحميل أداة PDF — تحقّق من الإنترنت'));};document.head.appendChild(sc);});})).then(function(){if(!(window.html2canvas&&window.jspdf&&window.jspdf.jsPDF))throw new Error('أداة PDF لم تُحمَّل');},function(e){LIBP=null;throw e;});return LIBP;}
+  /* يرسم المستند في إطار مخفي ثم يحوّله إلى PDF؛ fit=صفحة واحدة لكل .sheet، وإلا تُقسَّم الصورة على صفحات A4 */
+  function htmlPdf(html,o){o=o||{};return pdfLibs().then(function(){var fr=document.createElement('iframe');fr.setAttribute('aria-hidden','true');fr.style.cssText='position:fixed;left:-10000px;top:0;width:'+(o.land?1160:840)+'px;height:40px;border:0;opacity:0;pointer-events:none;';document.body.appendChild(fr);
+    var d=fr.contentDocument||fr.contentWindow.document;d.open();d.write(html);d.close();
+    return new Promise(function(res){var done=false,fin=function(){if(!done){done=true;res();}};setTimeout(fin,2600);try{if(d.fonts&&d.fonts.ready)d.fonts.ready.then(function(){setTimeout(fin,250);});}catch(e){}var im=[].slice.call(d.images||[]).filter(function(x){return !x.complete;});if(!im.length&&!(d.fonts&&d.fonts.ready))setTimeout(fin,450);}).then(function(){
+      var JS=window.jspdf.jsPDF,pdf=new JS({unit:'pt',format:'a4',orientation:o.land?'landscape':'portrait'}),PW=pdf.internal.pageSize.getWidth(),PH=pdf.internal.pageSize.getHeight();
+      if(o.fit){var sh=[].slice.call(d.querySelectorAll('.sheet'));fr.style.height=(d.body.scrollHeight+60)+'px';return sh.reduce(function(pr,el,i){return pr.then(function(){return window.html2canvas(el,{scale:2,backgroundColor:'#ffffff',useCORS:true,windowWidth:el.scrollWidth,windowHeight:el.scrollHeight}).then(function(c){if(i)pdf.addPage();pdf.addImage(c.toDataURL('image/jpeg',0.95),'JPEG',0,0,PW,PH);});});},Promise.resolve()).then(function(){return pdf;});}
+      var el=d.body;fr.style.height=(el.scrollHeight+60)+'px';
+      return window.html2canvas(el,{scale:2,backgroundColor:'#ffffff',useCORS:true,windowWidth:el.scrollWidth,windowHeight:el.scrollHeight}).then(function(c){var m=24,iw=PW-2*m,ih=PH-2*m,pxPerPt=c.width/iw,slice=Math.floor(ih*pxPerPt),y=0,pg=0;
+        while(y<c.height){var hh=Math.min(slice,c.height-y),cv=document.createElement('canvas');cv.width=c.width;cv.height=hh;var cx=cv.getContext('2d');cx.fillStyle='#fff';cx.fillRect(0,0,cv.width,hh);cx.drawImage(c,0,y,c.width,hh,0,0,c.width,hh);if(pg)pdf.addPage();pdf.addImage(cv.toDataURL('image/jpeg',0.95),'JPEG',m,m,iw,hh/pxPerPt);y+=hh;pg++;}return pdf;});
+    }).then(function(pdf){try{document.body.removeChild(fr);}catch(e){}return pdf.output('blob');},function(e){try{document.body.removeChild(fr);}catch(x){}throw e;});});}
+  function dlBlob(b,name){var a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=name;document.body.appendChild(a);a.click();setTimeout(function(){try{URL.revokeObjectURL(a.href);a.remove();}catch(e){}},5000);}
+  var READYF=null; /* آخر ملف جُهّز ولم تُكمل مشاركته (لإعادة المحاولة بضغطة جديدة) */
+  function shareFile(f,text,waPh){READYF={f:f,text:text,waPh:waPh};var ok=false;try{ok=!!(navigator.canShare&&navigator.share&&navigator.canShare({files:[f]}));}catch(e){}
+    if(!ok){dlBlob(f,f.name);toast('نزّلت ملف PDF — هذا الجهاز لا يفتح قائمة المشاركة، فأرفقه في واتساب بنفسك');if(waPh)window.open('https://wa.me/'+waPh+'?text='+encodeURIComponent(text||''),'_blank');return;}
+    navigator.share({files:[f],title:f.name.replace(/\.pdf$/,''),text:text||''}).then(function(){READYF=null;toast('✓ اخترت التطبيق من قائمة المشاركة');},function(e){if(e&&e.name==='NotAllowedError'){var b=g('pxshareNow');if(b){b.style.display='';toast('الملف جاهز — اضغط «شارك الآن»');}else toast('اضغط زر المشاركة مرة أخرى');}});}
+  function shareNow(){if(!READYF)return;var b=g('pxshareNow');if(b)b.style.display='none';shareFile(READYF.f,READYF.text,READYF.waPh);}
+  function slipCur(){if(!LAST||typeof LAST!=='object')return null;var X=slipData(LAST.eid,LAST.s);return X.r?X:null;}
+  function slipPdf(k){var X=slipCur();if(!X)return;var r=X.r,s=LAST.s,nm=slipName(r,s),cap=(g('pxcap')?val('pxcap'):'قسيمة راتب '+r.name+' — '+lblSer(s)),ph=waNum(r.ph||(bid(r.eid)||{}).ph);
+    if(k==='share'&&READYF&&READYF.key===r.eid+'_'+s){shareFile(READYF.f,cap,null);return;}
+    var w=null;if(k==='dlwa'){w=window.open('','_blank');}
+    toast('جارٍ تجهيز ملف PDF…');
+    htmlPdf(oldDoc(nm,oldSheet(r,s)),{fit:true}).then(function(b){var f=new File([b],nm+'.pdf',{type:'application/pdf'});
+      if(k==='share'){shareFile(f,cap,null);if(READYF)READYF.key=r.eid+'_'+s;}
+      else{dlBlob(f,f.name);if(k==='dlwa'&&w){try{w.location.href='https://wa.me/'+ph+'?text='+encodeURIComponent(cap);}catch(e){}toast('نزّلت القسيمة PDF وفتحت محادثة الموظف — اسحب الملف إلى المحادثة');}else toast('✓ حُفظت القسيمة PDF: '+f.name);}
+    },function(e){if(w)try{w.close();}catch(x){}toast('تعذّر إنشاء PDF: '+((e&&e.message)||e));});}
+  function slipPrint(){var X=slipCur();if(!X)return;printWin(oldDoc(slipName(X.r,LAST.s),oldSheet(X.r,LAST.s)));}
+  function slipsOld(s,k){var D=sheetRows(s);if(!D.rows.length){toast('لا يوجد موظفون في الكشف');return;}var html=oldDoc('قسائم رواتب '+lblSer(s),D.rows.map(function(r){return oldSheet(r,s);}).join(''));
+    if(k!=='pdf'){printWin(html);return;}toast('جارٍ تجهيز ملف PDF لكل القسائم…');htmlPdf(html,{fit:true}).then(function(b){dlBlob(b,'Salary Slips - '+perEN(s)+'.pdf');toast('✓ حُفظ ملف القسائم PDF');},function(e){toast('تعذّر إنشاء PDF: '+((e&&e.message)||e));});}
+  /* PDF الكشف الشهري ومشاركته */
+  function sheetPdf(s,k){var X=shAoa(s),title='كشف رواتب '+lblSer(s),body='<h2>مسيّر رواتب شهر '+esc(lblSer(s))+'</h2><div class="mut" style="text-align:center">'+(X.D.arch?'كشف مصروف ومؤرشف بتاريخ '+fdate(String(X.D.a.paidAt||'').slice(0,10)):'كشف محسوب قبل الصرف')+'</div>'+tbl(SH,X.rows,X.tot,2)+sigs(['أعدّه','راجعه','اعتمده']);
+    var html=docHtml(title,page(body)).replace('@page{size:A4;margin:10mm}','').replace('margin:12mm}','margin:0;padding:8mm;background:#fff}');
+    toast('جارٍ تجهيز ملف PDF للكشف…');htmlPdf(html,{land:true}).then(function(b){var f=new File([b],'Payroll Sheet - '+perEN(s)+'.pdf',{type:'application/pdf'});if(k==='share')shareFile(f,title,null);else{dlBlob(f,f.name);toast('✓ حُفظ الكشف PDF');}},function(e){toast('تعذّر إنشاء PDF: '+((e&&e.message)||e));});}
 
   /* ---------- تصدير الموظفين والسلف ---------- */
   function empAoa(){return emps(true).map(function(e){var p=prof(e.id),b=lvBal(e);return [e.name,p.nameEN||'',e.job||'',NAT[p.nationality]||p.nationality||'',{active:'على رأس العمل',suspended:'موقوف',left:'غادر'}[e.st]||e.st||'',n(e.sal),n(e.hr),sane(e.hire)||'',p.idNum||'',p.idExp||'',p.passNum||'',p.passExp||'',p.contractEnd||'',e.ph||'',b.bal,ticket(e).txt];});}
@@ -2048,11 +2142,11 @@ var PX=(function(){
   function printEmp(id,k){var e=bid(id);if(!e)return;var p=prof(id),b=lvBal(e),t=ticket(e),os=openSer(),P=pay(e,os);
     var info=[['الاسم',e.name+(p.nameEN?' — '+p.nameEN:'')],['الوظيفة',e.job||''],['الجنسية',NAT[p.nationality]||p.nationality||''],['تاريخ المباشرة',fdate(e.hire||'')],['الراتب الأساسي',fmt(e.sal)+' ر.س'],['الجوال',e.ph||''],['رقم الإقامة/الهوية',(p.idNum||'')+(p.idExp?' — تنتهي '+fdate(p.idExp):'')],['الجواز',(p.passNum||'')+(p.passExp?' — ينتهي '+fdate(p.passExp):'')],['انتهاء العقد',fdate(p.contractEnd||'')],['رصيد الإجازة',b.bal+' يوم'],['التذكرة',t.txt]];
     var ar=(W.payrollArchive||[]).slice().sort(function(a,b){return (b.year*12+b.month)-(a.year*12+a.month);}).slice(0,12).map(function(a){var r=(a.rows||[]).filter(function(x){return x.eid===id;})[0];return r?[a.period||'',n(r.sal),n(r.loanInst)+n(r.ded)+n(r.penalty)+n(r.absDed),n(r.net)]:null;}).filter(Boolean);
-    var fl=finItems().filter(function(x){return x.eid===id;}).map(function(x){var o=x.o;return x.k==='loan'?[lblSer(lStart(o)),KIND[o.kind]||o.kind,o.note||'',n(o.total),'المتبقي '+fmt(Math.max(0,n(o.total)-lPaid(o)))]:[fdate(o.dt),DT[o.type]||o.type||'',o.desc||'',n(o.amt),o.st==='applied'?'يُخصم '+monthName(discYM(o)):'مؤجّل'];});
+    var fl=finItems().filter(function(x){return x.eid===id;}).map(function(x){var o=x.o;return x.k==='loan'?[lblSer(lStart(o)),KIND[o.kind]||o.kind,o.note||'',n(o.total),'المتبقي '+fmt(Math.max(0,n(o.total)-lPaid(o)))]:[fdate(o.dt),DT[o.type]||o.type||'',discLabel(o),n(o.amt),o.st==='applied'?'يُخصم '+monthName(discYM(o)):'مؤجّل'];});
     var lv=(W.lvReqs||[]).filter(function(r){return r.eid===id;}).map(function(r){return [LV[r.type]||r.type,fdate(r.from),fdate(r.to),r.days||'',(LST[r.st]||[r.st])[0]];});
     outDoc(k||'print','ملف '+e.name,'<h2>ملف الموظف</h2><table class="kv">'+info.map(function(x){return '<tr><th>'+esc(x[0])+'</th><td>'+esc(x[1])+'</td></tr>';}).join('')+'</table><h3>كشف '+esc(lblSer(os))+'</h3>'+tbl(['الأساسي','الخصومات','الصافي'],[[P.sal,P.absDed+P.ded+P.loan+P.pen,P.net]],null,0)+
       (ar.length?'<h3>آخر الرواتب المصروفة</h3>'+tbl(['الشهر','الأساسي','الخصومات','الصافي'],ar,null,1):'')+(fl.length?'<h3>السلف والجزاءات</h3>'+tbl(['التاريخ','البند','البيان','المبلغ','الحالة'],fl,null,3):'')+(lv.length?'<h3>الإجازات</h3>'+tbl(['النوع','من','إلى','الأيام','الحالة'],lv):''));}
-  function xlsFin(){xls('السلف_والجزاءات',[{name:'القيود',head:['التاريخ','الموظف','البند','البيان','المبلغ','المسدَّد','المتبقي','الحالة'],rows:finItems().map(function(x){var o=x.o;return x.k==='loan'?[ymOfSer(lStart(o)),nameOf(o.eid),KIND[o.kind]||o.kind,o.note||'',n(o.total),lPaid(o),Math.max(0,n(o.total)-lPaid(o)),o.status==='paused'?'موقوفة':'نشطة']:[o.dt||'',nameOf(o.eid),DT[o.type]||o.type||'',o.desc||'',n(o.amt),'','',o.st==='applied'?'يُخصم '+discYM(o):'مؤجّل'];})}]);}
+  function xlsFin(){xls('السلف_والجزاءات',[{name:'القيود',head:['التاريخ','الموظف','البند','البيان','المبلغ','المسدَّد','المتبقي','الحالة'],rows:finItems().map(function(x){var o=x.o;return x.k==='loan'?[ymOfSer(lStart(o)),nameOf(o.eid),KIND[o.kind]||o.kind,o.note||'',n(o.total),lPaid(o),Math.max(0,n(o.total)-lPaid(o)),o.status==='paused'?'موقوفة':'نشطة']:[o.dt||'',nameOf(o.eid),DT[o.type]||o.type||'',discLabel(o),n(o.amt),'','',o.st==='applied'?'يُخصم '+discYM(o):'مؤجّل'];})}]);}
 
   /* ---------- التقارير ---------- */
   var REPS=[['year','ملخص السنة شهراً بشهر'],['sheet','كشف شهر'],['ded','الخصومات حسب الشهر'],['loans','أرصدة السلف'],['leave','أرصدة الإجازات والتذاكر'],['emp','كشف موظف خلال السنة'],['exp','المستندات المنتهية والقريبة']];
@@ -2099,6 +2193,142 @@ var PX=(function(){
     return [{label:'الموظفون',value:es.length,unit:'على رأس العمل',go:"PX.pg('emps')"},{label:'صافي '+lblSer(os)+' (قبل الصرف)',value:fmt(T.net),unit:'ر.س',tone:'in',go:"PX.pg('sheet')"},{label:'سلف قائمة',value:(W.loans||[]).filter(function(l){return n(l.total)-lPaid(l)>0;}).length,unit:'بند',go:"PX.pg('fin')"},{label:'مستندات تنتهي قريباً',value:ex,unit:'مستند',tone:ex?'warn':'gold',go:"PX.pg('dash')"},{label:'نسخة العمل',value:'تجريبية',note:'على هذا الجهاز فقط',go:"PX.pg('set')"}];}
   function sheets(d){if(!W)return HR.sheets(d);var os=openSer(),X=shAoa(os);return [{name:'الموظفون',rows:[EH].concat(empAoa())},{name:'كشف '+lblSer(os),rows:[SH].concat(X.rows,[X.tot])},{name:'السلف',rows:(function(){var k=UI.rep;UI.rep='loans';var R=repData();UI.rep=k;return [R.head].concat(R.rows);})()}].filter(function(s){return s.rows.length;});}
 
+  /* =====================================================================
+     القيد الموحّد: خانات ثابتة لكل نوع مصروف (مأخوذة من تحليل قيود العهدة منذ فبراير ٢٠٢٥)،
+     والقيد الواحد يتوزّع على: سجل السيارة، ملف الموظف، الخصم في الكشف، والقسيمة.
+     كل توزيع له مفتاح عام في الإعدادات ومفتاح لكل قيد، والبيان يُولَّد من الخانات ويبقى قابلاً للتعديل.
+     ===================================================================== */
+  var VK=['تجاوز السرعة','قطع إشارة','استخدام الجوال أثناء القيادة','وقوف خاطئ','عدم ربط الحزام','انتهاء الاستمارة أو التأمين','أخرى'];
+  var ETYPES=[
+    {k:'vio',l:'مخالفة مرورية',i:'🚦',dt:'traffic',f:[['car','السيارة','car',1],['vno','رقم المخالفة'],['vkind','نوع المخالفة','sel',0,VK],['cnt','عدد المخالفات','num',0,null,1],['unit','مبلغ المخالفة الواحدة','num'],['vdate','تاريخ المخالفة','date'],['idOn','مسجّلة على هوية'],['emp','المتسبّب (الموظف)','emp'],['payer','مَن سدّد','sel',0,['العهدة','الموظف نفسه','آخر']]],
+      d:function(f,c){var cnt=n(f.cnt)||1;return 'مخالفة مرورية'+(f.vkind&&f.vkind!=='أخرى'?' '+f.vkind:'')+(f.vno?' رقم '+f.vno:'')+(cnt>1?' (عدد '+cnt+')':'')+(c?' — '+c:'');}},
+    {k:'fees',l:'رسوم مرور ونقل ملكية',i:'🪪',dt:'money',f:[['car','السيارة','car',1],['svc','الخدمة','sel',1,['تجديد استمارة','نقل ملكية','فحص دوري','تجديد رخصة قيادة','لوحات','أخرى']],['party','الجهة','sel',0,['أبشر','المرور','أخرى']],['ref','رقم الطلب أو الإيصال'],['emp','الموظف (إن كانت تخصّه)','emp']],
+      d:function(f,c){return 'رسوم '+(f.svc||'مرور')+(c?' — '+c:'')+(f.party&&f.party!=='أخرى'?' عبر '+f.party:'');}},
+    {k:'ins',l:'تأمين سيارة',i:'🛡',dt:'money',f:[['car','السيارة','car',1],['co','شركة التأمين'],['pol','رقم الوثيقة'],['ikind','نوع التأمين','sel',0,['شامل','ضد الغير']],['from','بداية التأمين','date'],['to','نهاية التأمين','date']],
+      d:function(f,c){return 'تأمين'+(f.ikind?' '+f.ikind:'')+(c?' '+c:'')+(f.co?' لدى '+f.co:'')+(f.to?' حتى '+fdate(f.to):'');}},
+    {k:'mnt',l:'صيانة سيارة',i:'🔧',dt:'money',f:[['car','السيارة','car',1],['mk','نوع الصيانة','sel',1,['غيار زيت','كفرات','بطارية','قطع غيار','إصلاح','غسيل وتنظيف','سطحة ونقل','أخرى']],['shop','الورشة أو المحل'],['km','عداد الكيلومتر','num'],['emp','المتسبّب إن كان حادثاً (الموظف)','emp']],
+      d:function(f,c){return 'صيانة'+(c?' '+c:'')+': '+(f.mk||'')+(f.shop?' — '+f.shop:'');}},
+    {k:'fuel',l:'وقود',i:'⛽',dt:'money',f:[['car','السيارة','car'],['emp','السائق','emp'],['lit','عدد اللترات','num']],
+      d:function(f,c){return 'وقود'+(c?' '+c:'')+(f.lit?' ('+f.lit+' لتر)':'');}},
+    {k:'sal',l:'رواتب وحوافز',i:'💵',dt:'money',noCharge:1,f:[['emp','الموظف','emp',1],['sk','البند','sel',1,['راتب','حافز','مكافأة','بدل']],['mon','عن شهر','month'],['recv','المستلِم إن كان غير الموظف']],
+      d:function(f,c,e){return (f.sk||'راتب')+' '+(e||'')+(f.mon?' عن '+monthName(f.mon):'')+(f.recv?' — استلمه '+f.recv:'');}},
+    {k:'loan',l:'سلفة موظف',i:'🤝',dt:'money',noCharge:1,f:[['emp','الموظف','emp',1],['inst','عدد الأقساط','num',0,null,1],['start','بداية الخصم','month'],['why','سبب السلفة']],
+      d:function(f,c,e){return 'سلفة '+(e||'')+(f.why?' — '+f.why:'')+(n(f.inst)>1?' على '+n(f.inst)+' أقساط':'');}},
+    {k:'visa',l:'إقامة وتأشيرات',i:'🛂',dt:'money',f:[['emp','الموظف','emp',1],['vk','الخدمة','sel',1,['تجديد إقامة','خروج وعودة','خروج نهائي','رخصة عمل','رسوم مساند','نقل كفالة','أخرى']],['dur','المدة'],['ref','رقم الطلب']],
+      d:function(f,c,e){return (f.vk||'رسوم إقامة')+' — '+(e||'')+(f.dur?' ('+f.dur+')':'');}},
+    {k:'house',l:'سكن موظف',i:'🏠',dt:'money',f:[['emp','الموظف','emp',1],['per','الفترة'],['pay','رقم الدفعة'],['ll','المؤجّر']],
+      d:function(f,c,e){return 'إيجار سكن '+(e||'')+(f.pay?' — الدفعة '+f.pay:'')+(f.per?' ('+f.per+')':'');}},
+    {k:'travel',l:'طيران وسفر',i:'✈',dt:'money',f:[['who','المسافر',0,1],['from','من'],['to','إلى'],['tdate','تاريخ الرحلة','date'],['air','شركة الطيران'],['pnr','رقم الحجز'],['emp','الموظف (إن كان المسافر موظفاً)','emp']],
+      d:function(f){return 'حجز طيران '+(f.who||'')+(f.from?' من '+f.from:'')+(f.to?' إلى '+f.to:'')+(f.tdate?' يوم '+fdate(f.tdate):'');}},
+    {k:'util',l:'كهرباء ومياه',i:'💡',dt:'money',f:[['svc','الخدمة','sel',1,['كهرباء','مياه','كهرباء ومياه']],['place','العقار أو الجهة',0,1],['acct','رقم الحساب أو العداد'],['per','الفترة']],
+      d:function(f){return 'فاتورة '+(f.svc||'')+' '+(f.place||'')+(f.per?' — '+f.per:'');}},
+    {k:'tel',l:'انترنت وجوال',i:'📶',dt:'money',f:[['svc','الخدمة','sel',1,['انترنت','جوال','اتصالات أخرى']],['prov','المزوّد','sel',0,['الاتصالات السعودية','موبايلي','زين','سلام','أخرى']],['owner','صاحب الخط'],['per','الفترة'],['emp','الموظف (إن كان الخط له)','emp']],
+      d:function(f){return 'فاتورة '+(f.svc||'')+(f.prov&&f.prov!=='أخرى'?' '+f.prov:'')+(f.owner?' — '+f.owner:'')+(f.per?' ('+f.per+')':'');}},
+    {k:'prop',l:'مصروف عقار',i:'🏢',dt:'money',f:[['place','العقار',0,1],['pk','التصنيف','sel',1,['صيانة ومشتريات','خدمات ومرافق','رواتب حراسة ونظافة','رسوم واشتراكات','أخرى']],['unit','الوحدة'],['party','الجهة أو المورد']],
+      d:function(f){return (f.pk||'مصروف')+' — '+(f.place||'')+(f.unit?' وحدة '+f.unit:'')+(f.party?' ('+f.party+')':'');}},
+    {k:'gen',l:'مصروف عام',i:'📝',dt:'money',f:[['gk','التصنيف','sel',1,['الاستراحة والمزرعة','مشتريات ومستلزمات','ضيافة ومطبخ','تبرعات','رسوم بنكية','شركة نالكم','أخرى']],['what','البيان المختصر',0,1],['party','الجهة أو المورد'],['emp','الموظف (إن كان يخصّه)','emp']],
+      d:function(f){return (f.what||f.gk||'مصروف')+(f.party?' — '+f.party:'');}}
+  ];
+  function etOf(k){return ETYPES.filter(function(t){return t.k===k;})[0]||ETYPES[ETYPES.length-1];}
+  function np(p){return String(p||'').replace(/\s+/g,'');}
+  function carList(){var c=APP.data&&APP.data.cars&&APP.data.cars.cars;return (c||[]).filter(function(x){return !isExcl(x);}).map(function(x){return {plate:x.plate||'',name:[x.brand,x.model].filter(Boolean).join(' ')};});}
+  function carLbl(plate){if(!plate)return '';var c=carList().filter(function(x){return np(x.plate)===np(plate);})[0];return c?(c.name?c.name+' ('+c.plate+')':c.plate):plate;}
+  function ents(){W.entries=W.entries||[];return W.entries;}
+  function entBy(id){return ents().filter(function(x){return x.id===id;})[0]||null;}
+  function entEid(x){return x.f&&x.f.emp?+x.f.emp:0;}
+  function entPlate(x){return x.f&&x.f.car?x.f.car:'';}
+  /* هل يُحمَّل على الموظف افتراضياً؟ المخالفة إذا اختير المتسبّب وسدّدتها العهدة */
+  function chargeDefault(t,f){return t==='vio'&&!!f.emp&&(f.payer||'العهدة')==='العهدة'&&cfg('entChargeVio');}
+  function entLinked(id){return {d:(W.disc||[]).filter(function(d){return d.srcEntry===id;}),l:(W.loans||[]).filter(function(l){return l.srcEntry===id;})};}
+  function closedYM(ym){var s=serOf(ym);return isNaN(s)?false:(isClosed(s)||!!archOf(s));}
+  /* يعيد بناء الخصم/السلفة المرتبطة بالقيد؛ الأشهر المصروفة والمقفلة لا تُمسّ */
+  function entSync(x){var kept=[];W.disc=(W.disc||[]).filter(function(d){if(d.srcEntry!==x.id)return true;if(closedYM(discYM(d))){kept.push(d);return true;}return false;});
+    W.loans=(W.loans||[]).filter(function(l){return l.srcEntry!==x.id||lPaid(l)>0;});
+    var eid=entEid(x);if(!eid||!bid(eid))return kept.length;
+    if(x.type==='loan'){if(x.loanOn!==false&&!(W.loans||[]).some(function(l){return l.srcEntry===x.id;})){var ins=Math.max(1,n(x.f.inst)||1);W.loans.push({id:uid(),eid:eid,kind:'loan',total:n(x.amount),monthly:Math.round(n(x.amount)/ins),start:x.f.start||ymOfSer(openSer()),note:x.desc,status:'active',srcEntry:x.id});}return kept.length;}
+    var ch=x.charge||{};if(!ch.on||etOf(x.type).noCharge)return kept.length;
+    var inst=Math.max(1,parseInt(ch.inst,10)||1),amt=n(ch.amt)>0?n(ch.amt):n(x.amount),per=Math.round(amt/inst),st=(ch.start||String(x.date||today()).slice(0,7)).split('-'),s0=+st[0]*12+(+st[1])-1,ty=etOf(x.type).dt;
+    var already=kept.reduce(function(t,d){return t+n(d.amt);},0),left=Math.max(0,amt-already),done=kept.length;
+    var cur=s0+done;for(var k=done;k<inst&&left>0;k++){var s=cur;while(closedYM(ymOfSer(s)))s++;cur=s+1;var a=k===inst-1?left:Math.min(per,left);left-=a;
+      W.disc.push({id:uid()+k,eid:eid,type:ty,desc:'استقطاع '+x.desc+(inst>1?' (قسط '+(k+1)+'/'+inst+')':''),amt:a,ym:ymOfSer(s),dt:x.date||today(),st:ch.mode==='deferred'?'deferred':'applied',app:true,srcEntry:x.id});}
+    return kept.length;}
+  /* ---------- النموذج ---------- */
+  var FST=null; /* حالة النموذج المفتوح */
+  function fInput(fd,v){var id='ce-f-'+fd[0],t=fd[2]||'text',on=' onchange="PX.ceChg(\''+fd[0]+'\')" oninput="PX.ceChg(\''+fd[0]+'\')"';
+    if(t==='car'){var cl=carList();if(!cl.length)return inp(id,v,'text','placeholder="اللوحة أو اسم السيارة"'+on);var has=!v||cl.some(function(c){return np(c.plate)===np(v);});
+      return '<select id="'+id+'"'+on+'><option value="">— اختر —</option>'+cl.map(function(c){return opt(c.plate,(c.name?c.name+' — ':'')+c.plate,v);}).join('')+(has?'':opt(v,v,v))+'</select>';}
+    if(t==='emp')return '<select id="'+id+'"'+on+'><option value="">— لا يوجد —</option>'+emps(true).map(function(e){return opt(e.id,e.name,v);}).join('')+'</select>';
+    if(t==='sel')return '<select id="'+id+'"'+on+'><option value="">— اختر —</option>'+fd[4].map(function(o){return opt(o,o,v);}).join('')+((v&&fd[4].indexOf(v)<0)?opt(v,v,v):'')+'</select>';
+    return inp(id,v==null?(fd[5]!=null?fd[5]:''):v,t==='num'?'number':t==='date'?'date':t==='month'?'month':'text',on);}
+  function ceForm(t,id){if(!W){toast('ابدأ نسخة العمل من قسم الرواتب أولاً');return;}var x=id?entBy(id):null;t=x?x.type:(t||'vio');var T=etOf(t),f=x?x.f:{};
+    FST={id:x?x.id:null,t:t,amtAuto:!x,descAuto:x?x.autoDesc!==false:cfg('entAutoDesc'),chTouched:!!x};
+    var ch=x?(x.charge||{}):{on:chargeDefault(t,f),inst:1,mode:'applied'};
+    var h='<div class="frm">'+fld('نوع القيد','<select id="ce-type" '+(x?'disabled':'onchange="PX.ceForm(this.value)"')+'>'+ETYPES.map(function(z){return opt(z.k,z.i+' '+z.l,t);}).join('')+'</select>')+
+      fld('التاريخ *',inp('ce-date',x?x.date:today(),'date'))+
+      T.f.map(function(fd){return fld(fd[1]+(fd[3]?' *':''),fInput(fd,f[fd[0]]));}).join('')+
+      fld('المبلغ (ر.س) *',inp('ce-amt',x?x.amount:'','number','oninput="PX.ceAmt()"'))+fld('رقم الفاتورة',inp('ce-inv',x?x.inv:''))+
+      fld('البيان (يُولَّد من الخانات ويمكنك تعديله)','<textarea id="ce-desc" rows="2" oninput="PX.ceDescEdit()">'+esc(x?x.desc:'')+'</textarea><div class="acts" style="margin-top:4px"><label class="note"><input type="checkbox" id="ce-auto" '+(FST.descAuto?'checked':'')+' onchange="PX.ceChg()"> توليد البيان تلقائياً من الخانات</label></div>','full')+
+      fld('ملاحظة',inp('ce-note',x?x.note:''),'full')+'</div>';
+    h+='<div class="box" style="margin-top:12px"><h3 style="margin:0 0 8px">أين يظهر هذا القيد</h3>'+
+      '<label class="note" style="display:block;margin:3px 0"><input type="checkbox" id="ce-tocar" '+((x?x.toCar!==false:cfg('entCar'))?'checked':'')+'> في سجل السيارة المختارة</label>'+
+      '<label class="note" style="display:block;margin:3px 0"><input type="checkbox" id="ce-toemp" '+((x?x.toEmp!==false:cfg('entEmp'))?'checked':'')+'> في ملف الموظف المختار</label>'+
+      (t==='loan'?'<label class="note" style="display:block;margin:3px 0"><input type="checkbox" id="ce-loan" '+((x?x.loanOn!==false:true)?'checked':'')+'> تُسجَّل سلفة على الموظف وتُخصم أقساطها من الرواتب</label>':'')+
+      (T.noCharge?'':'<div id="ce-chW" style="margin-top:8px"><label class="note" style="display:block;margin:3px 0"><input type="checkbox" id="ce-ch" '+(ch.on?'checked':'')+' onchange="PX.ceTouch()"> يُخصم من راتب الموظف (يظهر في الكشف والقسيمة: «استقطاع …»)</label>'+
+        '<div class="frm" style="margin-top:6px">'+fld('المبلغ المخصوم (فارغ = كامل المبلغ)',inp('ce-chamt',ch.amt||'','number'))+fld('عدد الأقساط',inp('ce-chinst',ch.inst||1,'number','min="1"'))+fld('شهر أول قسط',inp('ce-chstart',ch.start||'','month'))+
+        fld('طريقة الخصم','<select id="ce-chmode">'+opt('applied','يُخصم مباشرة في شهره',ch.mode)+opt('deferred','مؤجّل حتى أعتمده',ch.mode)+'</select>')+'</div></div>')+'</div>';
+    h+='<div class="acts" style="margin-top:12px"><button class="btn" onclick="PX.ceSave()">حفظ القيد</button>'+(x?'<button class="btn ghost" onclick="PX.ceDel('+x.id+')">حذف القيد</button>':'')+'</div>';
+    pxOpen((x?'تعديل قيد — ':'قيد جديد — ')+T.l,h,true);if(!x)ceChg();}
+  function ceTouch(){if(FST)FST.chTouched=true;}
+  function formF(){var T=etOf(FST.t),f={};T.f.forEach(function(fd){var e=g('ce-f-'+fd[0]);if(e)f[fd[0]]=e.value.trim();});return f;}
+  function ceChg(k){if(!FST)return;var T=etOf(FST.t),f=formF();
+    if(FST.t==='vio'&&FST.amtAuto&&n(f.unit)>0){var a=g('ce-amt');if(a)a.value=Math.round(n(f.unit)*(n(f.cnt)||1)*100)/100;}
+    if(!FST.chTouched&&!T.noCharge){var c=g('ce-ch');if(c)c.checked=chargeDefault(FST.t,f);}
+    var au=g('ce-auto');FST.descAuto=!au||au.checked;if(FST.descAuto){var d=g('ce-desc');if(d)d.value=T.d(f,carLbl(f.car),f.emp?nameOf(+f.emp):'').replace(/\s+/g,' ').trim();}}
+  function ceAmt(){if(FST)FST.amtAuto=false;}
+  function ceDescEdit(){var au=g('ce-auto');if(au&&au.checked){au.checked=false;if(FST)FST.descAuto=false;}}
+  function ceSave(){if(!FST)return;var T=etOf(FST.t),f=formF(),miss=T.f.filter(function(fd){return fd[3]&&!f[fd[0]];}).map(function(fd){return fd[1];});
+    var amt=n(val('ce-amt')),dt=val('ce-date');if(!dt)miss.unshift('التاريخ');if(!(amt>0))miss.push('المبلغ');if(miss.length){toast('أكمل: '+miss.join('، '));return;}
+    var desc=val('ce-desc').trim()||T.d(f,carLbl(f.car),f.emp?nameOf(+f.emp):'');var c=g('ce-ch');
+    var rec={type:FST.t,date:dt,amount:amt,inv:val('ce-inv'),note:val('ce-note'),f:f,desc:desc,autoDesc:FST.descAuto,carName:carLbl(f.car),toCar:!!(g('ce-tocar')||{}).checked,toEmp:!!(g('ce-toemp')||{}).checked,
+      loanOn:g('ce-loan')?g('ce-loan').checked:undefined,charge:c?{on:c.checked,amt:n(val('ce-chamt'))||0,inst:Math.max(1,parseInt(val('ce-chinst'),10)||1),start:val('ce-chstart')||'',mode:val('ce-chmode')||'applied'}:{on:false}};
+    if(rec.charge.on&&!entEid(rec)){toast('اختر الموظف لتحميل الخصم عليه، أو ألغِ خيار الخصم');return;}
+    var id=FST.id,kept=0;closeModal();
+    mut((id?'عُدّل قيد: ':'سُجّل قيد: ')+desc,function(){var x;if(id){x=entBy(id);Object.keys(rec).forEach(function(k){x[k]=rec[k];});x.upd=Date.now();}else{x=rec;x.id=uid();x.created=Date.now();ents().unshift(x);}kept=entSync(x);});
+    if(kept)toast('تنبيه: '+kept+' قسط في شهر مصروف لم يتغيّر');FST=null;}
+  function ceDel(id){var x=entBy(id);if(!x)return;var L=entLinked(id),lk=L.d.filter(function(d){return closedYM(discYM(d));}).length;
+    if(!confirm('حذف القيد «'+x.desc+'»؟'+(L.d.length||L.l.length?'\nسيُحذف معه الخصم المرتبط به من الأشهر غير المصروفة.':'')+(lk?'\n'+lk+' قسط في شهر مصروف يبقى كما هو.':'')))return;closeModal();
+    mut('حُذف قيد: '+x.desc,function(){W.entries=ents().filter(function(e){return e.id!==id;});W.disc=(W.disc||[]).filter(function(d){return d.srcEntry!==id||closedYM(discYM(d));});W.loans=(W.loans||[]).filter(function(l){return l.srcEntry!==id||lPaid(l)>0;});});}
+  /* ---------- الصفحة ---------- */
+  var EUI={t:'',q:''};
+  function entRender(host){if(!W){host.innerHTML='<div class="empty">القيد الموحّد يعمل على نسخة العمل في جهازك.<br><br><button class="btn" onclick="APP.go(\'hr\')">ابدأ من قسم الرواتب</button></div>';return;}
+    var xs=ents().filter(function(x){return (!EUI.t||x.type===EUI.t)&&(!EUI.q||(x.desc+' '+(x.carName||'')+' '+(entEid(x)?nameOf(entEid(x)):'')+' '+(x.inv||'')).indexOf(EUI.q)>=0);});
+    var tot=xs.reduce(function(t,x){return t+n(x.amount);},0),chs=xs.filter(function(x){return x.charge&&x.charge.on;}),cars=xs.filter(function(x){return entPlate(x);}).length;
+    var h='<div class="bar"><button class="btn" onclick="PX.ceForm(\'vio\')">＋ قيد جديد</button><label>النوع</label><select onchange="PX.ceSet(\'t\',this.value)"><option value="">كل الأنواع</option>'+ETYPES.map(function(t){return opt(t.k,t.i+' '+t.l,EUI.t);}).join('')+'</select>'+
+      '<input type="text" placeholder="بحث في البيان أو السيارة أو الموظف…" value="'+esc(EUI.q)+'" onchange="PX.ceSet(\'q\',this.value)"><button class="btn ghost sm" onclick="PX.ceXls()">⬇ Excel</button></div>';
+    h+='<div class="kpis">'+kpi('القيود',String(xs.length),'قيد','gold',fmt(tot)+' ر.س')+kpi('على سيارات',String(cars),'قيد','blue')+kpi('خصم على موظفين',String(chs.length),'قيد','out',fmt(chs.reduce(function(t,x){return t+(n(x.charge.amt)||n(x.amount));},0))+' ر.س')+'</div>';
+    h+='<div class="note" style="margin:8px 0">اختر النوع فتظهر خاناته الثابتة؛ البيان يُكتب منها تلقائياً ويمكنك تعديله. القيد يظهر في سجل السيارة وملف الموظف، وإذا فعّلت الخصم يدخل كشف الرواتب والقسيمة بعنوان «استقطاع …». هذه القيود في نسخة العمل على جهازك ولا تُكتب في برنامج العهد.</div>';
+    if(!xs.length)h+='<div class="empty">لا توجد قيود بعد</div>';
+    else h+='<div class="tblw"><table><thead><tr><th>التاريخ</th><th>النوع</th><th>البيان</th><th class="num">المبلغ</th><th>السيارة</th><th>الموظف</th><th>التوزيع</th><th></th></tr></thead><tbody>'+xs.map(function(x){var T=etOf(x.type),L=entLinked(x.id),eid=entEid(x);
+      return '<tr><td>'+fdate(x.date)+'</td><td>'+T.i+' '+esc(T.l)+'</td><td>'+esc(x.desc)+(x.inv?'<div class="mut" style="font-size:11px">فاتورة '+esc(x.inv)+'</div>':'')+'</td><td class="num">'+fmt(x.amount)+'</td><td>'+esc(x.carName||'')+'</td><td>'+(eid?'<span class="lnk" onclick="PX.openEmp('+eid+')">'+esc(nameOf(eid))+'</span>':'')+'</td><td>'+
+        (entPlate(x)&&x.toCar!==false?'<span class="badge">🚗 السيارة</span> ':'')+(eid&&x.toEmp!==false?'<span class="badge">👤 الملف</span> ':'')+(L.d.length?'<span class="badge b-out">➖ خصم '+L.d.length+' قسط</span> ':'')+(L.l.length?'<span class="badge b-warn">🤝 سلفة</span>':'')+'</td>'+
+        '<td><button class="btn ghost sm" onclick="PX.ceForm(null,'+x.id+')">تعديل</button></td></tr>';}).join('')+'<tr class="tot"><td colspan="3">الإجمالي</td><td class="num">'+fmt(tot)+'</td><td colspan="4"></td></tr></tbody></table></div>';
+    host.innerHTML=h;}
+  function ceSet(k,v){EUI[k]=v;APP.go('entry');}
+  function ceXls(){var rows=ents().map(function(x){var T=etOf(x.type),eid=entEid(x);return [x.date,T.l,x.desc,n(x.amount),x.carName||'',eid?nameOf(eid):'',x.inv||'',x.charge&&x.charge.on?'نعم':'لا',x.note||''];});
+    xls('القيد_الموحد',[{name:'القيود',title:'القيد الموحّد',head:['التاريخ','النوع','البيان','المبلغ','السيارة','الموظف','رقم الفاتورة','خصم على الموظف','ملاحظة'],rows:rows}]);}
+  /* ---------- الربط مع السيارات وملف الموظف ---------- */
+  function carEntries(plate){if(!W||!cfg('entCar'))return [];return ents().filter(function(x){return x.toCar!==false&&entPlate(x)&&np(entPlate(x))===np(plate);});}
+  function carEntriesHtml(plate){var xs=carEntries(plate);if(!xs.length)return '';var t=xs.reduce(function(s,x){return s+n(x.amount);},0);
+    return '<h3 style="margin:12px 0 6px;color:var(--gold2)">من القيد الموحّد: '+fmt(t)+' ر.س</h3><div class="tblw"><table><thead><tr><th>التاريخ</th><th>النوع</th><th>البيان</th><th>المتسبّب</th><th>مَن سدّد</th><th class="num">المبلغ</th></tr></thead><tbody>'+
+      xs.map(function(x){var eid=entEid(x);return '<tr><td>'+fdate(x.date)+'</td><td>'+esc(etOf(x.type).l)+'</td><td>'+esc(x.desc)+'</td><td>'+(eid?esc(nameOf(eid)):'—')+'</td><td>'+esc((x.f&&x.f.payer)||'العهدة')+(x.charge&&x.charge.on?' <span class="badge b-out">يُخصم من الموظف</span>':'')+'</td><td class="num">'+fmt(x.amount)+'</td></tr>';}).join('')+'</tbody></table></div>';}
+  function carVioEvents(plate){return carEntries(plate).filter(function(x){return x.type==='vio';}).map(function(x){var eid=entEid(x);return {date:(x.f&&x.f.vdate)||x.date,type:'مخالفة مرورية',party:eid?nameOf(eid):'',ref:(x.f&&x.f.vno)||'',notes:x.desc,amount:n(x.amount),paid:true,_ent:1};});}
+  function empEntriesHtml(id){if(!W||!cfg('entEmp'))return '';var xs=ents().filter(function(x){return x.toEmp!==false&&entEid(x)===id;});if(!xs.length)return '';
+    return '<h3 style="margin:4px 0 6px">من القيد الموحّد</h3><div class="tblw"><table><thead><tr><th>التاريخ</th><th>النوع</th><th>البيان</th><th>السيارة</th><th class="num">المبلغ</th><th>الخصم</th></tr></thead><tbody>'+
+      xs.map(function(x){var L=entLinked(x.id),s=L.d.reduce(function(t,d){return t+n(d.amt);},0);return '<tr><td>'+fdate(x.date)+'</td><td>'+esc(etOf(x.type).l)+'</td><td>'+esc(x.desc)+'</td><td>'+esc(x.carName||'')+'</td><td class="num">'+fmt(x.amount)+'</td><td>'+(L.d.length?'<span class="badge b-out">'+fmt(s)+' على '+L.d.length+' قسط</span>':L.l.length?'<span class="badge b-warn">سلفة</span>':'—')+'</td></tr>';}).join('')+'</tbody></table></div><div style="height:12px"></div>';}
+  function entCards(){if(!W)return [{label:'🧾 القيد الموحّد',value:'—',unit:'',note:'يبدأ بعد تجهيز نسخة العمل في قسم الرواتب',go:"APP.go('entry')"}];var xs=ents(),ym=today().slice(0,7),m=xs.filter(function(x){return String(x.date).slice(0,7)===ym;});
+    return [{label:'🧾 قيود هذا الشهر',value:fmt(m.reduce(function(t,x){return t+n(x.amount);},0)),unit:'ر.س',tone:'gold',note:m.length+' قيد · الكل '+xs.length,go:"APP.go('entry')"}];}
+  function entSheets(){if(!W)return [];return [{name:'القيد الموحّد',rows:[['التاريخ','النوع','البيان','المبلغ','السيارة','الموظف','خصم على الموظف']].concat(ents().map(function(x){var eid=entEid(x);return [x.date,etOf(x.type).l,x.desc,n(x.amount),x.carName||'',eid?nameOf(eid):'',x.charge&&x.charge.on?'نعم':'لا'];}))}];}
+
   return {ready:READY,render:render,cards:cards,sheets:sheets,pg:goPg,set:setUI,search:search,undo:undo,saveFile:saveFile,openFile:openFile,fromRef:fromRef,recopy:recopy,reset:reset,cfgSet:cfgSet,
     openEmp:openEmp,empForm:empForm,empSave:empSave,empDel:empDel,addDoc:addDoc,delDoc:delDoc,renDoc:renDoc,viewDoc:viewDoc,
     cell:cell,penInfo:penInfo,payMonth:payMonth,doPay:doPay,toggleClose:toggleClose,
@@ -2106,9 +2336,11 @@ var PX=(function(){
     ccAct:ccAct,ccSync:ccSync,lvForm:lvForm,lvDays:lvDays,lvSave:lvSave,lvAct:lvAct,lvAdj:lvAdj,ticketGiven:ticketGiven,
     attSet:attSet,attAll:attAll,attDay:attDay,eosEmp:eosEmp,eosCalc:eosCalcUI,eosSave:eosSave,eosLoad:eosLoad,eosDel:eosDel,eosOut:eosOut,
     openArch:openArch,trSet:trSet,trAll:trAll,keepPaid:keepPaid,archReopen:archReopen,
-    slip:slip,slipOut:slipOut,slipAll:slipAll,waCopy:waCopy,waOpen:waOpen,printSheet:printSheet,wordSheet:wordSheet,xlsSheet:xlsSheet,
+    slip:slip,slipOut:slipOut,slipAll:slipsOld,slipAllW:slipAll,slipPdf:slipPdf,slipPrint:slipPrint,shareNow:shareNow,sheetPdf:sheetPdf,waCopy:waCopy,waOpen:waOpen,printSheet:printSheet,wordSheet:wordSheet,xlsSheet:xlsSheet,
     printEmp:printEmp,printEmps:printEmps,xlsEmps:xlsEmps,repOut:repOut,repGo:repGo,
-    _t:{pay:function(e,s){return pay(e,s);},W:function(){return W;},monthRows:monthRows,openSer:openSer,sheetRows:sheetRows,repData:repData,UI:UI,mediaKeys:function(){return Object.keys(MEDIA);}}};
+    ceForm:ceForm,ceChg:ceChg,ceAmt:ceAmt,ceDescEdit:ceDescEdit,ceSave:ceSave,ceDel:ceDel,ceSet:ceSet,ceXls:ceXls,ceTouch:ceTouch,
+    entRender:entRender,entCards:entCards,entSheets:entSheets,entCount:function(){return W?ents().length:0;},carEntriesHtml:carEntriesHtml,carVioEvents:carVioEvents,
+    _t:{ETYPES:ETYPES,entSync:entSync,ents:function(){return W?ents():[];},oldSheet:oldSheet,oldDoc:oldDoc,discLabel:discLabel,pay:function(e,s){return pay(e,s);},W:function(){return W;},monthRows:monthRows,openSer:openSer,sheetRows:sheetRows,repData:repData,UI:UI,mediaKeys:function(){return Object.keys(MEDIA);}}};
 })();
 APP.register({id:'hr',title:'الرواتب وشؤون الموظفين',icon:'👥',source:'نسخة عمل على الجهاز + قراءة برنامج الرواتب',
   load:function(){return PX.ready.then(function(){return HR.load();});},
@@ -2116,6 +2348,12 @@ APP.register({id:'hr',title:'الرواتب وشؤون الموظفين',icon:'�
   cards:function(d){return PX.cards(d);},
   render:function(host,d,opt){PX.render(host,d,opt);},
   sheets:function(d){return PX.sheets(d);}});
+APP.register({id:'entry',title:'القيد الموحّد',icon:'🧾',source:'نسخة عمل على الجهاز (لا يكتب في برنامج العهد)',
+  load:function(){return PX.ready.then(function(){return {};});},
+  count:function(){return PX.entCount();},
+  cards:function(){return PX.entCards();},
+  render:function(host){PX.entRender(host);},
+  sheets:function(){return PX.entSheets();}});
 
 </script>
 
@@ -2315,6 +2553,7 @@ var VH=(function(){
         xs.forEach(function(x){h+='<tr><td>'+esc(title(x.c))+'</td><td>'+esc(x.c.plate||'')+'</td><td>'+x.what+'</td><td>'+expCell(x.v)+'</td></tr>';});h+='</tbody></table></div>';}
     }else{
       ROWS=[];cs.forEach(function(c){(c.events||[]).forEach(function(e){if(UI.view==='vio'&&kindOf(e)!=='vio')return;ROWS.push({c:c,e:e});});});
+      if(window.PX&&PX.carVioEvents)cs.forEach(function(c){PX.carVioEvents(c.plate).forEach(function(e){e.notes=(e.notes||'')+' · من القيد الموحّد';ROWS.push({c:c,e:e});});});
       ROWS.sort(function(a,b){return String(h2g(b.e.date)||b.e.date||'').localeCompare(String(h2g(a.e.date)||a.e.date||''));});
       if(!ROWS.length)h+='<div class="empty">'+(UI.view==='vio'?'لا توجد مخالفات مسجّلة':'لا توجد أحداث مسجّلة')+'</div>';
       else{h+='<div class="tblw"><table><thead><tr><th>التاريخ</th><th>السيارة</th><th>النوع</th><th>البيان</th><th class="num">المبلغ</th>'+(UI.view==='vio'?'<th>السداد</th>':'')+'<th>مرفق</th></tr></thead><tbody>';
@@ -2338,6 +2577,7 @@ var VH=(function(){
     var evs=(c.events||[]).slice().sort(function(a,b){return String(h2g(b.date)||b.date||'').localeCompare(String(h2g(a.date)||a.date||''));});
     if(evs.length){h+='<h3 style="margin:12px 0 6px;color:var(--gold2)">سجل السيارة</h3><div class="tblw"><table><thead><tr><th>التاريخ</th><th>النوع</th><th>البيان</th><th class="num">المبلغ</th><th>مرفق</th></tr></thead><tbody>'+
       evs.map(function(e){return '<tr><td>'+dShow(e.date)+'</td><td>'+esc(e.type||'')+(kindOf(e)==='vio'?(unpaid(e)?' <span class="badge b-out">غير مسددة</span>':' <span class="badge b-in">مسددة</span>'):'')+'</td><td>'+esc([e.party,e.ref,e.notes].filter(Boolean).join(' · '))+'</td><td class="num">'+(e.amount?fmt(e.amount):'—')+'</td><td>'+(e._att?'<button class="btn ghost sm" onclick="VH.evAtt('+c._i+','+e._j+','+i+')">📎</button>':'')+'</td></tr>';}).join('')+'</tbody></table></div>';}
+    if(window.PX&&PX.carEntriesHtml)h+=PX.carEntriesHtml(c.plate);
     var cu=custodyOf(c.plate);
     if(cu.length){var tot=cu.reduce(function(s,r){return s+(+r.amount||0);},0);h+='<h3 style="margin:12px 0 6px;color:var(--gold2)">مصروفاتها من العهدة: '+fmt(tot)+' ر.س</h3><div class="tblw"><table><thead><tr><th>التاريخ</th><th>البيان</th><th>التصنيف</th><th class="num">المبلغ</th></tr></thead><tbody>'+
       cu.map(function(r){return '<tr><td>'+fdate(r.date)+'</td><td>'+esc(r.desc||'')+'</td><td>'+esc(r.cat||'')+'</td><td class="num">'+fmt(r.amount)+'</td></tr>';}).join('')+'</tbody></table></div>';}
