@@ -3525,20 +3525,29 @@ var HXU=(function(){
       return {vendor:String(o[1]).trim(),vatNo:String(o[2]||'').trim(),ts:String(o[3]||''),date:dt,amount:r2(tot),vat:r2(n(o[5]))};
     }catch(e){return null;}
   }
+  /* يقرأ كل رموز QR في الصورة ويفضّل رمز الفاتورة الضريبية (الفاتورة قد يكون فيها رمز آخر مثل رابط تقييم).
+     الفواتير الطويلة: نجرّب أشرطة ومربعات بالدقة الأصلية مع تكبير، ونغطّي الرمز غير الضريبي ونعيد البحث. */
   function qrFromImage(dataUrl){
+    var first=null;function note(v){if(v&&!first)first=v;return v&&zatca(v)?v:null;}
     return loadImg(dataUrl).then(function(img){
       function viaDetector(){if(typeof window.BarcodeDetector==='undefined')return Promise.resolve(null);
-        try{var bd=new window.BarcodeDetector({formats:['qr_code']});return bd.detect(img).then(function(r){return (r&&r[0]&&r[0].rawValue)||null;}).catch(function(){return null;});}catch(e){return Promise.resolve(null);}}
+        try{var bd=new window.BarcodeDetector({formats:['qr_code']});return bd.detect(img).then(function(r){var z=null;(r||[]).forEach(function(x){var v=note(x&&x.rawValue);if(v&&!z)z=v;});return z;}).catch(function(){return null;});}catch(e){return Promise.resolve(null);}}
       function viaJsQR(){return loadScript('https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js').then(function(){
-        var w=img.naturalWidth||img.width,h=img.naturalHeight||img.height;
-        /* صور الفواتير الممسوحة: الرمز صغير وغالباً في النصف السفلي — نجرّب أجزاء وأحجاماً مختلفة */
-        var regs=[[0,0,1,1],[0,.5,1,.5],[0,.25,1,.5],[0,.6,1,.4],[0,0,1,.5]],sizes=[900,1300,600];
-        for(var a=0;a<regs.length;a++)for(var k=0;k<sizes.length;k++){var r=regs[a],sx=r[0]*w,sy=r[1]*h,sw=r[2]*w,sh=r[3]*h,s=Math.min(1.6,sizes[k]/Math.max(sw,sh)),cw=Math.round(sw*s),ch=Math.round(sh*s);
-          var cv=document.createElement('canvas');cv.width=cw;cv.height=ch;var cx=cv.getContext('2d');if(!cx)return null;cx.fillStyle='#fff';cx.fillRect(0,0,cw,ch);cx.drawImage(img,sx,sy,sw,sh,0,0,cw,ch);
-          var id=cx.getImageData(0,0,cw,ch);var q=window.jsQR(id.data,cw,ch,{inversionAttempts:'dontInvert'});if(q&&q.data)return q.data;}
+        var w=img.naturalWidth||img.width,h=img.naturalHeight||img.height,t0=Date.now(),regs=[[0,0,1,1],[0,.5,1,.5],[0,.25,1,.5],[0,.6,1,.4],[0,0,1,.5],[.5,0,.5,1],[0,0,.5,1],[.25,0,.5,1],[.6,0,.4,1]],k,j;
+        for(k=0;k<3;k++)for(j=0;j<3;j++)regs.push([k*0.3,j*0.3,0.4,0.4]);
+        function one(r,size){var sx=r[0]*w,sy=r[1]*h,sw=r[2]*w,sh=r[3]*h,sc=Math.min(size?Math.min(1.6,size/Math.max(sw,sh)):2,2.5),cw=Math.round(sw*sc),ch=Math.round(sh*sc);if(cw<40||ch<40)return null;
+          var cv=document.createElement('canvas');cv.width=cw;cv.height=ch;var cx=cv.getContext('2d');if(!cx)return 'stop';cx.fillStyle='#fff';cx.fillRect(0,0,cw,ch);cx.drawImage(img,sx,sy,sw,sh,0,0,cw,ch);
+          var id=cx.getImageData(0,0,cw,ch);
+          for(var n=0;n<3;n++){var q=window.jsQR(id.data,cw,ch,{inversionAttempts:'dontInvert'});if(!q||!q.data)return null;var v=note(q.data);if(v)return v;
+            /* رمز غير ضريبي: نغطّيه بالأبيض ونبحث عن غيره في نفس الجزء */
+            var L=q.location,ps=[L.topLeftCorner,L.topRightCorner,L.bottomLeftCorner,L.bottomRightCorner],x0=Math.min.apply(0,ps.map(function(p){return p.x;})),x1=Math.max.apply(0,ps.map(function(p){return p.x;})),y0=Math.min.apply(0,ps.map(function(p){return p.y;})),y1=Math.max.apply(0,ps.map(function(p){return p.y;})),pd=(x1-x0)*0.15;
+            for(var y=Math.max(0,Math.floor(y0-pd));y<Math.min(ch,y1+pd);y++)for(var x=Math.max(0,Math.floor(x0-pd));x<Math.min(cw,x1+pd);x++){var i=(y*cw+x)*4;id.data[i]=id.data[i+1]=id.data[i+2]=255;}}
+          return null;}
+        var plan=[];regs.forEach(function(r,i){(i<9?[900,1300,0]:[0]).forEach(function(sz){plan.push([r,sz]);});});
+        for(k=0;k<plan.length;k++){if(Date.now()-t0>9000)break;var v=one(plan[k][0],plan[k][1]);if(v==='stop')return null;if(v)return v;}
         return null;}).catch(function(){return null;});}
-      return viaDetector().then(function(v){return v||viaJsQR();});
-    }).catch(function(){return null;});
+      return viaDetector().then(function(v){return v||viaJsQR();}).then(function(v){return v||first;});
+    }).catch(function(){return first;});
   }
   /* ---------- قراءة النص (OCR) ---------- */
   function ocrText(dataUrl,ar){return loadScript('https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js').then(function(){
@@ -3566,14 +3575,14 @@ var HXU=(function(){
   function readInvoice(dataUrl,c){
     var res={kind:'manual',amount:null,vat:0,date:'',vendor:'',vatNo:'',invNo:'',qrRaw:'',how:'لم يُقرأ شيء — أدخل المبلغ يدوياً',sure:false,why:['لم يُقرأ المبلغ']};
     /* بعد القص: لو الرمز ما اتقرأش من الصورة المقصوصة نجرّب الصورة قبل القص */
-    var p=c.qr?qrFromImage(dataUrl).then(function(r){return r||(c.alt?qrFromImage(c.alt).catch(function(){return null;}):null);}):Promise.resolve(null);
+    var p=c.qr?qrFromImage(dataUrl).then(function(r){if(r&&zatca(r))return r;return c.alt?qrFromImage(c.alt).then(function(a){return (a&&zatca(a))?a:(r||a);}).catch(function(){return r;}):r;}):Promise.resolve(null);
     return p.then(function(raw){
       if(raw){var z=zatca(raw);res.qrRaw=raw;
         if(z){res.kind='qr';res.amount=z.amount;res.vat=z.vat;res.date=z.date;res.vendor=z.vendor;res.vatNo=z.vatNo;res.how='قُرئ رمز الفاتورة الضريبية: '+z.vendor+' — الإجمالي '+z.amount+(z.vat?' شامل ضريبة '+z.vat:'');
           res.why=qrChecks(z);res.sure=!res.why.length;
           if(!res.sure||!c.cross)return res;
           return ocrText(dataUrl,c.ocrAr).then(function(t){var f=extract(t);if(f.amount!=null&&Math.abs(f.amount-z.amount)>0.01){res.why.push('الإجمالي المطبوع '+f.amount+' يختلف عن إجمالي الرمز '+z.amount);res.sure=false;}return res;}).catch(function(){return res;});}
-        res.how='وُجد رمز QR لكنه ليس رمز فاتورة ضريبية';}
+        res.how='وُجد رمز QR لكنه ليس رمز فاتورة ضريبية';res.why=['الرمز الضريبي مش واضح في الصورة — صوّره من قريب'];res.smallQr=true;}
       if(!c.ocr)return res;
       return ocrText(dataUrl,c.ocrAr).then(function(t){var f=extract(t);
         if(f.amount!=null){res.kind='ocr';res.amount=f.amount;res.how='قُرئ الرقم المجاور لكلمة «الإجمالي» من الصورة: '+f.amount+' — راجعه';res.why=['قُرئ من الصورة وليس من الرمز الضريبي'];}
@@ -4167,6 +4176,10 @@ var HXH=(function(){
     'تعذّر القص — حُفظت الصورة كما هي':['Could not crop, so the photo was saved as is','কাটা যায়নি, তাই ছবি যেমন আছে তেমন রাখা হয়েছে'],
     'رجعت الصورة الأصلية قبل القص':['The original photo is back','আসল ছবি ফিরে এসেছে'],
     'الصورة الأصلية غير محفوظة على هذا الجهاز':['The original photo is not saved on this phone','আসল ছবি এই ফোনে সংরক্ষিত নেই'],
+    '🔳 صوّر الرمز الضريبي من قريب':['🔳 Take a close photo of the tax QR code','🔳 ট্যাক্স QR কোডের কাছ থেকে ছবি তুলুন'],
+    'جارٍ قراءة الرمز الضريبي…':['Reading the tax QR code…','ট্যাক্স QR কোড পড়া হচ্ছে…'],
+    'ما قدرتُ أقرأ الرمز الضريبي — قرّب الجوال أكثر من الرمز وصوّره بوضوح، أو اكتب الأرقام بنفسك':['I could not read the tax QR code. Hold the phone closer to the code and take a clear photo, or type the numbers yourself','ট্যাক্স QR কোড পড়তে পারিনি। ফোন কোডের আরও কাছে ধরে পরিষ্কার ছবি তুলুন, অথবা নিজে সংখ্যা লিখুন'],
+    'الرمز الضريبي مش واضح في الصورة — صوّره من قريب':['The tax QR code is not clear in the photo. Take a close photo of it','ছবিতে ট্যাক্স QR কোড পরিষ্কার নয়। কাছ থেকে এর ছবি তুলুন'],
     'تعذّر استرجاع الصورة الأصلية':['Could not bring back the original photo','আসল ছবি ফেরানো যায়নি'],
     'حفظ الصورة الأصلية على هذا الجهاز':['Keep the original photo on this phone','মূল ছবি এই ফোনে রাখুন'],
     'ما قدرتُ أتأكد من قراءة هذه الفاتورة':['I couldn’t confirm the reading of this invoice','এই রসিদ পড়া নিশ্চিত করতে পারিনি'],
@@ -4375,7 +4388,7 @@ var HXH=(function(){
   function editor(){var i=curItem();if(!i){V.scr='home';return '';}var ph=photosOf(i),locked=!!i.sent;
     var kinds=[['qr','ضريبية (رمز)'],['manual','فاتورة مطبوعة'],['hand','إيصال بخط اليد'],['none','بدون فاتورة']].filter(function(k){return k[0]!=='qr'||i.kind==='qr';});
     var nt=needType(i);
-    return '<div class="hxform">'+(nt?'<div class="notice hxneed">✍️ '+(i.rd==='unsure'?'ما قدرتُ أتأكد من قراءة هذه الفاتورة':'ما قدرتُ أقرأ هذه الفاتورة')+' — اكتب المبلغ والتاريخ ورقم الفاتورة بنفسك من الورقة.'+((i.rdWhy||[]).length&&i.rd==='unsure'?'<br><small>'+esc(i.rdWhy.join('، '))+'</small>':'')+(V.queue&&V.queue.length?'<br><small>بعدها '+V.queue.length+' فاتورة أخرى بنفس الحال</small>':'')+'</div>':'')+(ph.length?'<div class="hxph">'+ph.map(function(k){return '<img src="'+M[k]+'" alt="">';}).join('')+'</div>':'')+(i.how?'<div class="hxrd">'+esc(i.how)+'</div>':'')+
+    return '<div class="hxform">'+(nt?'<div class="notice hxneed">✍️ '+(i.rd==='unsure'?'ما قدرتُ أتأكد من قراءة هذه الفاتورة':'ما قدرتُ أقرأ هذه الفاتورة')+' — اكتب المبلغ والتاريخ ورقم الفاتورة بنفسك من الورقة.'+((i.rdWhy||[]).length&&i.rd==='unsure'?'<br><small>'+esc(i.rdWhy.join('، '))+'</small>':'')+(V.queue&&V.queue.length?'<br><small>بعدها '+V.queue.length+' فاتورة أخرى بنفس الحال</small>':'')+'</div>':'')+(!locked&&i.kind!=='qr'&&S.cfg.qr!==false?'<div class="acts" style="margin:6px 0"><button class="btn sm" onclick="HXH.qrShot()">🔳 صوّر الرمز الضريبي من قريب</button></div>':'')+(ph.length?'<div class="hxph">'+ph.map(function(k){return '<img src="'+M[k]+'" alt="">';}).join('')+'</div>':'')+(i.how?'<div class="hxrd">'+esc(i.how)+'</div>':'')+
       '<div class="acts" style="margin:6px 0"><button class="btn ghost sm" onclick="HXH.rowPh=null;g(\'hxh-ph\').click()">📷 '+(ph.length?'إضافة صورة أخرى':'إرفاق صورة الفاتورة')+'</button>'+(ph.length?'<button class="btn ghost sm" onclick="HXH.dropPhotos()">حذف الصور</button>':'')+(i.scanned&&!locked?'<button class="btn ghost sm" onclick="HXH.unscan()">↩ الصورة قبل القص</button>':'')+'</div>'+
       '<label>نوع الإيصال</label><div class="hxcats">'+kinds.map(function(k){return '<button class="'+((i.kind===k[0]||(k[0]==='manual'&&i.kind==='ocr'))?'on':'')+'" onclick="HXH.set(\'kind\',\''+k[0]+'\')">'+k[1]+'</button>';}).join('')+'</div>'+
       '<label>البيان (بيان الأغراض)</label><input id="hxh-ds" value="'+esc(i.desc)+'" placeholder="مثل: رز + بيبسي + خبز" onchange="HXH.set(\'desc\',this.value)">'+
@@ -4405,7 +4418,17 @@ var HXH=(function(){
     V.queue=[];V.scr='home';V.edit=null;draw();say('حُفظ ✓');}
   function del(){var i=curItem();if(!i||!confirm('حذف هذا السطر؟'))return;photosOf(i).forEach(function(k){delete M[k];});S.items=S.items.filter(function(x){return x.id!==i.id;});save();V.scr='home';V.edit=null;draw();}
   function edit(id){V.scr='edit';V.edit=id;var x=S.items.filter(function(y){return y.id===id;})[0];V.focus=!!(x&&needType(x));draw();window.scrollTo(0,0);}
-  function attach(inp){var f=inp.files&&inp.files[0];inp.value='';if(!f)return;
+  function qrShot(){V.qrShot=true;HXH.rowPh=null;var e=g('hxh-ph');if(e)e.click();}
+  /* صورة قريبة للرمز الضريبي: نقرأ الرمز من الصورة الأصلية ونملأ المبلغ والضريبة والتاريخ */
+  function readQrShot(f,itemId){if(S.cfg.qr===false)return;V.busy='جارٍ قراءة الرمز الضريبي…';draw();
+    U.readDataUrl(f).then(function(o){return U.qrFromImage(o);}).then(function(raw){V.busy='';var i=S.items.filter(function(x){return x.id===itemId;})[0];var z=raw?U.zatca(raw):null;
+      if(!i){draw();return;}if(!z){draw();say('ما قدرتُ أقرأ الرمز الضريبي — قرّب الجوال أكثر من الرمز وصوّره بوضوح، أو اكتب الأرقام بنفسك');return;}
+      var qh=U.hash(raw);if(S.items.some(function(x){return x.id!==i.id&&x.qrRaw&&U.hash(x.qrRaw)===qh;})||(S.keys||[]).indexOf('q:'+qh)>=0){draw();say('هذه الفاتورة مسجّلة من قبل');return;}
+      var w=U.qrChecks(z);i.kind='qr';i.qrRaw=raw;i.amount=z.amount;i.readAmount=z.amount;i.vat=z.vat||0;if(z.date)i.date=z.date;if(z.vendor&&!i.vendor)i.vendor=z.vendor;if(z.vatNo)i.vatNo=z.vatNo;
+      i.rd=w.length?'unsure':'ok';i.rdWhy=w;i.conf=false;i.how='قُرئ رمز الفاتورة الضريبية: '+z.vendor+' — الإجمالي '+z.amount;save();draw();say('قُرئ الرمز الضريبي: الإجمالي '+fmt(z.amount)+(w.length?' — راجع الأرقام':''));})
+      .catch(function(){V.busy='';draw();});}
+  function attach(inp){var f=inp.files&&inp.files[0];inp.value='';if(!f)return;var shot=V.qrShot;V.qrShot=false;var ci=curItem();
+    if(ci&&V.scr!=='table'&&(shot||(ci.kind!=='qr'&&S.cfg.qr!==false)))readQrShot(f,ci.id);
     shrink(f).then(function(d){var ph=U.hash(d);
       if(V.scr==='table'&&V.rowPh!=null){var r=V.rows[V.rowPh];if(r)r.ph=d;V.rowPh=null;draw();return;}
       var i=curItem();if(!i)return;grab();if(knownPhoto(ph)){say('هذه الصورة مسجّلة من قبل');return;}var k='m_'+U.nid('p');M[k]=d;
@@ -4433,7 +4456,7 @@ var HXH=(function(){
   function restore(inp){readJson(inp,function(o){if(o.app!=='saad_holder_backup')throw new Error('هذه ليست نسخة احتياطية لشاشة العهدة');if(!confirm('استبدال ما على الجهاز بهذه النسخة؟'))return;S=o.s;M=o.m||{};save();draw();say('تم الاسترجاع ✓');});}
   function cfgSet(k,v){S.cfg[k]=v;save();}
   return {isHolder:isHolder,start:start,photos:photos,pics:pics,clearPics:clearPics,curSet:curSet,noReceipt:noReceipt,table:tableOpen,rset:rset,rowAdd:rowAdd,rowPhoto:rowPhoto,tableSave:tableSave,tableCancel:tableCancel,
-    edit:edit,set:set,setCat:setCat,lang:setLang,pdf:pdf,done:done,del:del,attach:attach,dropPhotos:dropPhotos,send:send,resend:resend,setupFile:setupFile,backup:backup,restore:restore,cfg:cfgSet,rowPh:null,scanFit:scanFit,sdown:sdown,scanOk:scanOk,scanPlain:scanPlain,scanCancel:scanCancel,scanRot:scanRot,unscan:unscan,
+    edit:edit,set:set,setCat:setCat,lang:setLang,pdf:pdf,done:done,del:del,attach:attach,dropPhotos:dropPhotos,send:send,resend:resend,setupFile:setupFile,backup:backup,restore:restore,cfg:cfgSet,rowPh:null,scanFit:scanFit,sdown:sdown,scanOk:scanOk,scanPlain:scanPlain,scanCancel:scanCancel,scanRot:scanRot,unscan:unscan,qrShot:qrShot,
     _t:{scanPrep:scanPrep,scanView:scanView,shrink:shrink,origOf:origOf,totalFromName:totalFromName,addImage:addImage,tr:tr,tc:tc,needType:needType,S:function(){return S;},M:function(){return M;},pack:pack,applySetup:applySetup,complete:complete,approx:approx,V:V,draw:draw}};
 })();
 if(HXH.isHolder()){window.__HX_HOLDER__=true;HXH.start();}
