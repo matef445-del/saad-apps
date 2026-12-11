@@ -333,7 +333,7 @@ var IDB={
 
 /* ---------- الإعدادات (مفاتيح يدوية لكل سلوك تلقائي) ---------- */
 var SET_KEY='SAAD_UNIFIED_SETTINGS_V1';
-var SETTINGS={autoLocal:true,autoFolder:false,excludeSaeed:true,reAuto:true,keepUploads:false};
+var SETTINGS={autoLocal:true,autoFolder:false,excludeSaeed:true,reAuto:true,keepUploads:false,reCloud:true,reFolder:true};
 try{var _s=JSON.parse(localStorage.getItem(SET_KEY)||'null');if(_s)for(var _k in _s)SETTINGS[_k]=_s[_k];}catch(e){}
 function saveSettings(){try{localStorage.setItem(SET_KEY,JSON.stringify(SETTINGS));}catch(e){}}
 /* ---------- الإعدادات الخاصة: أسماء وأرقام لا تُكتب في الملف المنشور، تُحفظ على جهازك فقط ---------- */
@@ -882,7 +882,7 @@ var RE=(function(){
       '<button class="btn ghost sm" onclick="RE.pickFile()">⬆ استيراد كشف</button>'+
       '<button class="btn ghost sm" onclick="RE.exportView()">⬇ Excel</button><button class="btn ghost sm" onclick="window.print()">🖨 طباعة</button>'+
     '</div><input type="file" id="re-file" accept=".xlsx,.xls,.csv" style="display:none" onchange="RE.importFile(this)">';
-    h+=coverHtml();
+    h+=syncLine()+coverHtml();
     if(UI.years.length||UI.months.length||UI.props.length)h+='<div class="notice">الأرقام للفترة أو العقارات المحدّدة فقط.</div>';
     var cs=[
       {label:'إجمالي الوارد لحساب العقار',value:fmt(plat+dir+own),unit:'ر.س',tone:'in',acc:'var(--in)',note:nIn+' إيداع'},
@@ -1056,7 +1056,63 @@ var RE=(function(){
   function openOut(i){var r=VIEW[i];if(!r)return;openModal('سحب من حساب العقار',dr('المبلغ',fmt(r.out)+' ر.س')+dr('التاريخ',fdate(r.date))+dr('النوع',r.label||CHN[r.ch]||r.ch)+dr('القيد المقابل في الرئيسي',r.main?(fdate(r.main.date)+' — '+(r.main.desc||'')+' — رقم '+(r.main.inv||'—')):'لا يوجد')+dr('رقم المرجع',r.ref)+dr('الرصيد بعد العملية',r.bal!=null?fmt(r.bal):'')+dr('نص العملية',r.desc));}
 
   /* ---------- الاستيراد (يحفظ في نسخة هذا البرنامج فقط) ---------- */
-  function saveST(){return IDB.set('re_store',ST);}
+  /* ---------- مزامنة كشوف 3003 (مفاتيحها في «النسخ والمصادر») ----------
+     ١) السحابة: نسخة من re_store في Firestore تحت حساب المستخدم المسجّل فقط (office_unified_users/<uid>/store).
+        لا يُكتب شيء إن لم يكن هناك دخول. عند الفتح تُقرأ وتُدمج مع نسخة المتصفح بلا تكرار.
+     ٢) مجلد الجهاز: ملف JSON واحد يُحدَّث مع كل تعديل (آخر تعديل دائماً) داخل المجلد المربوط. */
+  var SYNC={cloud:'',cloudAt:0,folder:'',folderAt:0,busy:false};
+  function cloudCol(){if(!SETTINGS.reCloud)return null;var db=(typeof fsdb==='function')?fsdb():null;if(!db)return null;var u=null;try{u=firebase.auth().currentUser;}catch(e){}if(!u||!u.uid)return null;return db.collection('office_unified_users').doc(u.uid).collection('store');}
+  var PART=200000;
+  function cloudGet(){var c=cloudCol();if(!c)return Promise.resolve(null);
+    return c.doc('re_store').get().then(function(s){var h=s&&s.exists&&s.data();if(!h||!h.parts)return null;var ps=[];for(var i=0;i<h.parts;i++)ps.push(c.doc('re_store_p'+i).get());
+      return Promise.all(ps).then(function(a){var txt=a.map(function(x){return ((x&&x.exists&&x.data())||{}).t||'';}).join('');var o=JSON.parse(txt);if(!o||!o.rows)throw new Error('نسخة السحابة تالفة');return o;});});}
+  function cloudPut(st){var c=cloudCol();if(!c)return Promise.resolve(false);var db=fsdb();
+    var txt=JSON.stringify(st),n=Math.max(1,Math.ceil(txt.length/PART)),b=db.batch();
+    for(var i=0;i<n;i++)b.set(c.doc('re_store_p'+i),{t:txt.slice(i*PART,(i+1)*PART)});
+    b.set(c.doc('re_store'),{parts:n,at:st._at||Date.now(),rows:(st.rows||[]).length,files:(st.files||[]).length,v:1});
+    return b.commit().then(function(){return true;});}
+  /* الدمج: من لم يتغيّر منذ آخر مزامنة يأخذ نسخة الآخر كما هي (تُحترم عمليات الحذف)، وإن تغيّر الطرفان يُدمجان بلا تكرار */
+  function mergeST(L,C){
+    var empty=function(s){return !s||((!s.rows||!s.rows.length)&&!(s.files||[]).length&&!Object.keys(s.links||{}).length&&!Object.keys(s.senders||{}).length);};
+    if(!C||!C.rows)return {st:L,push:!empty(L)};
+    if(empty(L))return {st:C,push:false};
+    var syncedAt=L._syncedAt||0;
+    if((L._at||0)<=syncedAt)return {st:C,push:false};
+    if((C._at||0)<=syncedAt)return {st:L,push:true};
+    var nw=(C._at||0)>(L._at||0)?C:L,od=nw===C?L:C,out={};
+    Object.keys(od).forEach(function(k){out[k]=od[k];});Object.keys(nw).forEach(function(k){out[k]=nw[k];});
+    var seen={};out.rows=[];[nw,od].forEach(function(s){(s.rows||[]).forEach(function(r){var k=keyOf(r);if(!seen[k]){seen[k]=1;out.rows.push(r);}});});
+    out.rows.sort(function(a,b){return a.date<b.date?-1:a.date>b.date?1:0;});
+    ['links','senders','sendProps'].forEach(function(f){out[f]=Object.assign({},od[f]||{},nw[f]||{});});
+    var fn={};out.files=[];[nw,od].forEach(function(s){(s.files||[]).forEach(function(x){if(!fn[x.name]){fn[x.name]=1;out.files.push(x);}});});
+    out._at=Math.max(L._at||0,C._at||0);return {st:out,push:true,merged:true};}
+  function syncFromCloud(){
+    if(!SETTINGS.reCloud){SYNC.cloud='off';return Promise.resolve();}
+    if(!cloudCol()){SYNC.cloud='nouser';return Promise.resolve();}
+    return cloudGet().then(function(C){var m=mergeST(ST,C);ST=m.st;bump();
+      var p=m.push?cloudPut(ST).then(function(){ST._syncedAt=ST._at||0;}):Promise.resolve().then(function(){if(C)ST._syncedAt=ST._at||0;});
+      return p.then(function(){SYNC.cloud='ok';SYNC.cloudAt=Date.now();SYNC.merged=!!m.merged;return IDB.set('re_store',ST);});
+    }).catch(function(e){console.error(e);SYNC.cloud='err';SYNC.cloudErr=(e&&(e.code||e.message))||String(e);});}
+  var _push=null;
+  function schedulePush(){if(!SETTINGS.reCloud||!cloudCol())return;clearTimeout(_push);_push=setTimeout(function(){var at=ST._at;cloudPut(ST).then(function(){if(ST._at===at){ST._syncedAt=at;IDB.set('re_store',ST);}SYNC.cloud='ok';SYNC.cloudAt=Date.now();}).catch(function(e){console.error(e);SYNC.cloud='err';SYNC.cloudErr=(e&&(e.code||e.message))||String(e);toast('تعذّر حفظ الكشوف في السحابة — محفوظة على الجهاز');});},1200);}
+  var FOLDER_SUB='كشوف العقار 3003',FOLDER_FILE='كشوف_العقار_3003_آخر_نسخة.json';
+  function saveFolder(ask){
+    if(!SETTINGS.reFolder){SYNC.folder='off';return Promise.resolve(false);}
+    var h=BK.dir;if(!h){SYNC.folder='nodir';return Promise.resolve(false);}
+    var perm=h.queryPermission?h.queryPermission({mode:'readwrite'}):Promise.resolve('granted');
+    return perm.then(function(p){if(p!=='granted'&&ask&&h.requestPermission)return h.requestPermission({mode:'readwrite'});return p;}).then(function(p){
+      if(p!=='granted'){SYNC.folder='perm';return false;}
+      var txt=JSON.stringify({app:'saad_unified',kind:'re_store',savedAt:Date.now(),store:ST},null,1);
+      return h.getDirectoryHandle(FOLDER_SUB,{create:true}).then(function(dh){return dh.getFileHandle(FOLDER_FILE,{create:true});}).then(function(fh){return fh.createWritable();}).then(function(ws){return ws.write(txt).then(function(){return ws.close();});})
+        .then(function(){SYNC.folder='ok';SYNC.folderAt=Date.now();IDB.set('re_folder_at',SYNC.folderAt);return true;});
+    }).catch(function(e){console.error(e);SYNC.folder='err';return false;});}
+  var _fold=null;function scheduleFolder(){if(!SETTINGS.reFolder)return;clearTimeout(_fold);_fold=setTimeout(function(){saveFolder(false);},800);}
+  function saveST(){ST._at=Date.now();var p=IDB.set('re_store',ST);schedulePush();scheduleFolder();return p;}
+  function syncLine(){
+    var c={off:'السحابة: متوقفة (مفتاح في «النسخ والمصادر»)',nouser:'السحابة: لا يوجد تسجيل دخول، الكشوف على هذا الجهاز فقط',err:'السحابة: تعذّرت المزامنة ('+esc(SYNC.cloudErr||'')+') — الكشوف محفوظة على الجهاز',ok:'السحابة: متزامنة ✓ '+fmtTime(SYNC.cloudAt)}[SYNC.cloud]||'السحابة: —';
+    var f={off:'نسخة المجلد: متوقفة',nodir:'نسخة المجلد: لم يُربط مجلد بعد',perm:'نسخة المجلد: المجلد يحتاج إذناً',err:'نسخة المجلد: تعذّر الحفظ',ok:'نسخة المجلد: محدّثة بآخر تعديل ✓'}[SYNC.folder]||('نسخة المجلد: '+(SYNC.folderAt?'آخر حفظ '+fmtTime(SYNC.folderAt):'—'));
+    var act=(SETTINGS.reFolder&&SYNC.folder!=='ok')?(BK.dir?' <span class="lnk" onclick="RE.saveFolderNow()">احفظ الآن</span>':' <span class="lnk" onclick="APP.go(\'backup\')">اربط مجلداً</span>'):'';
+    return '<div class="note noprint" style="margin:-4px 0 12px">☁️ '+c+' · 💾 '+f+act+'</div>';}
   /* عند فتح نسخة محفوظة من ملف: تُعتمد كشوفها، وتُحفظ على الجهاز إن لم يكن عليه كشوف بعد */
   function adopt(d){if(d&&d.store&&d.store!==ST&&d.store.rows){ST=d.store;bump();var cur=ST;IDB.get('re_store').then(function(x){if((!x||!x.rows||!x.rows.length)&&cur.rows.length)IDB.set('re_store',cur);});}}
   function periodOf(t){var m=String(t||'').match(/(\d{1,4}[\/-]\d{1,2}[\/-]\d{1,4})[^\d]+(\d{1,4}[\/-]\d{1,2}[\/-]\d{1,4})/);if(!m)return null;var a=_bkISO(m[1]),b=_bkISO(m[2]);return a&&b?{from:a,to:b}:null;}
@@ -1182,7 +1238,7 @@ var RE=(function(){
       }
       return Promise.all([tryAt(0).catch(function(err){return {_err:err.message,A:[],BANK:[],ACTIVE:[]};}),IDB.get('re_store')]).then(function(res){
         var e=res[0],s=res[1];if(s&&s.rows)ST=s;bump();
-        return {ejar:e,store:ST,_v:Date.now(),_src:'كشف 3003 المستورد ('+ST.rows.length+' حركة) + ملف '+FILE+(e._err?' (تعذّر: '+e._err+')':'')};
+        return IDB.get('re_folder_at').then(function(fa){SYNC.folderAt=fa||0;return syncFromCloud();}).then(function(){if(SETTINGS.reFolder&&(ST.rows.length||(ST.files||[]).length)&&SYNC.folderAt<(ST._at||1))return saveFolder(false);if(SETTINGS.reFolder&&SYNC.folderAt)SYNC.folder='ok';}).then(function(){return {ejar:e,store:ST,_v:Date.now(),_src:'كشف 3003 المستورد ('+ST.rows.length+' حركة) + ملف '+FILE+(e._err?' (تعذّر: '+e._err+')':'')+(SYNC.cloud==='ok'?' · متزامن مع السحابة':'')};});
       });
     },
     count:function(d){return ((d.store&&d.store.rows)||[]).length+((d.ejar&&d.ejar.A)||[]).length;},
@@ -1219,6 +1275,9 @@ var RE=(function(){
     files:function(){return ST.files||[];},
     showFiles:function(){openModal('كشوف حساب العقار المستوردة','<div class="tblw"><table><thead><tr><th>الملف</th><th>الفترة</th><th class="num">الإيداعات</th><th class="num">السحوبات</th><th>المطابقة مع الترويسة</th></tr></thead><tbody>'+(ST.files||[]).map(function(x){return '<tr><td>'+esc(x.name)+'</td><td>'+fdate(x.from)+' – '+fdate(x.to)+'</td><td class="num">'+x.nIn+' · '+fmt(x.sIn)+'</td><td class="num">'+x.nOut+' · '+fmt(x.sOut)+'</td><td>'+(x.ok?'<span class="badge b-ok">مطابق</span>':'<span class="badge b-out">غير مطابق</span><div class="note">'+esc(x.msg||'')+'</div>')+'</td></tr>';}).join('')+'</tbody></table></div><div style="margin-top:12px"><button class="btn ghost sm" onclick="RE.clearImported()">مسح كل الكشوف المستوردة</button></div>');},
     _check:checkHead,_period:periodOf,_gaps:gaps,
+    saveFolderNow:function(){saveFolder(true).then(function(ok){toast(ok?'حُفظت نسخة الكشوف في المجلد ✓':'لم تُحفظ: '+({nodir:'لم يُربط مجلد',perm:'لم يُمنح الإذن',off:'المفتاح متوقف'}[SYNC.folder]||'تعذّر الحفظ'));APP.go(APP.cur);});},
+    syncNow:function(){return syncFromCloud().then(function(){APP.data.rentals&&(APP.data.rentals._v=Date.now());if(APP.cur==='rentals'||APP.cur==='backup')APP.go(APP.cur);});},
+    _sync:function(){return SYNC;},_merge:mergeST,_cloudGet:cloudGet,
     _parse:parseAlinmaRows,_prep:prep,_rows:function(d){prep(d);return R();},_ST:function(){return ST;},_ncv:function(){return NCV;},_setST:function(s){ST=s;bump();}};
 })();
 </script>
@@ -3263,7 +3322,7 @@ var BK={
   render:function(host){
     var h='<div class="sec"><h2>📡 المصادر التي يقرأ منها البرنامج</h2><div class="tblw"><table><thead><tr><th>القسم</th><th>المصدر</th><th>آخر قراءة</th><th class="num">السجلات</th><th>الحالة</th></tr></thead><tbody>';
     APP.modules.forEach(function(m){var st=APP.status[m.id]||{};h+='<tr><td>'+m.icon+' '+esc(m.title)+'</td><td>'+esc(st.src||m.source)+'</td><td>'+fmtTime(st.at)+'</td><td class="num">'+(st.count!=null?st.count:'—')+'</td><td>'+(st.ok?(st.local?'<span class="badge b-warn">من نسخة محلية</span>':'<span class="badge b-ok">قراءة مباشرة</span>'):'<span class="badge b-out">تعذّرت</span>')+(st.msg?'<div class="note">'+esc(st.msg)+'</div>':'')+'</td></tr>';});
-    h+='</tbody></table></div><div class="note">هذا البرنامج يقرأ فقط. لا يكتب ولا يعدّل في بيانات برنامج العهد أو برنامج الإيجارات أو السحابة. كل ما يحفظه هو نسخته الخاصة على جهازك.</div></div>';
+    h+='</tbody></table></div><div class="note">هذا البرنامج يقرأ فقط من برامجك، ولا يكتب ولا يعدّل في بيانات برنامج العهد أو برنامج الإيجارات. يحفظ نسخته الخاصة على جهازك، والشيء الوحيد الذي يكتبه في السحابة هو كشوف حساب العقار 3003 وربطها، تحت حسابك فقط، إذا كان مفتاحها مفعّلاً.</div></div>';
     h+='<div class="grid2">';
     h+='<div class="box"><h3>💾 النسخة المحلية على الجهاز</h3>'+
       '<div class="sw"><div class="t"><b>حفظ نسخة في المتصفح بعد كل قراءة</b><span>تُستخدم تلقائياً إذا انقطع الإنترنت أو تعذّرت القراءة</span></div><label class="tog"><input type="checkbox" '+(SETTINGS.autoLocal?'checked':'')+' onchange="BK.setOpt(\'autoLocal\',this.checked)"><i></i></label></div>'+
@@ -3282,12 +3341,16 @@ var BK={
       '<div class="sw"><div class="t"><b>استبعاد العقار المحدد في الإعدادات الخاصة'+(PRIV.excl?' «'+esc(PRIV.excl)+'»':'')+' من كل الأرقام</b><span>مفعّل حسب قاعدتك الدائمة؛ يمكنك إيقافه للمراجعة فقط</span></div><label class="tog"><input type="checkbox" '+(SETTINGS.excludeSaeed?'checked':'')+' onchange="BK.setOpt(\'excludeSaeed\',this.checked)"><i></i></label></div>'+
       '<div class="sw"><div class="t"><b>ربط التحويلات المباشرة بالمستأجرين تلقائياً بالاسم</b><span>تخمين من اسم المُحوِّل في الكشف؛ الربط اليدوي يتقدّم عليه دائماً</span></div><label class="tog"><input type="checkbox" '+(SETTINGS.reAuto?'checked':'')+' onchange="BK.setOpt(\'reAuto\',this.checked)"><i></i></label></div>'+
       '<div class="sw"><div class="t"><b>حفظ نسخة من كل كشف بنكي أستورده في المجلد المربوط</b><span>متوقف حتى تشغّله</span></div><label class="tog"><input type="checkbox" '+(SETTINGS.keepUploads?'checked':'')+' onchange="BK.setOpt(\'keepUploads\',this.checked)"><i></i></label></div>'+
+      '<div class="sw"><div class="t"><b>حفظ كشوف حساب العقار 3003 في السحابة</b><span>تحت حسابك المسجّل فقط، فتظهر نفس الكشوف والربط على أي جهاز تدخل منه. بدونه تبقى على هذا المتصفح وحده</span></div><label class="tog"><input type="checkbox" '+(SETTINGS.reCloud?'checked':'')+' onchange="BK.setOpt(\'reCloud\',this.checked)"><i></i></label></div>'+
+      '<div class="sw"><div class="t"><b>نسخة محلية من كشوف 3003 في المجلد المربوط مع كل تعديل</b><span>ملف واحد «'+'كشوف_العقار_3003_آخر_نسخة.json'+'» داخل مجلد «كشوف العقار 3003»، يُحدَّث بعد كل استيراد أو ربط أو تعديل</span></div><label class="tog"><input type="checkbox" '+(SETTINGS.reFolder?'checked':'')+' onchange="BK.setOpt(\'reFolder\',this.checked)"><i></i></label></div>'+
       '<div class="note">خطة الانتقال: الآن قراءة فقط من برامجك الحالية، ثم أيام إدخال مزدوج للمقارنة، ثم الانتقال الكامل في ٣١ ديسمبر ٢٠٢٦.</div></div>';
     h+='</div>';
     host.innerHTML=h;
   },
   setOpt:function(k,v){SETTINGS[k]=v;saveSettings();
     if(k==='autoFolder'&&v&&!BK.dir){toast('اربط مجلداً أولاً');}
+    if(k==='reCloud'&&v&&window.RE&&RE.syncNow)RE.syncNow().then(function(){toast('تمت مزامنة الكشوف مع السحابة');});
+    if(k==='reFolder'&&v&&window.RE&&RE.saveFolderNow)RE.saveFolderNow();
     if(k==='excludeSaeed')toast(v?'تم استبعاد العقار المحدد':'العقار المحدد يظهر الآن في الأرقام');},
   openPriv:function(inp){var f=inp.files&&inp.files[0];if(!f)return;var r=new FileReader();r.onload=function(){try{var p=JSON.parse(r.result);if(!p||typeof p!=='object')throw 0;localStorage.setItem(PRIV_KEY,JSON.stringify(p));toast('تم حفظ الإعدادات الخاصة على هذا الجهاز ✓');setTimeout(function(){location.reload();},900);}catch(e){toast('الملف غير صالح');}};r.readAsText(f,'utf-8');inp.value='';},
   clearPriv:function(){if(!confirm('حذف الإعدادات الخاصة من هذا الجهاز؟'))return;try{localStorage.removeItem(PRIV_KEY);}catch(e){}location.reload();},
