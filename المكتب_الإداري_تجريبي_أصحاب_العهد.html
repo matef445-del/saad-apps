@@ -236,6 +236,8 @@ table.kv{width:100%;border-collapse:collapse}table.kv th{text-align:right;color:
 .hxb{display:inline-flex;align-items:center;gap:3px;font-size:11.5px;padding:1px 8px;border-radius:20px;border:1px solid var(--line);white-space:nowrap;font-weight:700}
 .hxb.qr{color:var(--in);border-color:#2e6b3f;background:rgba(46,107,63,.14)}
 .hxb.ocr{color:var(--blue);border-color:#2f5a86;background:rgba(47,90,134,.14)}
+.hxb.ai{color:#b88ad8;border-color:#6a3f8a;background:rgba(106,63,138,.16)}
+.hxlines{width:100%;border-collapse:collapse;font-size:12.5px;margin-top:6px}.hxlines td{padding:3px 4px;border-bottom:1px solid var(--line,#333)}.hxlines td.n{text-align:left;white-space:nowrap;direction:ltr}
 .hxb.manual,.hxb.hand{color:var(--warn);border-color:#7a5a1f;background:rgba(162,106,0,.14)}
 .hxb.none,.hxb.dup{color:var(--out);border-color:#7a3333;background:rgba(179,38,30,.14)}
 .hxb.edit{color:#e7a6ff;border-color:#6c3f86}
@@ -3571,24 +3573,75 @@ var HXU=(function(){
     if(z.vat>=z.amount)w.push('الضريبة أكبر من الإجمالي');return w;}
   var RD={ok:'',unsure:'<span class="hxb dup" title="القراءة الآلية غير مؤكدة — كتب صاحب العهدة الأرقام بنفسه">قراءة غير مؤكدة</span>',manual:'<span class="hxb hand" title="لم تُقرأ آلياً — المبلغ مكتوب باليد">أُدخل يدوياً</span>'};
   function rdBadge(rd){return RD[rd]||'';}
-  /* خط القراءة: QR ثم «الإجمالي» ثم يدوي. يعيد اقتراحاً قابلاً للتعديل */
+  /* ---------- قراءة الفاتورة بـClaude عن طريق خدمة Firebase (المفتاح محفوظ في الخدمة، مش في البرنامج) ---------- */
+  var AIURL='https://europe-west1-my-apps-4544f.cloudfunctions.net/readInvoiceClaude',AIK='hx_ai_stats_v1';
+  var FBCFG={apiKey:"AIzaSyBnbzqr2VL-oa9fENHF53thIXrdzDzqEaA",authDomain:"my-apps-4544f.firebaseapp.com",projectId:"my-apps-4544f",storageBucket:"my-apps-4544f.appspot.com",messagingSenderId:"956890008527",appId:"1:956890008527:web:c862fe7f1da7b62f62e0ba"};
+  function fbAuth(){try{if(!window.firebase||!firebase.auth)return null;if(!firebase.apps.length)firebase.initializeApp(FBCFG);return firebase.auth();}catch(e){return null;}}
+  function aiUser(){var a=fbAuth();if(!a)return Promise.resolve(null);if(a.currentUser)return Promise.resolve(a.currentUser);
+    return new Promise(function(res){var fin=false,un=function(){};function end(u){if(fin)return;fin=true;try{un();}catch(e){}res(u||null);}
+      try{un=a.onAuthStateChanged(function(u){end(u);});}catch(e){end(null);}setTimeout(function(){end(a.currentUser);},5000);});}
+  var AUTHMSG={'auth/invalid-email':'الإيميل مكتوب غلط','auth/user-not-found':'الإيميل أو كلمة السر غلط','auth/wrong-password':'الإيميل أو كلمة السر غلط','auth/invalid-credential':'الإيميل أو كلمة السر غلط','auth/invalid-login-credentials':'الإيميل أو كلمة السر غلط','auth/too-many-requests':'محاولات كتير — جرّب بعد شوية','auth/network-request-failed':'مفيش إنترنت','auth/user-disabled':'الحساب ده متوقف'};
+  function aiSignIn(email,pass){var a=fbAuth();if(!a)return Promise.reject(new Error('مكتبة الدخول ما اتحمّلتش — تحقّق من الإنترنت'));
+    return a.signInWithEmailAndPassword(String(email||'').trim(),String(pass||'')).then(function(c){return c.user;}).catch(function(e){throw new Error(AUTHMSG[e&&e.code]||'تعذّر الدخول');});}
+  function aiSignOut(){var a=fbAuth();return a?a.signOut():Promise.resolve();}
+  function aiStats(add){var s={};try{s=JSON.parse(localStorage.getItem(AIK)||'{}')||{};}catch(e){}
+    if(add){s.n=(s.n||0)+1;s.usd=Math.round(((s.usd||0)+(+add.cost_usd||0))*10000)/10000;s.at=Date.now();try{localStorage.setItem(AIK,JSON.stringify(s));}catch(e){}}
+    return {n:s.n||0,usd:s.usd||0};}
+  /* الفاتورة الطويلة جداً تتقسم لأجزاء متداخلة (لحد ٤) عشان الكتابة تفضل واضحة */
+  function aiImages(dataUrl){return loadImg(dataUrl).then(function(img){var w=img.naturalWidth||img.width,h=img.naturalHeight||img.height,segs=[];if(!w||!h)throw new Error('صورة غير صالحة');
+    if(h/w>2.2){var k=Math.min(4,Math.ceil(h/w/1.6)),sh=Math.min(h,Math.ceil(h/k*1.12)),st=(h-sh)/(k-1);for(var i=0;i<k;i++)segs.push([Math.round(i*st),sh]);}else segs.push([0,h]);
+    return segs.map(function(sg){var sc=Math.min(1,1568/Math.max(w,sg[1])),cv=document.createElement('canvas');cv.width=Math.max(1,Math.round(w*sc));cv.height=Math.max(1,Math.round(sg[1]*sc));
+      var cx=cv.getContext('2d');cx.fillStyle='#fff';cx.fillRect(0,0,cv.width,cv.height);cx.drawImage(img,0,sg[0],w,sg[1],0,0,cv.width,cv.height);
+      var u=cv.toDataURL('image/jpeg',0.85);return {media_type:'image/jpeg',data:u.slice(u.indexOf(',')+1)};});});}
+  function aiRead(dataUrl,c){c=c||{};return Promise.all([aiImages(dataUrl),aiUser()]).then(function(r){var u=r[1];
+      if(!u)throw new Error('قراءة Claude محتاجة تسجيل دخول — '+(window.__HX_HOLDER__?'من الإعدادات':'سجّل دخول البرنامج'));
+      return u.getIdToken().then(function(tok){var ac=window.AbortController?new AbortController():null,tm=setTimeout(function(){if(ac)ac.abort();},90000);
+        return fetch(c.aiUrl||AIURL,{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+tok},body:JSON.stringify({data:{images:r[0],cats:(c.cats||[]).slice(0,30)}}),signal:ac?ac.signal:undefined})
+          .then(function(res){return res.text().then(function(t){var j=null;try{j=JSON.parse(t);}catch(e){}
+            if(res.status===404||(!j&&!res.ok))throw new Error('خدمة Claude لسه ما اتركّبتش في Firebase');
+            if(j&&j.error)throw new Error(String(j.error.message||'خدمة Claude رجّعت خطأ').slice(0,160));
+            if(!j||!j.result)throw new Error('رد غير مفهوم من خدمة Claude');return j.result;});},
+          function(e){throw new Error(e&&e.name==='AbortError'?'Claude اتأخر — اتقرأت بالطريقة العادية':'ما قدرتش أوصل لخدمة Claude (الإنترنت أو الخدمة لسه ما اتركّبتش)');})
+          .then(function(x){clearTimeout(tm);if(x&&x.usage)aiStats(x.usage);return x;},function(e){clearTimeout(tm);throw e;});});});}
+  function aiArith(d){var w=[],t=d.total,s=0,k=0;if(t==null)return w;(d.items||[]).forEach(function(x){if(x.line_total!=null){s+=+x.line_total;k++;}});s=r2(s);
+    var tol=Math.max(0.05,Math.abs(t)*0.005),cand=[t,r2(t-(d.vat_amount||0)),d.subtotal,d.subtotal!=null?r2(d.subtotal-(d.discount||0)):null,r2(t+(d.discount||0))].filter(function(v){return v!=null;});
+    if(k&&!cand.some(function(v){return Math.abs(v-s)<=tol;}))w.push('مجموع الأصناف '+s+' مش مطابق للإجمالي '+t);
+    if(d.vat_amount>0){var ex=r2(t*15/115);if(Math.abs(ex-d.vat_amount)>Math.max(0.05,t*0.003))w.push('الضريبة '+d.vat_amount+' مش ١٥٪ من الإجمالي ('+ex+')');}
+    return w;}
+  /* دمج قراءة Claude: الرمز الضريبي هو المرجع للأرقام لو اتقرأ، وClaude يكمّل الأصناف والبيان والتصنيف */
+  function aiMerge(res,a,qrOk){if(!a||!a.ok){res.aiErr=(a&&a.message)||'Claude ما قرأش الفاتورة';return;}var d=a.data||{};res.aiUsd=(a.usage&&a.usage.cost_usd)||0;
+    if(!d.is_receipt){res.aiErr='Claude شاف إن الصورة دي مش فاتورة';return;}
+    res.lines=(d.items||[]).slice(0,80).map(function(x){return {name:String(x.name||'').slice(0,120),qty:x.qty==null?null:+x.qty,price:x.unit_price==null?null:+x.unit_price,total:x.line_total==null?null:+x.line_total};}).filter(function(x){return x.name;});
+    if(d.description)res.desc=String(d.description).slice(0,200);if(d.category)res.cat=d.category;if(!res.invNo&&d.invoice_number)res.invNo=String(d.invoice_number).slice(0,40);
+    if(qrOk){if(d.total!=null&&Math.abs(d.total-res.amount)>0.01){res.why.push('إجمالي Claude '+d.total+' يختلف عن إجمالي الرمز '+res.amount);res.sure=false;}
+      if(!res.vendor&&d.vendor)res.vendor=d.vendor;res.how+=' — والأصناف قرأها Claude';return;}
+    if(d.total==null){res.aiErr='Claude ما لقاش الإجمالي'+((d.problems||[]).length?' ('+d.problems[0]+')':'');return;}
+    res.kind=d.handwritten?'hand':'ai';res.amount=r2(d.total);res.vat=d.vat_amount!=null?r2(d.vat_amount):0;if(validDate(d.date))res.date=d.date;if(d.vendor)res.vendor=String(d.vendor).slice(0,120);if(d.vendor_vat_number)res.vatNo=String(d.vendor_vat_number).slice(0,20);
+    res.how='قرأها Claude: '+(res.vendor?res.vendor+' — ':'')+'الإجمالي '+res.amount+(res.vat?' شامل ضريبة '+res.vat:'')+' — راجعها';
+    var w=[];if(d.confidence!=='high')w.push('Claude مش متأكد من القراءة');w=w.concat((d.problems||[]).slice(0,3),aiArith(d));if(d.handwritten)w.push('إيصال بخط اليد');if(!res.date&&d.date_hijri)w.push('التاريخ هجري ('+d.date_hijri+') — اكتبه ميلادي');
+    res.why=w;res.sure=!w.length;}
+  /* خط القراءة: الرمز الضريبي ← Claude (لو مفعّل) ← كلمة «الإجمالي» ← يدوي. يعيد اقتراحاً قابلاً للتعديل */
   function readInvoice(dataUrl,c){
     var res={kind:'manual',amount:null,vat:0,date:'',vendor:'',vatNo:'',invNo:'',qrRaw:'',how:'لم يُقرأ شيء — أدخل المبلغ يدوياً',sure:false,why:['لم يُقرأ المبلغ']};
     /* بعد القص: لو الرمز ما اتقرأش من الصورة المقصوصة نجرّب الصورة قبل القص */
     var p=c.qr?qrFromImage(dataUrl).then(function(r){if(r&&zatca(r))return r;return c.alt?qrFromImage(c.alt).then(function(a){return (a&&zatca(a))?a:(r||a);}).catch(function(){return r;}):r;}):Promise.resolve(null);
-    return p.then(function(raw){
-      if(raw){var z=zatca(raw);res.qrRaw=raw;
-        if(z){res.kind='qr';res.amount=z.amount;res.vat=z.vat;res.date=z.date;res.vendor=z.vendor;res.vatNo=z.vatNo;res.how='قُرئ رمز الفاتورة الضريبية: '+z.vendor+' — الإجمالي '+z.amount+(z.vat?' شامل ضريبة '+z.vat:'');
-          res.why=qrChecks(z);res.sure=!res.why.length;
-          if(!res.sure||!c.cross)return res;
-          return ocrText(dataUrl,c.ocrAr).then(function(t){var f=extract(t);if(f.amount!=null&&Math.abs(f.amount-z.amount)>0.01){res.why.push('الإجمالي المطبوع '+f.amount+' يختلف عن إجمالي الرمز '+z.amount);res.sure=false;}return res;}).catch(function(){return res;});}
-        res.how='وُجد رمز QR لكنه ليس رمز فاتورة ضريبية';res.why=['الرمز الضريبي مش واضح في الصورة — صوّره من قريب'];res.smallQr=true;}
-      if(!c.ocr)return res;
+    function ocrStep(){var pre=res.aiErr?res.aiErr+' — ':'';
+      if(!c.ocr){if(pre&&res.amount==null)res.how=pre+'أدخل المبلغ يدوياً';return res;}
       return ocrText(dataUrl,c.ocrAr).then(function(t){var f=extract(t);
-        if(f.amount!=null){res.kind='ocr';res.amount=f.amount;res.how='قُرئ الرقم المجاور لكلمة «الإجمالي» من الصورة: '+f.amount+' — راجعه';res.why=['قُرئ من الصورة وليس من الرمز الضريبي'];}
-        else res.how=(res.qrRaw?res.how+'، ':'')+'لم أجد كلمة «الإجمالي» — أدخل المبلغ يدوياً';
-        if(f.date&&!res.date)res.date=f.date;if(f.invNo)res.invNo=f.invNo;if(f.vatNo&&!res.vatNo)res.vatNo=f.vatNo;return res;
-      }).catch(function(){res.how='تعذّرت قراءة النص (تحقّق من الإنترنت) — أدخل المبلغ يدوياً';return res;});
+        if(f.amount!=null){res.kind='ocr';res.amount=f.amount;res.how=pre+'قُرئ الرقم المجاور لكلمة «الإجمالي» من الصورة: '+f.amount+' — راجعه';res.why=['قُرئ من الصورة وليس من الرمز الضريبي'];}
+        else res.how=pre+(res.qrRaw?res.how+'، ':'')+'لم أجد كلمة «الإجمالي» — أدخل المبلغ يدوياً';
+        if(f.date&&!res.date)res.date=f.date;if(f.invNo&&!res.invNo)res.invNo=f.invNo;if(f.vatNo&&!res.vatNo)res.vatNo=f.vatNo;return res;
+      }).catch(function(){res.how=pre+'تعذّرت قراءة النص (تحقّق من الإنترنت) — أدخل المبلغ يدوياً';return res;});}
+    return p.then(function(raw){var step=Promise.resolve(),qrOk=false;
+      if(raw){var z=zatca(raw);res.qrRaw=raw;
+        if(z){qrOk=true;res.kind='qr';res.amount=z.amount;res.vat=z.vat;res.date=z.date;res.vendor=z.vendor;res.vatNo=z.vatNo;res.how='قُرئ رمز الفاتورة الضريبية: '+z.vendor+' — الإجمالي '+z.amount+(z.vat?' شامل ضريبة '+z.vat:'');
+          res.why=qrChecks(z);res.sure=!res.why.length;
+          if(res.sure&&c.cross)step=ocrText(dataUrl,c.ocrAr).then(function(t){var f=extract(t);if(f.amount!=null&&Math.abs(f.amount-z.amount)>0.01){res.why.push('الإجمالي المطبوع '+f.amount+' يختلف عن إجمالي الرمز '+z.amount);res.sure=false;}}).catch(function(){});}
+        else{res.how='وُجد رمز QR لكنه ليس رمز فاتورة ضريبية';res.why=['الرمز الضريبي مش واضح في الصورة — صوّره من قريب'];res.smallQr=true;}}
+      return step.then(function(){
+        if(c.ai&&(!qrOk||c.aiAll!==false))return aiRead(dataUrl,c).then(function(a){aiMerge(res,a,qrOk);},function(e){res.aiErr=(e&&e.message)||'تعذّر الوصول لـClaude';})
+          .then(function(){if(qrOk||res.kind==='ai'||res.kind==='hand'){if(qrOk&&res.aiErr)res.how+=' ('+res.aiErr+')';return res;}return ocrStep();});
+        return qrOk?res:ocrStep();});
     });
   }
   /* ---------- الماسح: لقط حواف الفاتورة وقصّها وتعديل المنظور (بدون مكتبات خارجية) ---------- */
@@ -3649,9 +3702,12 @@ var HXU=(function(){
   function b64e(s){return btoa(unescape(encodeURIComponent(s))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');}
   function b64d(s){s=String(s).replace(/-/g,'+').replace(/_/g,'/');while(s.length%4)s+='=';return decodeURIComponent(escape(atob(s)));}
   function download(name,txt,type){var b=new Blob([txt],{type:type||'application/json'}),a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=name.replace(/[\\\/:*?"<>|]/g,'-');document.body.appendChild(a);a.click();setTimeout(function(){try{URL.revokeObjectURL(a.href);a.remove();}catch(e){}},1500);}
-  var KINDS={qr:{l:'فاتورة ضريبية مقروءة من رمز QR',s:'ضريبية ✓',c:'qr'},ocr:{l:'مقروءة من صورة الفاتورة',s:'مقروءة',c:'ocr'},manual:{l:'إيصال مطبوع — المبلغ أُدخل يدوياً',s:'يدوي',c:'manual'},hand:{l:'إيصال مكتوب بخط اليد',s:'خط يد',c:'hand'},none:{l:'بدون فاتورة — ملاحظة فقط',s:'بدون فاتورة',c:'none'}};
+  var KINDS={qr:{l:'فاتورة ضريبية مقروءة من رمز QR',s:'ضريبية ✓',c:'qr'},ocr:{l:'مقروءة من صورة الفاتورة',s:'مقروءة',c:'ocr'},ai:{l:'مقروءة بـClaude من صورة الفاتورة',s:'Claude',c:'ai'},manual:{l:'إيصال مطبوع — المبلغ أُدخل يدوياً',s:'يدوي',c:'manual'},hand:{l:'إيصال مكتوب بخط اليد',s:'خط يد',c:'hand'},none:{l:'بدون فاتورة — ملاحظة فقط',s:'بدون فاتورة',c:'none'}};
+  function linesHtml(ls,head){ls=Array.isArray(ls)?ls:[];if(!ls.length)return '';function f(v){return v==null||v===''?'':esc(String(v));}
+    return '<details class="hxrd"><summary style="cursor:pointer">'+esc(head||'الأصناف')+' ('+ls.length+')</summary><table class="hxlines">'+ls.map(function(l){return '<tr><td>'+f(l.name)+'</td><td class="n">'+(l.qty!=null&&l.qty!==1?f(l.qty)+' × ':'')+f(l.price)+'</td><td class="n"><b>'+f(l.total)+'</b></td></tr>';}).join('')+'</table></details>';}
+  function cleanLines(a){return (Array.isArray(a)?a:[]).slice(0,80).map(function(l){function nn(v){return v==null||v===''||!isFinite(+v)?null:r2(+v);}return {name:String(l&&l.name||'').slice(0,120),qty:nn(l&&l.qty),price:nn(l&&l.price),total:nn(l&&l.total)};}).filter(function(l){return l.name;});}
   function badge(k){var x=KINDS[k]||KINDS.manual;return '<span class="hxb '+x.c+'" title="'+esc(x.l)+'">'+esc(x.s)+'</span>';}
-  return {gray:gray,corners:corners,homog:homog,warp:warp,outSize:outSize,quadArea:quadArea,readDataUrl:readDataUrl,qrChecks:qrChecks,rdBadge:rdBadge,anyDate:anyDate,loadScript:loadScript,loadImg:loadImg,n:n,r2:r2,nid:nid,hash:hash,normV:normV,validDate:validDate,compress:compress,zatca:zatca,qrFromImage:qrFromImage,extract:extract,readInvoice:readInvoice,keysOf:keysOf,dupOf:dupOf,b64e:b64e,b64d:b64d,download:download,KINDS:KINDS,badge:badge,digits:digits};
+  return {gray:gray,corners:corners,homog:homog,warp:warp,outSize:outSize,quadArea:quadArea,readDataUrl:readDataUrl,qrChecks:qrChecks,rdBadge:rdBadge,anyDate:anyDate,loadScript:loadScript,loadImg:loadImg,n:n,r2:r2,nid:nid,hash:hash,normV:normV,validDate:validDate,compress:compress,zatca:zatca,qrFromImage:qrFromImage,extract:extract,readInvoice:readInvoice,aiRead:aiRead,aiImages:aiImages,aiUser:aiUser,aiSignIn:aiSignIn,aiSignOut:aiSignOut,aiStats:aiStats,aiMerge:aiMerge,linesHtml:linesHtml,cleanLines:cleanLines,FBCFG:FBCFG,AIURL:AIURL,keysOf:keysOf,dupOf:dupOf,b64e:b64e,b64d:b64d,download:download,KINDS:KINDS,badge:badge,digits:digits};
 })();
 
 /* ===================== قسم المكتب: أصحاب العُهَد ===================== */
@@ -3663,8 +3719,10 @@ var HX=(function(){
     '3001':{kind:'remote',mode:'invoice',region:'الرياض',places:[],neg:false,cats:['بقالة وسوبرماركت','وجبات ومطاعم','مياه شرب','غسيل سيارات','أدوات منزلية','مصروفات عامة']},
     '3002':{kind:'remote',mode:'statement',region:'الجنوب',places:[],neg:true,cats:['أكل وبقالة','ذبائح وعزايم','مياه وغاز','بنزين وسيارات','صيانة البيت','غسيل ونظافة','حوالات ورواتب العمالة','ملابس ومتفرقات']}};
   function catsFor(h){return (h&&Array.isArray(h.cats)&&h.cats.length)?h.cats:W.cats;}
-  var CFG0={qr:true,ocr:true,ocrAr:false,cross:false,autoDate:true,dupBlock:true,autoGrants:true,bulkQR:true,lowOn:true,low:500,scan:true,scanEnh:true,shrink:true,px:1600,jq:0.7,keepOrig:true,photosInStmt:true,paper:true,autoFile:false};
-  var CFGT=[['qr','قراءة رمز QR الضريبي من صورة الفاتورة','يقرأ المورد والإجمالي والضريبة والتاريخ من الرمز. لو القراءة فشلت أو مشكوك فيها يفتح الإدخال اليدوي فوراً'],
+  var CFG0={ai:false,aiAll:true,qr:true,ocr:true,ocrAr:false,cross:false,autoDate:true,dupBlock:true,autoGrants:true,bulkQR:true,lowOn:true,low:500,scan:true,scanEnh:true,shrink:true,px:1600,jq:0.7,keepOrig:true,photosInStmt:true,paper:true,autoFile:false};
+  var CFGT=[['ai','قراءة الفاتورة بـClaude (أدق)','يرسل صورة الفاتورة لـClaude عن طريق خدمتك في Firebase ويرجع المحل والتاريخ والإجمالي والضريبة والأصناف والبيان. حوالي ٢ سنت للفاتورة من رصيد Claude. لو الخدمة ما ردّتش يرجع للقراءة العادية. شغّله بعد تركيب الخدمة'],
+    ['aiAll','Claude يقرأ الأصناف حتى لو الرمز الضريبي اتقرأ','الأرقام تفضل من الرمز الضريبي، وClaude يكمّل الأصناف والبيان والتصنيف'],
+    ['qr','قراءة رمز QR الضريبي من صورة الفاتورة','يقرأ المورد والإجمالي والضريبة والتاريخ من الرمز. لو القراءة فشلت أو مشكوك فيها يفتح الإدخال اليدوي فوراً'],
     ['cross','مطابقة إجمالي الرمز مع الإجمالي المطبوع','يقرأ كلمة «الإجمالي» أيضاً ويقارنها بالرمز؛ أي اختلاف يحوّل الفاتورة للإدخال اليدوي (أبطأ)'],
     ['ocr','قراءة كلمة «الإجمالي» من الصورة إن لم يوجد رمز','يحمّل محرّك القراءة عند أول استخدام'],
     ['ocrAr','إضافة العربية لقراءة الصورة','أدق للكلمات العربية لكنه أبطأ'],
@@ -3837,6 +3895,7 @@ var HX=(function(){
       vatNo:String(src.vatNo||'').slice(0,20),invNo:String(src.invNo||'').slice(0,40),note:String(src.note||'').slice(0,500),kind:U.KINDS[src.kind]?src.kind:'manual',
       readAmount:src.readAmount==null?null:U.n(src.readAmount),qrHash:src.qrRaw?U.hash(String(src.qrRaw)):String(src.qrHash||''),photoHash:String(src.photoHash||''),addedAt:src.addedAt||Date.now(),from:from,st:'pending',
       rd:['ok','unsure','manual'].indexOf(src.rd)>=0?src.rd:(src.kind==='qr'?'ok':(src.kind==='none'?'':'manual')),rdWhy:(Array.isArray(src.rdWhy)?src.rdWhy:[]).slice(0,5).map(function(x){return String(x).slice(0,140);})};
+    var ls=U.cleanLines(src.lines);if(ls.length)it.lines=ls;
     it.edited=it.readAmount!=null&&it.readAmount>0&&Math.abs(it.readAmount-it.amount)>0.009;
     if(src.photo&&/^data:image\//.test(src.photo)){var k='m_'+it.id;MEDIA[k]=src.photo;it.photo=k;if(!it.photoHash)it.photoHash=U.hash(src.photo);}
     (Array.isArray(src.more)?src.more:[]).forEach(function(d,j){if(!/^data:image\//.test(d))return;var k2='m_'+it.id+'_'+j;MEDIA[k2]=d;it.more=it.more||[];it.more.push(k2);});
@@ -3889,7 +3948,7 @@ var HX=(function(){
     openModal((h.name||'')+' — '+(it.desc||it.vendor||'سطر')+' '+fmt(it.amount),(ph.length?'<div class="hxph big">'+ph.map(function(k,j){return '<div><img class="hxbig" src="'+MEDIA[k]+'" alt="">'+(lk?'':'<button class="btn ghost sm" onclick="HX.unlink(\''+id+'\','+j+')">فكّ الربط</button>')+'</div>';}).join('')+'</div>':'<div class="empty">'+(it.kind==='none'?'سطر بدون فاتورة':'لا توجد صورة')+'</div>')+
       (lo.length?'<div class="box" style="margin:8px 0"><h3>صور فواتير وصلت مع الكشف ولم تُربط ('+lo.length+')</h3><div class="hxph">'+lo.map(function(k){return '<div><img src="'+MEDIA[k]+'" alt="" onclick="window.open().document.write(\'<img src=&quot;\'+this.src+\'&quot; style=&quot;max-width:100%&quot;>\')"><button class="btn sm" onclick="HX.link(\''+id+'\',\''+k+'\')">🔗 اربطها بهذا السطر</button></div>';}).join('')+'</div></div>':'')+
       '<div class="t1" style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:6px">'+U.badge(it.kind)+U.rdBadge(it.rd)+'<span class="hxb '+it.st+'">'+ST[it.st]+'</span>'+(it.edited?'<span class="hxb edit">معدّلة</span>':'')+(it.dup?'<span class="hxb dup">احتمال تكرار</span>':'')+(b?'<span class="hxb">'+esc(b.label)+(lk?' — معتمد':'')+'</span>':'')+'</div>'+
-      (w.length?'<div class="hxrd">⚑ '+esc(w.join('، '))+'</div>':'')+(it.readAmount!=null?'<div class="hxrd">المقروء آلياً: '+fmt(it.readAmount)+' · المُدخل: '+fmt(it.amount)+'</div>':'')+
+      (w.length?'<div class="hxrd">⚑ '+esc(w.join('، '))+'</div>':'')+U.linesHtml(it.lines,'الأصناف كما قرأها Claude')+(it.readAmount!=null?'<div class="hxrd">المقروء آلياً: '+fmt(it.readAmount)+' · المُدخل: '+fmt(it.amount)+'</div>':'')+
       (d?'<div class="hxrd">تشبه: '+esc((holder(d.hid)||{}).name||'')+' · '+fdate(d.date)+' · '+fmt(d.amount)+' · '+esc(d.vendor||'')+' ('+ST[d.st]+') <a href="#" onclick="HX.open(\''+d.id+'\');return false">افتحها</a></div>':'')+
       '<div class="frm" style="margin-top:8px">'+fld('المبلغ (شامل الضريبة)',inp('hx-ea',it.amount,'number','step="0.01"'))+fld('الضريبة',inp('hx-ev',it.vat||'','number','step="0.01"'))+fld('التاريخ',inp('hx-ed',it.date,'date'))+fld('التصنيف',catSel('hx-ec',it.cat,h))+
       fld('البيان',inp('hx-eb',it.desc))+fld('الفاتورة من (المحل)',inp('hx-ee',it.vendor))+fld('من صرف / ملاحظات',placeInp('hx-el',it.place,h))+fld('رقم الفاتورة',inp('hx-ei',it.invNo))+fld('الرقم الضريبي للمورد',inp('hx-et',it.vatNo))+fld('نوع الإيصال','<select id="hx-ek">'+Object.keys(U.KINDS).map(function(k){return opt(k,U.KINDS[k].l,it.kind);}).join('')+'</select>')+fld('ملاحظة',inp('hx-en',it.note),'full')+'</div>'+
@@ -3912,26 +3971,26 @@ var HX=(function(){
   function drawForm(hid){var hs=selfHolders(),h=holder(hid);
     openModal('فاتورة على '+(h?h.name:''),'<div class="frm">'+(hs.length>1?fld('العهدة','<select id="hx-fh">'+hs.map(function(x){return opt(x.id,x.name,hid);}).join('')+'</select>'):'<input type="hidden" id="hx-fh" value="'+esc(hid)+'">')+
       fld('صورة الفاتورة','<input type="file" id="hx-fp" accept="image/*" capture="environment" onchange="HX.formPhoto(this)">')+'</div><div id="hx-frd" class="hxrd">'+esc(DR.how||'ارفع الصورة ليُقرأ الرمز أو الإجمالي، أو أدخل البيانات يدوياً')+'</div>'+
-      (DR.photo?'<img class="hxbig" style="max-height:35vh" src="'+DR.photo+'" alt="">':'')+
+      (DR.photo?'<img class="hxbig" style="max-height:35vh" src="'+DR.photo+'" alt="">':'')+U.linesHtml(DR.lines,'الأصناف كما قرأها Claude')+
       '<div class="frm">'+fld('المبلغ (شامل الضريبة)',inp('hx-fa',DR.amount,'number','step="0.01"'))+fld('الضريبة',inp('hx-fv',DR.vat,'number','step="0.01"'))+fld('التاريخ',inp('hx-fd',DR.date,'date'))+fld('التصنيف',catSel('hx-fc',DR.cat,h))+fld('البيان',inp('hx-fb',DR.desc))+fld('الفاتورة من (المحل)',inp('hx-fe',DR.vendor))+fld('من صرف / ملاحظات',placeInp('hx-fl',DR.place,h))+fld('رقم الفاتورة',inp('hx-fi',DR.invNo))+
       fld('نوع الإيصال','<select id="hx-fk">'+Object.keys(U.KINDS).map(function(k){return opt(k,U.KINDS[k].l,DR.kind);}).join('')+'</select>')+fld('ملاحظة',inp('hx-fn',DR.note),'w2')+'</div>'+
       '<div class="acts" style="margin-top:12px"><button class="btn" onclick="HX.formSave()">حفظ في المراجعة</button></div>');}
   function grabForm(){DR.amount=g('hx-fa').value;DR.vat=g('hx-fv').value;DR.date=g('hx-fd').value;DR.cat=g('hx-fc').value;DR.desc=g('hx-fb').value;DR.vendor=g('hx-fe').value;DR.place=g('hx-fl').value;DR.invNo=g('hx-fi').value;DR.kind=g('hx-fk').value;DR.note=g('hx-fn').value;return g('hx-fh').value;}
   function formPhoto(el){var f=el.files&&el.files[0];if(!f)return;var hid=grabForm();g('hx-frd').textContent='⏳ جارٍ القراءة…';
-    (cfg('shrink')?U.compress(f,+cfg('px'),+cfg('jq')):U.readDataUrl(f)).then(function(d){DR.photo=d;return U.readInvoice(d,{qr:cfg('qr'),ocr:cfg('ocr'),ocrAr:cfg('ocrAr'),cross:cfg('cross')});}).then(function(r){
-      DR.how=r.how+(r.sure?'':' — ⚠ القراءة غير مؤكدة'+(r.why&&r.why.length?' ('+r.why.join('، ')+')':'')+': اكتب المبلغ والتاريخ ورقم الفاتورة بنفسك');DR.rd=r.sure?'ok':(r.amount!=null?'unsure':'manual');DR.rdWhy=r.why||[];DR.qrRaw=r.qrRaw;DR.readAmount=r.amount;if(r.amount!=null&&!U.n(DR.amount))DR.amount=r.amount;if(r.vat)DR.vat=r.vat;if(r.date)DR.date=r.date;if(r.vendor)DR.vendor=r.vendor;if(r.vatNo)DR.vatNo=r.vatNo;if(r.invNo&&!DR.invNo)DR.invNo=r.invNo;DR.kind=r.kind;drawForm(hid);if(!r.sure)setTimeout(function(){var e=g('hx-fa');if(e){e.focus();e.select&&e.select();}},60);
+    (cfg('shrink')?U.compress(f,+cfg('px'),+cfg('jq')):U.readDataUrl(f)).then(function(d){DR.photo=d;g('hx-frd').textContent='⏳ جارٍ القراءة'+(cfg('ai')?' بـClaude':'')+'…';return U.readInvoice(d,{qr:cfg('qr'),ocr:cfg('ocr'),ocrAr:cfg('ocrAr'),cross:cfg('cross'),ai:cfg('ai'),aiAll:cfg('aiAll'),cats:catsFor(holder(hid))});}).then(function(r){
+      DR.how=r.how+(r.sure?'':' — ⚠ القراءة غير مؤكدة'+(r.why&&r.why.length?' ('+r.why.join('، ')+')':'')+': اكتب المبلغ والتاريخ ورقم الفاتورة بنفسك');DR.rd=r.sure?'ok':(r.amount!=null?'unsure':'manual');DR.rdWhy=r.why||[];DR.qrRaw=r.qrRaw;DR.readAmount=r.amount;if(r.amount!=null&&!U.n(DR.amount))DR.amount=r.amount;if(r.vat)DR.vat=r.vat;if(r.date)DR.date=r.date;if(r.vendor)DR.vendor=r.vendor;if(r.vatNo)DR.vatNo=r.vatNo;if(r.invNo&&!DR.invNo)DR.invNo=r.invNo;if(r.desc&&!String(DR.desc||'').trim())DR.desc=r.desc;if(r.cat&&!DR.cat)DR.cat=r.cat;DR.lines=r.lines||null;DR.kind=r.kind;drawForm(hid);if(!r.sure)setTimeout(function(){var e=g('hx-fa');if(e){e.focus();e.select&&e.select();}},60);
     }).catch(function(e){toast(e.message||'تعذّرت الصورة');});}
   function formSave(){var hid=grabForm(),a=U.n(DR.amount);if(!(a>0)){toast('اكتب المبلغ');return;}if(!DR.cat){toast('اختر التصنيف');return;}if(!String(DR.desc||DR.vendor||'').trim()){toast('اكتب البيان');return;}if(DR.kind==='none'&&!String(DR.note).trim()){toast('اكتب ملاحظة توضّح المصروف');return;}
     var mo=(DR.date||today()).slice(0,7),bid='office_'+hid+'_'+mo,res=null,h=holder(hid);
     var ob=batch(bid);if(ob&&ob.closedAt){toast('كشف '+mo+' لهذه العهدة معتمد ومقفل — افتح اعتماده أولاً');return;}
     mut('فاتورة على '+h.name+' '+fmt(a),function(){if(!batch(bid))W.batches.push({id:bid,hid:hid,label:'كشف '+h.name+' — '+mo,createdAt:Date.now(),receivedAt:Date.now(),from:'office'});
-      res=addIncoming({amount:a,vat:DR.vat,date:DR.date,cat:DR.cat,desc:DR.desc,vendor:DR.vendor,place:DR.place,invNo:DR.invNo,vatNo:DR.vatNo,note:DR.note,kind:DR.kind,readAmount:DR.readAmount,qrRaw:DR.qrRaw,photo:DR.photo,rd:DR.rd||(DR.kind==='qr'?'ok':(DR.kind==='none'?'':'manual')),rdWhy:DR.rdWhy||[]},hid,bid,'office');});
+      res=addIncoming({amount:a,vat:DR.vat,date:DR.date,cat:DR.cat,desc:DR.desc,vendor:DR.vendor,place:DR.place,invNo:DR.invNo,vatNo:DR.vatNo,note:DR.note,kind:DR.kind,readAmount:DR.readAmount,qrRaw:DR.qrRaw,photo:DR.photo,lines:DR.lines,rd:DR.rd||(DR.kind==='qr'?'ok':(DR.kind==='none'?'':'manual')),rdWhy:DR.rdWhy||[]},hid,bid,'office');});
     if(res&&res.st==='rej')toast('رُفضت تلقائياً لأنها مكرّرة — راجعها في «كل الفواتير»');}
 
   /* ---------- رابط الموبايل وملف التحديث ---------- */
   function known(hid){var o=[];W.items.forEach(function(i){if(i.hid===hid&&i.st!=='rej')o.push(i.id);});return o;}
   function setupObj(hid){var x=holder(hid),b=bal(hid);
-    return {app:'saad_holder_setup',v:1,hid:hid,name:x.name,cats:catsFor(x).slice(),places:(x.places||[]).slice(),cfg:{qr:cfg('qr'),ocr:cfg('ocr'),ocrAr:cfg('ocrAr'),cross:cfg('cross'),autoDate:cfg('autoDate'),read:x.read!==false,scan:cfg('scan'),scanEnh:cfg('scanEnh'),shrink:cfg('shrink'),px:+cfg('px'),jq:+cfg('jq'),keepOrig:cfg('keepOrig')},mode:x.mode||'invoice',lang:x.lang||'ar',bal:b.exp,neg:!!x.allowNeg,asOf:Date.now(),known:known(hid),
+    return {app:'saad_holder_setup',v:1,hid:hid,name:x.name,cats:catsFor(x).slice(),places:(x.places||[]).slice(),cfg:{ai:cfg('ai'),aiAll:cfg('aiAll'),qr:cfg('qr'),ocr:cfg('ocr'),ocrAr:cfg('ocrAr'),cross:cfg('cross'),autoDate:cfg('autoDate'),read:x.read!==false,scan:cfg('scan'),scanEnh:cfg('scanEnh'),shrink:cfg('shrink'),px:+cfg('px'),jq:+cfg('jq'),keepOrig:cfg('keepOrig')},mode:x.mode||'invoice',lang:x.lang||'ar',bal:b.exp,neg:!!x.allowNeg,asOf:Date.now(),known:known(hid),
       keys:W.items.filter(function(i){return i.hid===hid&&i.st!=='rej';}).reduce(function(a,i){return a.concat(U.keysOf(i));},[])};}
   function linkOf(hid){var s=setupObj(hid),mini={h:s.hid,n:s.name,c:s.cats,p:s.places,f:s.cfg,b:s.bal,g:s.neg?1:0,t:s.asOf,m:s.mode,l:s.lang};
     return String(location.href).split('#')[0]+'#holder='+U.b64e(JSON.stringify(mini));}
@@ -4016,7 +4075,7 @@ var HX=(function(){
       '<div class="frm" style="margin-top:10px">'+fld('حدّ تنبيه الرصيد (ر.س)',inp('hx-low',cfg('low'),'number','min="0" onchange="HX.cfg(\'low\',+this.value)"'))+
       fld('تصغير الصور: الضلع الأطول (بكسل)',inp('hx-px',cfg('px'),'number','min="800" max="4000" step="100" onchange="HX.cfg(\'px\',Math.max(800,Math.min(4000,+this.value||1600)))"'))+
       fld('جودة الصورة (0.4 إلى 0.95)',inp('hx-jq',cfg('jq'),'number','min="0.4" max="0.95" step="0.05" onchange="HX.cfg(\'jq\',Math.max(0.4,Math.min(0.95,+this.value||0.7)))"'))+'</div>'+
-      '<div class="note">هذه المفاتيح تنتقل لشاشة صاحب العهدة مع الرابط أو ملف التحديث (القراءة والتاريخ).</div></div>'+
+      '<div class="note">هذه المفاتيح تنتقل لشاشة صاحب العهدة مع الرابط أو ملف التحديث (القراءة والتاريخ).</div>'+(function(){var s=U.aiStats();return s.n?'<div class="note">قرأ Claude '+s.n+' فاتورة من الجهاز ده — حوالي '+s.usd.toFixed(2)+' دولار</div>':'';})()+'</div>'+
       '<div class="box"><h3>التصنيفات</h3><div class="hxlist">'+W.cats.map(function(c,i){return '<div style="display:flex;gap:6px;align-items:center"><span style="flex:1">'+esc(c)+'</span>'+(i?'<button class="btn ghost sm" onclick="HX.catMove('+i+')">▲</button>':'')+'<button class="btn ghost sm" onclick="HX.catRen('+i+')">✎</button><button class="btn ghost sm" onclick="HX.catDel('+i+')">✕</button></div>';}).join('')+'</div>'+
       '<div class="acts" style="margin-top:8px"><input class="cin" id="hx-nc" placeholder="تصنيف جديد" style="flex:1"><button class="btn sm" onclick="HX.catAdd()">＋ إضافة</button></div><div class="note">تعديل اسم تصنيف يغيّره في الفواتير المسجّلة أيضاً. يصل التعديل لصاحب العهدة مع الرابط أو ملف التحديث.</div></div>'+
       '<div class="box"><h3>نسخة العمل</h3><div class="note" style="color:var(--cream)">محفوظة على هذا الجهاز (قاعدة بيانات المتصفح) — '+W.holders.length+' صاحب عهدة، '+W.items.length+' فاتورة، '+Object.keys(MEDIA).length+' صورة. لا شيء يُكتب في السحابة.</div>'+
@@ -4055,7 +4114,7 @@ var HX=(function(){
 var HXH=(function(){
   var U=HXU,K='hx_holder_app_v1',KM='hx_holder_media_v1',S=null,M={},V={scr:'home',edit:null,busy:'',rows:null,rowPh:null,queue:[]};
   function isHolder(){return /^#holder/.test(location.hash||'')||/[?&]mode=holder\b/.test(location.search||'');}
-  function blankS(){return {me:null,cats:['مصروفات عامة','مصروفات منزلية','خضروات','مصروفات سيارة','رواتب موظفين'],places:[],neg:false,cfg:{qr:true,ocr:true,ocrAr:false,cross:false,autoDate:true,read:true,scan:true,scanEnh:true,shrink:true,px:1600,jq:0.7,keepOrig:true},mode:'invoice',lang:'ar',langSet:false,bal:null,asOf:0,known:[],keys:[],items:[],sent:[],cur:{no:'',paperTotal:'',sheets:[],loose:[]}};}
+  function blankS(){return {me:null,cats:['مصروفات عامة','مصروفات منزلية','خضروات','مصروفات سيارة','رواتب موظفين'],places:[],neg:false,cfg:{ai:false,aiAll:true,qr:true,ocr:true,ocrAr:false,cross:false,autoDate:true,read:true,scan:true,scanEnh:true,shrink:true,px:1600,jq:0.7,keepOrig:true},mode:'invoice',lang:'ar',langSet:false,bal:null,asOf:0,known:[],keys:[],items:[],sent:[],cur:{no:'',paperTotal:'',sheets:[],loose:[]}};}
   var KO='hx_holder_orig_v1',ORIG=null;
   function save(){IDB.set(K,S);IDB.set(KM,M);}
   /* تصغير الصورة قبل حفظها وإرسالها (لا تمتلئ السحابة)، مع حفظ الأصل على الجهاز فقط */
@@ -4071,6 +4130,26 @@ var HXH=(function(){
   function cur(){if(!S.cur)S.cur={no:'',paperTotal:'',sheets:[],loose:[]};return S.cur;}
     /* ---------- اللغات: عربي (الأساس) · English · বাংলা — التصنيفات تُحفظ بالعربي دائماً ---------- */
   var DICT={
+    'قراءة الفاتورة بـClaude (أدق، تحتاج إنترنت)':['Read invoices with Claude (more accurate, needs internet)','Claude দিয়ে রসিদ পড়া (আরও নির্ভুল, ইন্টারনেট লাগে)'],
+    'Claude يقرأ الأصناف حتى لو الرمز الضريبي اتقرأ':['Claude reads the items even when the tax QR was read','ট্যাক্স QR পড়া গেলেও Claude আইটেমগুলো পড়বে'],
+    'سجّل الدخول لقراءة Claude':['Sign in to use Claude reading','Claude দিয়ে পড়তে লগইন করুন'],
+    'بالإيميل وكلمة السر اللي أعطاك إياهم المكتب. من غير دخول القراءة بتشتغل بالطريقة العادية.':['Use the email and password the office gave you. Without signing in, reading works the usual way.','অফিস যে ইমেইল ও পাসওয়ার্ড দিয়েছে তা দিয়ে। লগইন ছাড়া সাধারণ পদ্ধতিতে পড়া হবে।'],
+    'حساب قراءة Claude: ':['Claude reading account: ','Claude পড়ার অ্যাকাউন্ট: '],
+    'جارٍ التحقق من حساب Claude…':['Checking the Claude account…','Claude অ্যাকাউন্ট যাচাই হচ্ছে…'],
+    'الأصناف كما قرأها Claude':['Items as Claude read them','Claude যেভাবে আইটেম পড়েছে'],
+    'دخلت ✓ قراءة Claude جاهزة':['Signed in ✓ Claude reading is ready','লগইন হয়েছে ✓ Claude পড়া প্রস্তুত'],
+    'خرجت من حساب Claude':['Signed out of the Claude account','Claude অ্যাকাউন্ট থেকে লগআউট'],
+    'اكتب الإيميل وكلمة السر':['Enter the email and password','ইমেইল ও পাসওয়ার্ড লিখুন'],
+    'جارٍ الدخول…':['Signing in…','লগইন হচ্ছে…'],
+    'الإيميل أو كلمة السر غلط':['Wrong email or password','ইমেইল বা পাসওয়ার্ড ভুল'],
+    'قرأ Claude ':['Claude read ','Claude পড়েছে '],
+    ' فاتورة — حوالي ':[' invoices — about ',' রসিদ — প্রায় '],
+    'قرأها Claude: ':['Read by Claude: ','Claude পড়েছে: '],
+    'الإيميل':['Email','ইমেইল'],
+    'كلمة السر':['Password','পাসওয়ার্ড'],
+    '>دخول</button>':['>Sign in</button>','>লগইন</button>'],
+    '>خروج</button>':['>Sign out</button>','>লগআউট</button>'],
+    'بـClaude ':['with Claude ','Claude দিয়ে '],
     'المكتب الإداري للشيخ سعد علي آل عوضه':['Administrative Office of Sheikh Saad Ali Al-Awadah','শেখ সাদ আলী আল-আওয়াদাহর প্রশাসনিক অফিস'],
     'شاشة صاحب العهدة':['Custody holder screen','অগ্রিম হিসাবধারীর স্ক্রিন'],
     'عهدة ':['Custody: ','অগ্রিম: '],
@@ -4262,8 +4341,8 @@ var HXH=(function(){
       (us.length?'<div class="hxlist" style="margin-top:8px">'+us.map(row).join('')+'</div>':'<div class="empty">سجّل كل مصروف في وقته، ولما يكتمل الكشف قدّمه للمكتب</div>')+'</div>';
     if(S.sent.length)s+='<h3 style="margin:16px 0 6px">الكشوف المقدَّمة</h3><div class="hxlist">'+S.sent.slice().reverse().slice(0,10).map(function(b){return '<div class="hxit"><div class="bd"><div class="t1"><b>'+fmtTime(b.at)+(b.no?' — بيان '+esc(b.no):'')+'</b><span class="am">'+fmt(b.total)+'</span></div><div class="t2">'+b.count+' سطر <button class="btn ghost sm" onclick="HXH.resend(\''+b.id+'\')">إرسال مرة أخرى</button></div></div></div>';}).join('')+'</div>';
     s+='<details style="margin-top:16px"><summary style="cursor:pointer;color:var(--muted)">⚙ الإعدادات والنسخة الاحتياطية</summary><div class="box" style="margin-top:8px">'+
-      [['read','القراءة الآلية للفواتير'],['scan','قصّ الفاتورة مثل الماسح بعد التصوير'],['scanEnh','توضيح الكتابة بعد القص'],['shrink','تصغير الصور قبل الإرسال'],['keepOrig','حفظ الصورة الأصلية على هذا الجهاز'],['qr','قراءة رمز QR الضريبي'],['ocr','قراءة كلمة «الإجمالي» من الصورة'],['ocrAr','العربية في قراءة الصورة (أبطأ)'],['autoDate','تاريخ اليوم تلقائياً']].map(function(c){return '<label class="hxtg"><input type="checkbox"'+((S.cfg[c[0]]||(S.cfg[c[0]]==null&&/^scan/.test(c[0])))?' checked':'')+' onchange="HXH.cfg(\''+c[0]+'\',this.checked)"><span>'+c[1]+'</span></label>';}).join('')+
-      '<div class="acts" style="margin-top:10px"><button class="btn ghost sm" onclick="g(\'hxh-set\').click()">⬆ تحديث من المكتب</button><button class="btn ghost sm" onclick="HXH.backup()">💾 نسخة على الجهاز</button><button class="btn ghost sm" onclick="g(\'hxh-bk\').click()">⬆ استرجاع نسخة</button></div><div class="note">بياناتك محفوظة على هذا الجهاز. لا تُرسل لأحد إلا بضغطك «تقديم الكشف».</div></div></details>';
+      [['read','القراءة الآلية للفواتير'],['ai','قراءة الفاتورة بـClaude (أدق، تحتاج إنترنت)'],['aiAll','Claude يقرأ الأصناف حتى لو الرمز الضريبي اتقرأ'],['scan','قصّ الفاتورة مثل الماسح بعد التصوير'],['scanEnh','توضيح الكتابة بعد القص'],['shrink','تصغير الصور قبل الإرسال'],['keepOrig','حفظ الصورة الأصلية على هذا الجهاز'],['qr','قراءة رمز QR الضريبي'],['ocr','قراءة كلمة «الإجمالي» من الصورة'],['ocrAr','العربية في قراءة الصورة (أبطأ)'],['autoDate','تاريخ اليوم تلقائياً']].map(function(c){return '<label class="hxtg"><input type="checkbox"'+((S.cfg[c[0]]||(S.cfg[c[0]]==null&&/^scan/.test(c[0])))?' checked':'')+' onchange="HXH.cfg(\''+c[0]+'\',this.checked)"><span>'+c[1]+'</span></label>';}).join('')+
+      aiBox()+'<div class="acts" style="margin-top:10px"><button class="btn ghost sm" onclick="g(\'hxh-set\').click()">⬆ تحديث من المكتب</button><button class="btn ghost sm" onclick="HXH.backup()">💾 نسخة على الجهاز</button><button class="btn ghost sm" onclick="g(\'hxh-bk\').click()">⬆ استرجاع نسخة</button></div><div class="note">بياناتك محفوظة على هذا الجهاز. لا تُرسل لأحد إلا بضغطك «تقديم الكشف».</div></div></details>';
     h.innerHTML=tr(s)+files();bar();}
   function files(){return '<input type="file" id="hxh-cam" accept="image/*" capture="environment" style="display:none" onchange="HXH.photos(this)"><input type="file" id="hxh-gal" accept="image/*" multiple style="display:none" onchange="HXH.photos(this)">'+
     '<input type="file" id="hxh-loose" accept="image/*" multiple style="display:none" onchange="HXH.pics(this,\'loose\')"><input type="file" id="hxh-sheet" accept="image/*" capture="environment" multiple style="display:none" onchange="HXH.pics(this,\'sheets\')">'+
@@ -4278,10 +4357,11 @@ var HXH=(function(){
   /* صورة فاتورة واحدة → سطر. لو القراءة فشلت أو مشكوك فيها: سطر «اكتب الأرقام بنفسك» */
   function addImage(d,extra){var ph=U.hash(d);if(knownPhoto(ph)){say('هذه الصورة مسجّلة من قبل — لم تُضف');return Promise.resolve(null);}
     var auto=S.cfg.read!==false;
-    var alt=extra&&extra._alt;if(extra)delete extra._alt;var rc=S.cfg;if(alt){rc={};for(var ck in S.cfg)rc[ck]=S.cfg[ck];rc.alt=alt;}
+    var alt=extra&&extra._alt;if(extra)delete extra._alt;var rc={};for(var ck in S.cfg)rc[ck]=S.cfg[ck];if(alt)rc.alt=alt;rc.cats=S.cats.slice();
     var rp=auto?U.readInvoice(d,rc):Promise.resolve({kind:'manual',amount:null,vat:0,date:'',vendor:'',vatNo:'',invNo:'',qrRaw:'',how:'',sure:false,why:['القراءة الآلية متوقفة']});
     return rp.then(function(r){var rd=r.sure?'ok':(r.amount!=null?'unsure':'manual');
-      var it={id:U.nid('i'),date:r.date||(S.cfg.autoDate?today():''),amount:r.amount==null?'':r.amount,readAmount:r.amount,vat:r.vat||0,vendor:r.vendor||'',desc:'',vatNo:r.vatNo||'',invNo:r.invNo||'',qrRaw:r.qrRaw||'',kind:r.kind,how:r.how,rd:rd,rdWhy:r.why||[],conf:false,cat:lastCat(),place:'',note:'',photoHash:ph,addedAt:Date.now()};
+      var it={id:U.nid('i'),date:r.date||(S.cfg.autoDate?today():''),amount:r.amount==null?'':r.amount,readAmount:r.amount,vat:r.vat||0,vendor:r.vendor||'',desc:'',vatNo:r.vatNo||'',invNo:r.invNo||'',qrRaw:r.qrRaw||'',kind:r.kind,how:r.how,rd:rd,rdWhy:r.why||[],conf:false,cat:(r.cat&&S.cats.indexOf(r.cat)>=0)?r.cat:lastCat(),place:'',note:'',photoHash:ph,addedAt:Date.now()};
+      if(r.desc)it.desc=r.desc;if(r.lines&&r.lines.length)it.lines=U.cleanLines(r.lines);
       if(extra)for(var k in extra)it[k]=extra[k];
       var probe=probeOf(it),dd=U.dupOf(probe,S.items.map(probeOf)),hardKey=U.keysOf(probe).some(function(kk){return (S.keys||[]).indexOf(kk)>=0;});
       if(dd.hard||hardKey){say('هذه الفاتورة مسجّلة من قبل'+(it.vendor?' ('+it.vendor+')':'')+' — لم تُضف');return null;}
@@ -4293,7 +4373,7 @@ var HXH=(function(){
   function photos(inp){var fs=[].slice.call(inp.files||[]);inp.value='';if(!fs.length)return;var made=[],i=0;
     if(fs.length===1&&scanOn()){scanStart(fs[0]);return;}
     function next(){if(i>=fs.length){afterAdd(made);return;}
-      var f=fs[i++];V.busy='جارٍ قراءة الفاتورة '+i+' / '+fs.length+'…';draw();
+      var f=fs[i++];V.busy='جارٍ قراءة الفاتورة '+(S.cfg.ai?'بـClaude ':'')+i+' / '+fs.length+'…';draw();
       shrink(f).then(function(d){return addImage(d);}).then(function(it){if(it)made.push(it);}).catch(function(){say('تعذّرت قراءة الصورة');}).then(next);}
     next();}
   /* ---------- الماسح: صوّر ← نلقط حواف الورقة ← يعدّل الأركان لو لزم ← قصّ وتعديل الميلان ← تصغير ← قراءة ---------- */
@@ -4388,9 +4468,9 @@ var HXH=(function(){
   function editor(){var i=curItem();if(!i){V.scr='home';return '';}var ph=photosOf(i),locked=!!i.sent;
     var kinds=[['qr','ضريبية (رمز)'],['manual','فاتورة مطبوعة'],['hand','إيصال بخط اليد'],['none','بدون فاتورة']].filter(function(k){return k[0]!=='qr'||i.kind==='qr';});
     var nt=needType(i);
-    return '<div class="hxform">'+(nt?'<div class="notice hxneed">✍️ '+(i.rd==='unsure'?'ما قدرتُ أتأكد من قراءة هذه الفاتورة':'ما قدرتُ أقرأ هذه الفاتورة')+' — اكتب المبلغ والتاريخ ورقم الفاتورة بنفسك من الورقة.'+((i.rdWhy||[]).length&&i.rd==='unsure'?'<br><small>'+esc(i.rdWhy.join('، '))+'</small>':'')+(V.queue&&V.queue.length?'<br><small>بعدها '+V.queue.length+' فاتورة أخرى بنفس الحال</small>':'')+'</div>':'')+(!locked&&i.kind!=='qr'&&S.cfg.qr!==false?'<div class="acts" style="margin:6px 0"><button class="btn sm" onclick="HXH.qrShot()">🔳 صوّر الرمز الضريبي من قريب</button></div>':'')+(ph.length?'<div class="hxph">'+ph.map(function(k){return '<img src="'+M[k]+'" alt="">';}).join('')+'</div>':'')+(i.how?'<div class="hxrd">'+esc(i.how)+'</div>':'')+
+    return '<div class="hxform">'+(nt?'<div class="notice hxneed">✍️ '+(i.rd==='unsure'?'ما قدرتُ أتأكد من قراءة هذه الفاتورة':'ما قدرتُ أقرأ هذه الفاتورة')+' — اكتب المبلغ والتاريخ ورقم الفاتورة بنفسك من الورقة.'+((i.rdWhy||[]).length&&i.rd==='unsure'?'<br><small>'+esc(i.rdWhy.join('، '))+'</small>':'')+(V.queue&&V.queue.length?'<br><small>بعدها '+V.queue.length+' فاتورة أخرى بنفس الحال</small>':'')+'</div>':'')+(!locked&&i.kind!=='qr'&&S.cfg.qr!==false?'<div class="acts" style="margin:6px 0"><button class="btn sm" onclick="HXH.qrShot()">🔳 صوّر الرمز الضريبي من قريب</button></div>':'')+(ph.length?'<div class="hxph">'+ph.map(function(k){return '<img src="'+M[k]+'" alt="">';}).join('')+'</div>':'')+(i.how?'<div class="hxrd">'+esc(i.how)+'</div>':'')+U.linesHtml(i.lines,'الأصناف كما قرأها Claude')+
       '<div class="acts" style="margin:6px 0"><button class="btn ghost sm" onclick="HXH.rowPh=null;g(\'hxh-ph\').click()">📷 '+(ph.length?'إضافة صورة أخرى':'إرفاق صورة الفاتورة')+'</button>'+(ph.length?'<button class="btn ghost sm" onclick="HXH.dropPhotos()">حذف الصور</button>':'')+(i.scanned&&!locked?'<button class="btn ghost sm" onclick="HXH.unscan()">↩ الصورة قبل القص</button>':'')+'</div>'+
-      '<label>نوع الإيصال</label><div class="hxcats">'+kinds.map(function(k){return '<button class="'+((i.kind===k[0]||(k[0]==='manual'&&i.kind==='ocr'))?'on':'')+'" onclick="HXH.set(\'kind\',\''+k[0]+'\')">'+k[1]+'</button>';}).join('')+'</div>'+
+      '<label>نوع الإيصال</label><div class="hxcats">'+kinds.map(function(k){return '<button class="'+((i.kind===k[0]||(k[0]==='manual'&&(i.kind==='ocr'||i.kind==='ai')))?'on':'')+'" onclick="HXH.set(\'kind\',\''+k[0]+'\')">'+k[1]+'</button>';}).join('')+'</div>'+
       '<label>البيان (بيان الأغراض)</label><input id="hxh-ds" value="'+esc(i.desc)+'" placeholder="مثل: رز + بيبسي + خبز" onchange="HXH.set(\'desc\',this.value)">'+
       '<label>المبلغ (شامل الضريبة)</label><input class="amt'+(nt?' need':'')+'" id="hxh-a" type="text" inputmode="decimal" value="'+esc(i.amount)+'" placeholder="0.00" onchange="HXH.set(\'amount\',this.value)">'+
       (U.n(i.readAmount)>0&&U.n(i.amount)!==U.n(i.readAmount)?'<div class="hxrd" style="color:var(--warn)">المقروء من الفاتورة '+fmt(i.readAmount)+' — سيظهر للمكتب أنك عدّلته</div>':'')+
@@ -4439,7 +4519,7 @@ var HXH=(function(){
     function md(k){return (k&&M[k])||'';}
     return {app:'saad_holder_batch',v:2,hid:S.me.hid,name:S.me.name,batchId:bid,createdAt:Date.now(),no:c.no||'',paperTotal:c.paperTotal===''?null:U.n(c.paperTotal),
       sheets:(c.sheets||[]).map(md).filter(Boolean),loose:(c.loose||[]).map(md).filter(Boolean),
-      items:items.map(function(i){return {id:i.id,date:i.date,amount:U.n(i.amount),vat:U.n(i.vat),cat:i.cat,desc:i.desc||'',vendor:i.vendor,place:i.place||'',vatNo:i.vatNo,invNo:i.invNo,note:i.note,kind:i.kind,rd:i.rd||'',rdWhy:i.rdWhy||[],conf:!!i.conf,readAmount:i.readAmount,qrRaw:i.qrRaw,photoHash:i.photoHash,addedAt:i.addedAt,
+      items:items.map(function(i){return {id:i.id,date:i.date,amount:U.n(i.amount),vat:U.n(i.vat),cat:i.cat,desc:i.desc||'',vendor:i.vendor,place:i.place||'',vatNo:i.vatNo,invNo:i.invNo,note:i.note,kind:i.kind,rd:i.rd||'',rdWhy:i.rdWhy||[],conf:!!i.conf,readAmount:i.readAmount,qrRaw:i.qrRaw,photoHash:i.photoHash,addedAt:i.addedAt,lines:i.lines&&i.lines.length?i.lines:undefined,
         photo:md(i.photo),more:(i.more||[]).map(md).filter(Boolean)};})};}
   function deliver(obj){var name='كشف_عهدة_'+S.me.name+'_'+today()+'_'+obj.items.length+'.json',txt=JSON.stringify(obj);
     try{var file=new File([txt],name,{type:'application/json'});if(navigator.canShare&&navigator.canShare({files:[file]}))return navigator.share({files:[file],title:'كشف عهدة '+S.me.name}).then(function(){return true;}).catch(function(e){if(e&&e.name==='AbortError')return false;U.download(name,txt);return true;});}catch(e){}
@@ -4454,10 +4534,19 @@ var HXH=(function(){
   function setupFile(inp){readJson(inp,function(o){if(o.app!=='saad_holder_setup')throw new Error('هذا ليس ملف تحديث من المكتب');if(applySetup(o)){say('تم التحديث ✓');draw();}});}
   function backup(){U.download('نسخة_عهدتي_'+(S.me?S.me.name:'')+'_'+today()+'.json',JSON.stringify({app:'saad_holder_backup',v:1,s:S,m:M}));}
   function restore(inp){readJson(inp,function(o){if(o.app!=='saad_holder_backup')throw new Error('هذه ليست نسخة احتياطية لشاشة العهدة');if(!confirm('استبدال ما على الجهاز بهذه النسخة؟'))return;S=o.s;M=o.m||{};save();draw();say('تم الاسترجاع ✓');});}
-  function cfgSet(k,v){S.cfg[k]=v;save();}
+  function cfgSet(k,v){S.cfg[k]=v;save();if(k==='ai'){if(v)aiCheck();else draw();}}
+  /* حساب Claude على موبايل صاحب العهدة: دخول بالإيميل وكلمة السر اللي يعملهم المكتب */
+  function aiCheck(){return U.aiUser().then(function(u){var e=u?(u.email||'✓'):'';var ch=V.aiEmail!==e;V.aiEmail=e;V.aiChecked=true;if(ch&&V.scr==='home')draw();return u;}).catch(function(){});}
+  function aiBox(){if(!S.cfg.ai)return '';var s=U.aiStats(),st=s.n?'<div class="note">قرأ Claude '+s.n+' فاتورة — حوالي '+s.usd.toFixed(2)+' $</div>':'';
+    if(!V.aiChecked){setTimeout(aiCheck,0);return '<div class="note">جارٍ التحقق من حساب Claude…</div>'+st;}
+    if(V.aiEmail)return '<div class="note">حساب قراءة Claude: '+esc(V.aiEmail)+' ✓ <button class="btn ghost sm" onclick="HXH.aiOut()">خروج</button></div>'+st;
+    return '<div class="box" style="margin:8px 0"><b>سجّل الدخول لقراءة Claude</b><div class="note">بالإيميل وكلمة السر اللي أعطاك إياهم المكتب. من غير دخول القراءة بتشتغل بالطريقة العادية.</div><input id="hxh-aie" type="email" autocomplete="username" placeholder="الإيميل" style="margin-top:6px"><input id="hxh-aip" type="password" autocomplete="current-password" placeholder="كلمة السر" style="margin-top:6px"><div class="acts" style="margin-top:6px"><button class="btn sm" onclick="HXH.aiIn()">دخول</button></div></div>'+st;}
+  function aiIn(){var e=g('hxh-aie'),p=g('hxh-aip');if(!e||!p||!e.value||!p.value){say('اكتب الإيميل وكلمة السر');return;}V.busy='جارٍ الدخول…';draw();
+    U.aiSignIn(e.value,p.value).then(function(u){V.busy='';V.aiEmail=u&&u.email||'✓';draw();say('دخلت ✓ قراءة Claude جاهزة');},function(er){V.busy='';draw();say(er.message||'تعذّر الدخول');});}
+  function aiOut(){U.aiSignOut().then(function(){V.aiEmail='';draw();say('خرجت من حساب Claude');});}
   return {isHolder:isHolder,start:start,photos:photos,pics:pics,clearPics:clearPics,curSet:curSet,noReceipt:noReceipt,table:tableOpen,rset:rset,rowAdd:rowAdd,rowPhoto:rowPhoto,tableSave:tableSave,tableCancel:tableCancel,
-    edit:edit,set:set,setCat:setCat,lang:setLang,pdf:pdf,done:done,del:del,attach:attach,dropPhotos:dropPhotos,send:send,resend:resend,setupFile:setupFile,backup:backup,restore:restore,cfg:cfgSet,rowPh:null,scanFit:scanFit,sdown:sdown,scanOk:scanOk,scanPlain:scanPlain,scanCancel:scanCancel,scanRot:scanRot,unscan:unscan,qrShot:qrShot,
-    _t:{scanPrep:scanPrep,scanView:scanView,shrink:shrink,origOf:origOf,totalFromName:totalFromName,addImage:addImage,tr:tr,tc:tc,needType:needType,S:function(){return S;},M:function(){return M;},pack:pack,applySetup:applySetup,complete:complete,approx:approx,V:V,draw:draw}};
+    edit:edit,set:set,setCat:setCat,lang:setLang,pdf:pdf,done:done,del:del,attach:attach,dropPhotos:dropPhotos,send:send,resend:resend,setupFile:setupFile,backup:backup,restore:restore,cfg:cfgSet,aiIn:aiIn,aiOut:aiOut,rowPh:null,scanFit:scanFit,sdown:sdown,scanOk:scanOk,scanPlain:scanPlain,scanCancel:scanCancel,scanRot:scanRot,unscan:unscan,qrShot:qrShot,
+    _t:{scanPrep:scanPrep,scanView:scanView,shrink:shrink,origOf:origOf,totalFromName:totalFromName,addImage:addImage,tr:tr,tc:tc,needType:needType,S:function(){return S;},M:function(){return M;},pack:pack,applySetup:applySetup,aiBox:aiBox,aiCheck:aiCheck,complete:complete,approx:approx,V:V,draw:draw}};
 })();
 if(HXH.isHolder()){window.__HX_HOLDER__=true;HXH.start();}
 
