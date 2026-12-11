@@ -193,6 +193,34 @@ tr.tot td{font-weight:800;color:var(--gold2);background:#0b2914}
 @media (max-width:700px){.frm .f.w2{grid-column:auto}.emp .sal{display:none}}
 table.kv{width:100%;border-collapse:collapse}table.kv th{text-align:right;color:var(--muted);font-weight:500;padding:6px 8px;border-bottom:1px solid var(--line);width:46%}table.kv td{padding:6px 8px;border-bottom:1px solid var(--line)}table.kv tr.tot th,table.kv tr.tot td{color:var(--gold);font-weight:700;font-size:16px}
 
+/* ===== قسم السيارات (VX) ===== */
+.vxgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:12px}
+.vxc{background:var(--panel);border:1px solid var(--line);border-inline-start:5px solid var(--in);border-radius:16px;padding:12px 14px;cursor:pointer;display:flex;flex-direction:column;gap:8px;transition:.15s}
+.vxc:hover{border-color:var(--gold);transform:translateY(-1px)}
+.vxc.st-warn{border-inline-start-color:var(--warn)}.vxc.st-bad{border-inline-start-color:var(--out)}.vxc.off{opacity:.55}
+.vxc .top{display:flex;align-items:flex-start;gap:8px}
+.vxc .nm{font-weight:800;font-size:15.5px;flex:1}
+.vxc .pl{font-weight:800;color:var(--gold2);background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:1px 8px;white-space:nowrap;direction:rtl;font-size:13.5px}
+.vxc .who{font-size:13px;color:var(--cream)}.vxc .who span{color:var(--muted)}
+.vxc .sts{display:flex;gap:5px;flex-wrap:wrap}
+.vxs{display:inline-flex;align-items:center;gap:4px;font-size:12px;padding:2px 8px;border-radius:20px;border:1px solid var(--line);white-space:nowrap}
+.vxs.ok{color:var(--in);border-color:#2e6b3f;background:rgba(46,107,63,.12)}
+.vxs.warn{color:var(--warn);border-color:#7a5a1f;background:rgba(162,106,0,.12)}
+.vxs.bad{color:var(--out);border-color:#7a3333;background:rgba(179,38,30,.12)}
+.vxs.none{color:var(--muted)}
+.vxc .ft{display:flex;justify-content:space-between;gap:8px;font-size:12.5px;color:var(--muted);border-top:1px dashed var(--line);padding-top:6px}
+.vxc .ft b{color:var(--cream)}.vxc .ft .fine{color:var(--out);font-weight:700}
+.vxchips{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 12px}
+.vxchips button{background:var(--panel2);border:1px solid var(--line);color:var(--muted);border-radius:20px;padding:4px 12px;cursor:pointer;font-family:inherit;font-weight:700;font-size:13px}
+.vxchips button.on{color:var(--gold2);border-color:var(--gold)}
+.vxhd{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-bottom:10px}
+.vxhd .big{font-size:19px;font-weight:800}.vxhd .pl{font-size:16px}
+.vxcats{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:8px;margin:8px 0 12px}
+.vxcats div{background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:8px 10px}
+.vxcats div span{display:block;font-size:12px;color:var(--muted)}.vxcats div b{font-size:16px;color:var(--gold2)}
+.vxbig{font-size:13px}.vxsrc{font-size:10.5px;padding:0 6px;border-radius:9px;border:1px solid var(--line);color:var(--muted);white-space:nowrap}
+.vxdup{opacity:.5;text-decoration:line-through}
+.vxpl{font-weight:800;color:var(--gold2);background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:2px 10px;font-size:16px}
 </style>
 </head>
 <body>
@@ -1195,6 +1223,360 @@ var RE=(function(){
 })();
 </script>
 
+<!-- ===================== التقفيلة السنوية للعقار ===================== -->
+<script>
+/*
+  التقفيلة السنوية للعقار — تقرير إقفال السنة مع شركة التشغيل.
+  القاعدة الثابتة: الكشف البنكي لحساب العقار 3003 هو الإجمالي والمرجع. أي رقم آخر يختلف عنه
+  يُعتمد فيه رقم الكشف، ويُذكر الفرق وسببه في قسم «الفروقات».
+  المصادر (قراءة فقط):
+   - حركات كشف الإنماء 3003 المستوردة في قسم العقار (نفس التصنيف: منصة إيجار / مباشر / العقار).
+   - الحساب الرئيسي 3000 من قسم العهد (من مايو 2026) + أرشيف العهدة لما قبل ذلك (يُقرأ هنا قراءة فقط).
+   - دفعات منصة إيجار من ملف برنامج إدارة الإيجارات (عبر قسم العقار).
+  ما يُحفظ هنا: اختياراتك (عقار وتصنيف كل مصروف، قواعد الاقتراح، الإعدادات) في قاعدة بيانات هذا البرنامج على جهازك فقط.
+  لا يكتب هذا القسم في أي برنامج آخر ولا في السحابة.
+*/
+var CLZ=(function(){
+  var NOPROP='غير محدد';
+  var CATS=['صيانة ومشتريات','خدمات ومرافق','رواتب حراسة ونظافة','رسوم واشتراكات','أخرى'];
+  var CAT_RULES=[ /* اقتراح التصنيف من نص البيان (عام، بلا أسماء) */
+    [/كهرب|مياه|مياة|ماء|فاتور|فواتير|صرف صحي/,'خدمات ومرافق'],
+    [/حارس|حراس|نظاف|عامل|راتب/,'رواتب حراسة ونظافة'],
+    [/رسوم|سجل|اشتراك|محفظ|بلدي|ترخيص|تصريح|منصة/,'رسوم واشتراكات'],
+    [/صيان|شراء|غسال|شاش|ثلاج|سباك|إصلاح|اصلاح|تصليح|مشتري|أدوات|ادوات|دهان|مكيف|تكييف|قفل|باب|زجاج|خزان|مضخ|موتور|بلاط/,'صيانة ومشتريات']
+  ];
+  var INFLOW=['وارد','منح عهدة','إيداع','إيراد عقار','تمويل','منح عهدة — بنكي','تغذية من العقار'];
+  var XFER_CATS=['تحويل من حساب العقار','تحويل من العقار'];
+  var CFG_DEF={year:'',from:'',to:'',useArchive:true,archFrom:'2026-05-01',days:5,autoProp:true,autoCat:true,countSug:false,showSpend:false,showExclLine:true,showLists:true};
+  var CFG=JSON.parse(JSON.stringify(CFG_DEF));
+  var STO={expProp:{},expCat:{},rules:null};
+  var ARCH=null, _curRaw=null, _cur=[], LAST=null;
+
+  function saveSTO(){return IDB.set('closing_store',STO);}
+  function saveCFG(){return IDB.set('closing_cfg',CFG);}
+  function rules(){return STO.rules||PRIV.closeRules||[];}
+  function nd(d){d=String(d==null?'':d).trim();var m=d.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);if(!m)return d;var y=+m[1],mo=+m[2],da=+m[3];if(mo>12&&da<=12){var t=mo;mo=da;da=t;}return y+'-'+('0'+mo).slice(-2)+'-'+('0'+da).slice(-2);}
+  function slim(x){return {id:x.id||'',date:nd(x.date),amount:+x.amount||0,type:x.type||'',cat:x.cat||'',desc:x.desc||'',inv:x.inv||'',link:x.link?{type:x.link.type||'',name:x.link.name||''}:null};}
+  function isIn(t){return INFLOW.indexOf(t)>=0;}
+  function excl(p){return !!(SETTINGS.excludeSaeed&&PRIV.excl&&String(p||'').indexOf(PRIV.excl)>=0);}
+  function r2(n){return Math.round((+n||0)*100)/100;}
+  function addDays(d,n){var x=new Date(d+'T00:00:00Z');x.setUTCDate(x.getUTCDate()+n);return x.toISOString().slice(0,10);}
+  function dd(a,b){return Math.abs((new Date(a+'T00:00:00Z')-new Date(b+'T00:00:00Z'))/86400000);}
+  function sum(a,f){return a.reduce(function(s,x){return s+(f?f(x):x);},0);}
+
+  /* الحساب الرئيسي 3000: الأرشيف قبل تاريخ الحدّ + برنامج العهد الحالي من تاريخ الحدّ */
+  function ledger(){
+    var cd=APP.data.custody;
+    if(cd&&cd.raw!==_curRaw){_curRaw=cd.raw;try{var S=JSON.parse(cd.raw||'{}');_cur=(((S.accounts||{})['3000']||{}).rows||[]).map(slim);}catch(e){_cur=[];}}
+    var a=(CFG.useArchive&&ARCH&&ARCH.rows)?ARCH.rows.filter(function(x){return x.date<CFG.archFrom;}):[];
+    var c=_cur.filter(function(x){return x.date>=CFG.archFrom||!(CFG.useArchive&&ARCH);});
+    return a.map(function(x){return Object.assign({_src:'أرشيف العهدة'},x);}).concat(c.map(function(x){return Object.assign({_src:'برنامج العهد'},x);}));
+  }
+
+  function propOptions(W){var o={};(W.rows||[]).forEach(function(r){if(r.prop)o[r.prop]=1;if(r.propSug)o[r.propSug]=1;});
+    ((RE._ST().props)||PRIV.extraProps||[]).forEach(function(p){o[p]=1;});rules().forEach(function(x){if(x.p)o[x.p]=1;});
+    return Object.keys(o).filter(function(p){return p&&!excl(p);}).sort(function(a,b){return a.localeCompare(b,'ar');});}
+  function sugProp(desc){var d=String(desc||'');var rs=rules();for(var i=0;i<rs.length;i++){var k=String(rs[i].k||'').split('|').map(function(s){return s.trim();}).filter(Boolean);if(!rs[i].p)continue;for(var j=0;j<k.length;j++){if(d.indexOf(k[j])>=0)return rs[i];}}return null;}
+  function sugCat(desc){var d=String(desc||'');for(var i=0;i<CAT_RULES.length;i++)if(CAT_RULES[i][0].test(d))return CAT_RULES[i][1];return '';}
+
+  function defaults(){
+    var y=CFG.year||today().slice(0,4);
+    return {from:CFG.from||(y+'-01-01'),to:CFG.to||(y+'-12-31'),year:y};
+  }
+
+  /* ===================== الحساب ===================== */
+  function compute(){
+    var d=APP.data.rentals;if(!d)return {err:'لم تُقرأ بيانات قسم العقار بعد.'};
+    var W=RE._prep(d);var P=defaults();
+    var ST=RE._ST(),files=(ST.files||[]).filter(function(f){return f.from&&f.to;}).slice().sort(function(a,b){return a.from<b.from?-1:1;});
+    var all=W.rows; /* كل حركات الكشف (المستورد) */
+    var inP=function(x){return x.date>=P.from&&x.date<=P.to;};
+    var rows=all.filter(inP);
+    var inc=RE._rows(d).filter(inP);
+    var incSet=new Set(inc.map(function(r){return r.key+'|'+r.date+'|'+r.amount+'|'+r.out;}));
+    var exRows=rows.filter(function(r){return !incSet.has(r.key+'|'+r.date+'|'+r.amount+'|'+r.out);});
+
+    /* --- التغطية والرصيد --- */
+    var cov=[];files.forEach(function(f){var a=f.from>P.from?f.from:P.from,b=f.to<P.to?f.to:P.to;if(a<=b)cov.push([a,b]);});
+    var merged=[];cov.sort(function(x,y){return x[0]<y[0]?-1:1;}).forEach(function(c){var l=merged[merged.length-1];if(l&&c[0]<=addDays(l[1],1)){if(c[1]>l[1])l[1]=c[1];}else merged.push([c[0],c[1]]);});
+    var gaps=[],cur=P.from;merged.forEach(function(c){if(c[0]>cur)gaps.push({from:cur,to:addDays(c[0],-1)});var nx=addDays(c[1],1);if(nx>cur)cur=nx;});
+    if(cur<=P.to)gaps.push({from:cur,to:P.to,tail:true});
+    function balBefore(day){var b=null;for(var i=0;i<all.length;i++){var r=all[i];if(r.date>=day)break;if(r.bal!=null)b=r.bal;}return b;}
+    function balAfter(day){for(var i=0;i<all.length;i++){var r=all[i];if(r.date>day&&r.bal!=null)return r2(r.bal-(r.amount||0)+(r.out||0));}return null;}
+    var open=balBefore(P.from);
+    if(open==null){var f0=all.filter(function(r){return r.date>=P.from&&r.bal!=null;})[0];if(f0)open=r2(f0.bal-(f0.amount||0)+(f0.out||0));}
+    gaps.forEach(function(gp){var b0=balBefore(gp.from),b1=gp.tail?null:balAfter(gp.to);gp.net=(b0!=null&&b1!=null)?r2(b1-b0):null;gp.bal0=b0;gp.bal1=b1;});
+    var lastRow=null;rows.forEach(function(r){if(r.bal!=null)lastRow=r;});
+    var lastBal=lastRow?lastRow.bal:open,lastDate=lastRow?lastRow.date:'';
+    var depAll=sum(rows,function(r){return r.dir==='in'?r.amount:0;}),outAll=sum(rows,function(r){return r.dir==='out'?r.out:0;});
+    var gapNet=sum(gaps,function(gp){return gp.net||0;});
+    var idDiff=(open!=null&&lastBal!=null)?r2(open+depAll-outAll+gapNet-lastBal):null;
+
+    /* --- الدخل --- */
+    var plat=0,dir=0,own=0,nP=0,nD=0;
+    inc.forEach(function(r){if(r.dir!=='in')return;if(r.ch==='منصة'){plat+=r.amount;nP++;}else if(r.ch==='مباشر'){dir+=r.amount;nD++;}else own+=r.amount;});
+    var exIn=sum(exRows,function(r){return r.dir==='in'?r.amount:0;}),exOut=sum(exRows,function(r){return r.dir==='out'?r.out:0;});
+    /* --- السحوبات --- */
+    var toMain=0,toCust=0,other=[];
+    inc.forEach(function(r){if(r.dir!=='out')return;if(r.ch==='للرئيسي')toMain+=r.out;else if(r.ch==='لعهدة'){toCust+=r.out;other.push(r);}else other.push(r);});
+    var otherOut=sum(other,function(r){return r.ch==='لعهدة'?0:r.out;});
+
+    /* --- مطابقة التحويلات مع الحساب الرئيسي 3000 --- */
+    var L=ledger();
+    var lx=L.filter(function(x){return XFER_CATS.indexOf(x.cat)>=0&&isIn(x.type)&&inP(x);});
+    var sx=inc.filter(function(r){return r.dir==='out'&&r.ch==='للرئيسي';});
+    var used={},pairs=[],sOnly=[];
+    sx.slice().sort(function(a,b){return a.date<b.date?-1:1;}).forEach(function(r){var best=-1,bd=1e9;lx.forEach(function(x,i){if(used[i])return;if(Math.abs(x.amount-r.out)>0.5)return;var df=dd(x.date,r.date);if(df<bd){bd=df;best=i;}});
+      if(best>=0&&bd<=CFG.days){used[best]=1;pairs.push({s:r,l:lx[best],df:bd});}else sOnly.push(r);});
+    function inGap(day){return gaps.some(function(gp){return day>=gp.from&&day<=gp.to;});}
+    var lOnly=lx.filter(function(x,i){return !used[i];}).map(function(x){return Object.assign({gap:inGap(x.date)},x);});
+    var lOnlyGap=lOnly.filter(function(x){return x.gap;}),lOnlyCov=lOnly.filter(function(x){return !x.gap;});
+
+    /* --- مصروفات العقار (تُدفع من الحساب الرئيسي) --- */
+    var exp=L.filter(function(x){return inP(x)&&(x.cat==='مصروف عقار'||(x.link&&x.link.type==='prop'));}).map(function(x){
+      var e=Object.assign({},x);e.sign=isIn(x.type)?-1:1;e.val=r2(e.sign*x.amount);
+      var mp=STO.expProp[x.id],mc=STO.expCat[x.id];
+      if(mp){e.prop=mp;e.pHow='يدوي';}
+      else if(x.link&&x.link.type==='prop'&&x.link.name){e.prop=x.link.name;e.pHow='من ربط القيد';}
+      else if(CFG.autoProp){var sp=sugProp(x.desc);if(sp&&sp.ok){e.prop=sp.p;e.pHow='قاعدة معتمدة';}else if(sp){e.propSug=sp.p;e.pHow='مقترح';}}
+      if(mc){e.cat=mc;e.cHow='يدوي';}else if(CFG.autoCat){var sc=sugCat(x.desc);e.cat=sc||'أخرى';e.cHow=sc?'مقترح':'';}else{e.cat='أخرى';e.cHow='';}
+      e.p=e.prop||(CFG.countSug&&e.propSug)||NOPROP;
+      return e;}).filter(function(e){return !excl(e.prop||e.propSug);}).sort(function(a,b){return a.date<b.date?-1:a.date>b.date?1:0;});
+    var expT=sum(exp,function(e){return e.val;});
+
+    /* --- حسب العقار --- */
+    var BP={};function bp(p){return BP[p]=BP[p]||{p:p,inC:0,inS:0,ex:0,exS:0,n:0};}
+    inc.forEach(function(r){if(r.dir!=='in'||(r.ch!=='منصة'&&r.ch!=='مباشر'))return;if(r.prop){bp(r.prop).inC+=r.amount;}else if(r.propSug){bp(r.propSug).inS+=r.amount;}else bp(NOPROP).inC+=r.amount;bp(r.prop||r.propSug||NOPROP).n++;});
+    exp.forEach(function(e){if(e.p!==NOPROP||!e.propSug)bp(e.p).ex+=e.val;else bp(e.propSug).exS+=e.val;});
+    var props=Object.keys(BP).map(function(k){return BP[k];}).sort(function(a,b){return a.p===NOPROP?1:b.p===NOPROP?-1:(b.inC+b.inS)-(a.inC+a.inS);});
+
+    /* --- شهرياً --- */
+    var M={};function mo(k){return M[k]=M[k]||{k:k,p:0,d:0,o:0,ex:0,m:0,x:0,lm:0,e:0};}
+    for(var k=P.from.slice(0,7);k<=P.to.slice(0,7);){mo(k);var yy=+k.slice(0,4),mm=+k.slice(5,7)+1;if(mm>12){mm=1;yy++;}k=yy+'-'+('0'+mm).slice(-2);}
+    inc.forEach(function(r){var o=mo(r.date.slice(0,7));if(r.dir==='in'){if(r.ch==='منصة')o.p+=r.amount;else if(r.ch==='مباشر')o.d+=r.amount;else o.o+=r.amount;}else{if(r.ch==='للرئيسي')o.m+=r.out;else o.x+=r.out;}});
+    exRows.forEach(function(r){if(r.dir==='in')mo(r.date.slice(0,7)).ex+=r.amount;else mo(r.date.slice(0,7)).x+=r.out;});
+    lx.forEach(function(x){mo(x.date.slice(0,7)).lm+=x.amount;});
+    exp.forEach(function(e){mo(e.date.slice(0,7)).e+=e.val;});
+    var months=Object.keys(M).sort().map(function(k){var o=M[k];o.gap=gaps.filter(function(gp){return gp.from.slice(0,7)<=k&&gp.to.slice(0,7)>=k;}).length>0;return o;});
+
+    /* --- دفعات منصة إيجار المسجّلة ولم تظهر في الكشف --- */
+    var usedA={};all.forEach(function(r){if(r.a!=null)usedA[r.a]=1;});
+    var ejarMiss=[];(W.A||[]).forEach(function(t,i){var dt=String(t[2]||'').slice(0,10);if(usedA[i]||!(dt>=P.from&&dt<=P.to))return;if(excl(t[5]))return;ejarMiss.push({date:dt,amount:+t[1]||0,tenant:t[4]||'',prop:t[5]||'',gap:inGap(dt)});});
+    ejarMiss.sort(function(a,b){return a.date<b.date?-1:1;});
+
+    /* --- أين صُرفت التحويلات في الحساب الرئيسي (للاطلاع) --- */
+    var spend={};L.forEach(function(x){if(!inP(x)||isIn(x.type))return;var c=x.cat||'بدون تصنيف';spend[c]=(spend[c]||0)+x.amount;});
+
+    /* --- الفروقات --- */
+    var D=[];
+    gaps.forEach(function(gp){
+      if(gp.tail)D.push({t:'لا يوجد كشف بنكي من '+fdate(gp.from)+' إلى '+fdate(gp.to),a:null,w:'حركات هذه الفترة غير موجودة بعد، والأرقام تقف عند آخر كشف ('+fdate(lastDate)+').',f:'استورد كشف الفترة من قسم العقار، وتُحدَّث التقفيلة تلقائياً.'});
+      else D.push({t:'فترة بلا كشف: '+fdate(gp.from)+' – '+fdate(gp.to),a:gp.net,w:gp.net!=null?('صافي حركة الحساب في هذه الفترة = '+fmt(gp.net)+' ر.س (من فرق الرصيد بين الكشفين)، لكن تفاصيل الإيداعات والسحوبات غير معروفة.'):'لا يمكن حساب صافي الفترة.',f:'استورد كشف هذه الفترة.'});
+    });
+    if(idDiff!=null&&Math.abs(idDiff)>0.5)D.push({t:'معادلة الرصيد لا تتطابق',a:idDiff,w:'الافتتاحي + الإيداعات − السحوبات + صافي الفترات بلا كشف لا يساوي آخر رصيد في الكشف.',f:'راجع الكشوف المستوردة (قد يكون هناك كشف ناقص أو مكرّر).'});
+    if(sOnly.length)D.push({t:'سحوبات للحساب الرئيسي في الكشف ولا يقابلها قيد في 3000 ('+sOnly.length+')',a:sum(sOnly,function(r){return r.out;}),w:'المعتمد مبلغ الكشف. القيد غير مسجّل في الحساب الرئيسي، أو مسجّل بمبلغ أو تاريخ مختلف (أكثر من '+CFG.days+' أيام).',f:'راجع القائمة في «مطابقة التحويلات» وسجّل القيد الناقص في برنامج العهد.'});
+    if(lOnlyCov.length)D.push({t:'قيود «تحويل من حساب العقار» في 3000 بلا سحب مقابل في الكشف ('+lOnlyCov.length+')',a:sum(lOnlyCov,function(x){return x.amount;}),w:'المعتمد الكشف، وهذه القيود لا تظهر فيه. قد تكون من مصدر آخر أو مسجّلة بتصنيف خاطئ.',f:'راجع كل قيد في برنامج العهد.'});
+    if(lOnlyGap.length)D.push({t:'قيود تحويل في 3000 تقع في فترة بلا كشف ('+lOnlyGap.length+')',a:sum(lOnlyGap,function(x){return x.amount;}),w:'لا يمكن مطابقتها حتى يُستورد كشف الفترة.',f:'استورد الكشف الناقص.'});
+    var npIn=inc.filter(function(r){return r.dir==='in'&&(r.ch==='منصة'||r.ch==='مباشر')&&!r.prop;});
+    if(npIn.length)D.push({t:'إيداعات إيجار بلا عقار محسوم ('+npIn.length+')',a:sum(npIn,function(r){return r.amount;}),w:'داخلة في إجمالي الدخل، لكن توزيعها على العقارات غير محسوم'+(npIn.some(function(r){return r.propSug;})?' (بعضها له عقار مقترح)':'')+'.',f:'حدّد عقارها من قسم العقار ← الإيداعات.'});
+    var npEx=exp.filter(function(e){return !e.prop;});
+    if(npEx.length)D.push({t:'مصروفات عقار بلا عقار محسوم ('+npEx.length+')',a:sum(npEx,function(e){return e.val;}),w:'داخلة في إجمالي المصروفات، لكن توزيعها على العقارات غير محسوم.',f:'حدّدها من جدول «مصروفات العقار» أدناه، أو اعتمد الاقتراحات.'});
+    if(ejarMiss.length)D.push({t:'دفعات مسجّلة في منصة إيجار ولم تظهر في الكشف ('+ejarMiss.length+')',a:sum(ejarMiss,function(x){return x.amount;}),w:'المعتمد الكشف. '+(ejarMiss.filter(function(x){return x.gap;}).length?(ejarMiss.filter(function(x){return x.gap;}).length+' منها في فترة بلا كشف. '):'')+'الباقي قد يكون دخل بتاريخ أو مبلغ مختلف أو لم يُحوَّل بعد.',f:'راجعها مع شركة التشغيل.'});
+    if(exIn||exOut)D.push({t:'حركات مستبعدة بقاعدة الاستبعاد',a:exIn-exOut,w:'دخلت الحساب فعلاً وتظهر في إجمالي الكشف، ولا تدخل في أرقام العقارات.',f:''});
+    if(own)D.push({t:'تحويلات من حساب المالك إلى حساب العقار',a:own,w:'جزء من إيداعات الكشف، وليست دخل إيجار.',f:''});
+
+    LAST={P:P,W:W,files:files,rows:rows,inc:inc,gaps:gaps,open:open,lastBal:lastBal,lastDate:lastDate,depAll:depAll,outAll:outAll,gapNet:gapNet,idDiff:idDiff,
+      plat:plat,dir:dir,own:own,nP:nP,nD:nD,exIn:exIn,exOut:exOut,toMain:toMain,toCust:toCust,other:other,otherOut:otherOut,
+      pairs:pairs,sOnly:sOnly,lOnly:lOnly,lOnlyGap:lOnlyGap,lOnlyCov:lOnlyCov,lxT:sum(lx,function(x){return x.amount;}),sxT:sum(sx,function(r){return r.out;}),
+      exp:exp,expT:expT,props:props,months:months,ejarMiss:ejarMiss,spend:spend,D:D,propOpts:propOptions(W)};
+    return LAST;
+  }
+
+  /* ===================== العرض ===================== */
+  function tbl(head,body,foot){return '<div class="tblw"><table><thead><tr>'+head.map(function(h){return '<th'+(h.n?' class="num"':'')+'>'+esc(h.t||h)+'</th>';}).join('')+'</tr></thead><tbody>'+body.join('')+(foot||'')+'</tbody></table></div>';}
+  function td(v,cls){return '<td'+(cls?' class="'+cls+'"':'')+'>'+v+'</td>';}
+  function n(v,cls){return td(fmt(r2(v)),'num'+(cls?' '+cls:''));}
+  function line(k,v,cls,note){return '<tr>'+td(esc(k))+n(v,cls)+td(note?'<span class="mut">'+esc(note)+'</span>':'')+'</tr>';}
+
+  function render(host){
+    var C=compute();if(C.err){host.innerHTML='<div class="notice err">'+esc(C.err)+'</div>';return;}
+    var P=C.P,h='';
+    var yrs={};C.W.rows.forEach(function(r){yrs[r.date.slice(0,4)]=1;});yrs[today().slice(0,4)]=1;
+    h+='<div class="bar noprint"><label>سنة التقفيلة</label><select onchange="CLZ.setYear(this.value)">'+Object.keys(yrs).sort().reverse().map(function(y){return '<option'+(y===P.year?' selected':'')+'>'+y+'</option>';}).join('')+'</select>'+
+      '<label>من</label><input type="date" value="'+P.from+'" onchange="CLZ.setP(\'from\',this.value)" style="background:var(--panel2);color:var(--cream);border:1px solid var(--line);border-radius:9px;padding:5px 8px">'+
+      '<label>إلى</label><input type="date" value="'+P.to+'" onchange="CLZ.setP(\'to\',this.value)" style="background:var(--panel2);color:var(--cream);border:1px solid var(--line);border-radius:9px;padding:5px 8px">'+
+      '<button class="btn ghost sm" onclick="CLZ.settings()">⚙ الإعدادات</button><button class="btn ghost sm" onclick="CLZ.rulesUI()">🏷 قواعد اقتراح العقار</button>'+
+      '<button class="btn ghost sm" onclick="APP.go(\'rentals\')">⬆ استيراد كشف (قسم العقار)</button>'+
+      '<button class="btn ghost sm" onclick="CLZ.exportX()">⬇ Excel</button><button class="btn ghost sm" onclick="window.print()">🖨 طباعة / PDF</button></div>';
+    h+='<div class="sec"><h2>📑 التقفيلة السنوية للعقار — '+esc(P.year)+' <span class="hint">من '+fdate(P.from)+' إلى '+fdate(P.to)+' · تاريخ الإعداد '+fdate(today())+'</span></h2>';
+    h+='<div class="note" style="margin:0 0 10px">المرجع: كشف حساب العقار البنكي (الإنماء 3003). عند أي اختلاف يُعتمد رقم الكشف، ويُذكر الفرق وسببه في قسم «الفروقات».</div>';
+    if(!C.files.length)h+='<div class="notice err">لم يُستورد أي كشف بنكي بعد. استورد الكشوف من قسم العقار أولاً.</div>';
+    if(C.gaps.length)h+='<div class="notice">التقفيلة غير مكتملة: '+C.gaps.map(function(gp){return 'لا كشف من '+fdate(gp.from)+' إلى '+fdate(gp.to);}).join('، ')+'.</div>';
+    var rentT=C.plat+C.dir;
+    h+='<div class="cards" style="margin-bottom:14px">'+[
+      {label:'دخل الإيجار (حسب الكشف)',value:fmt(r2(rentT)),unit:'ر.س',tone:'in',acc:'var(--in)',note:'منصة '+fmt(r2(C.plat))+' · مباشر '+fmt(r2(C.dir))},
+      {label:'مصروفات العقار',value:fmt(r2(C.expT)),unit:'ر.س',tone:'out',acc:'var(--out)',note:C.exp.length+' قيد (من الحساب الرئيسي)'},
+      {label:'صافي العقار',value:fmt(r2(rentT-C.expT)),unit:'ر.س',tone:'gold',note:'الدخل − المصروفات'},
+      {label:'المحوَّل للحساب الرئيسي 3000',value:fmt(r2(C.toMain)),unit:'ر.س',tone:'blue',acc:'var(--blue)',note:'حسب الكشف'},
+      {label:'رصيد حساب العقار',value:C.lastBal==null?'—':fmt(C.lastBal),unit:'ر.س',tone:'gold',note:'آخر رصيد في الكشف: '+fdate(C.lastDate)},
+      {label:'بنود في الفروقات',value:String(C.D.length),tone:C.D.length?'warn':'in',acc:'var(--warn)',note:'تفاصيلها في آخر الصفحة'}
+    ].map(card).join('')+'</div></div>';
+
+    /* ١) الكشف البنكي */
+    var b=[];
+    b.push(line('الرصيد الافتتاحي في '+fdate(P.from),C.open==null?0:C.open,'','من رصيد الكشف قبل بداية الفترة'));
+    b.push(line('+ إجمالي الإيداعات في الكشوف',C.depAll,'in',C.rows.filter(function(r){return r.dir==='in';}).length+' إيداع'));
+    b.push(line('− إجمالي السحوبات في الكشوف',C.outAll,'out',C.rows.filter(function(r){return r.dir==='out';}).length+' سحب'));
+    C.gaps.forEach(function(gp){if(!gp.tail)b.push(line('± صافي فترة بلا كشف '+fdate(gp.from)+' – '+fdate(gp.to),gp.net||0,'','من فرق الرصيد'));});
+    b.push('<tr class="tot">'+td('= آخر رصيد في الكشف ('+fdate(C.lastDate)+')')+n(C.lastBal)+td(C.idDiff==null?'':(Math.abs(C.idDiff)<=0.5?'مطابق ✓':'فرق '+fmt(C.idDiff)))+'</tr>');
+    h+='<div class="sec"><h2>١) كشف حساب العقار — المرجع</h2>'+tbl(['البند',{t:'المبلغ (ر.س)',n:1},'ملاحظة'],b)+
+      '<div class="note">الكشوف المستوردة: '+C.files.map(function(f){return fdate(f.from)+' – '+fdate(f.to)+(f.ok?' (مطابق لترويسته)':' (غير مطابق لترويسته)');}).join('، ')+'.</div></div>';
+
+    /* ٢) الإيداعات */
+    var b2=[line('منصة إيجار',C.plat,'in',C.nP+' إيداع'),line('تحويلات مباشرة من المستأجرين',C.dir,'in',C.nD+' إيداع')];
+    if(C.own)b2.push(line('تحويلات من حساب المالك (ليست إيجاراً)',C.own,'',''));
+    if(C.exIn&&CFG.showExclLine)b2.push(line('مستبعد بقاعدة الاستبعاد',C.exIn,'mut','لا يدخل في أرقام العقارات'));
+    var dsum=C.plat+C.dir+C.own+(CFG.showExclLine?C.exIn:0);
+    b2.push('<tr class="tot">'+td('المجموع')+n(dsum)+td(Math.abs(dsum-C.depAll)<=0.5?'= إجمالي إيداعات الكشف ✓':'إيداعات الكشف '+fmt(r2(C.depAll)))+'</tr>');
+    h+='<div class="sec"><h2>٢) الدخل: إيداعات حساب العقار</h2>'+tbl(['المصدر',{t:'المبلغ (ر.س)',n:1},'ملاحظة'],b2)+'</div>';
+
+    /* ٣) السحوبات */
+    var b3=[line('تحويلات للحساب الرئيسي 3000',C.toMain,'out',C.inc.filter(function(r){return r.dir==='out'&&r.ch==='للرئيسي';}).length+' تحويل')];
+    C.other.forEach(function(r){b3.push(line((r.label||'سحب')+' — '+fdate(r.date),r.out,'out',r.ch==='لعهدة'?'لحساب عهدة':''));});
+    if(C.exOut&&CFG.showExclLine)b3.push(line('مستبعد بقاعدة الاستبعاد',C.exOut,'mut',''));
+    var osum=C.toMain+C.toCust+C.otherOut+(CFG.showExclLine?C.exOut:0);
+    b3.push('<tr class="tot">'+td('المجموع')+n(osum)+td(Math.abs(osum-C.outAll)<=0.5?'= إجمالي سحوبات الكشف ✓':'سحوبات الكشف '+fmt(r2(C.outAll)))+'</tr>');
+    h+='<div class="sec"><h2>٣) السحوبات من حساب العقار</h2>'+tbl(['البند',{t:'المبلغ (ر.س)',n:1},'ملاحظة'],b3)+'</div>';
+
+    /* ٤) حسب العقار */
+    var b4=C.props.map(function(o){return '<tr>'+td(esc(o.p))+n(o.inC,'in')+n(o.inS,'mut')+n(o.ex,'out')+n(o.exS,'mut')+n(o.inC+o.inS-o.ex-o.exS,'gold')+'</tr>';});
+    var tIn=sum(C.props,function(o){return o.inC;}),tInS=sum(C.props,function(o){return o.inS;}),tEx=sum(C.props,function(o){return o.ex;}),tExS=sum(C.props,function(o){return o.exS;});
+    h+='<div class="sec"><h2>٤) حسب العقار <span class="hint">«مقترح» = لم يُحسم بعد ولا يُعتمد إلا بعد تأكيدك</span></h2>'+tbl(['العقار',{t:'الدخل المحسوم',n:1},{t:'دخل مقترح',n:1},{t:'المصروفات',n:1},{t:'مصروفات مقترحة',n:1},{t:'الصافي',n:1}],b4,
+      '<tr class="tot">'+td('المجموع')+n(tIn)+n(tInS)+n(tEx)+n(tExS)+n(tIn+tInS-tEx-tExS)+'</tr>')+'</div>';
+
+    /* ٥) شهرياً */
+    var b5=C.months.map(function(o){return '<tr>'+td(monthName(o.k)+(o.gap?' <span class="badge b-warn">كشف ناقص</span>':''))+n(o.p,'in')+n(o.d,'in')+n(o.m,'out')+n(o.lm)+n(o.m-o.lm,Math.abs(o.m-o.lm)>0.5?'out':'mut')+n(o.e,'out')+'</tr>';});
+    h+='<div class="sec"><h2>٥) شهرياً</h2>'+tbl(['الشهر',{t:'منصة إيجار',n:1},{t:'مباشر',n:1},{t:'للرئيسي (الكشف)',n:1},{t:'المسجّل في 3000',n:1},{t:'فرق التحويل',n:1},{t:'مصروفات العقار',n:1}],b5,
+      '<tr class="tot">'+td('المجموع')+n(C.plat)+n(C.dir)+n(C.toMain)+n(C.lxT)+n(C.toMain-C.lxT)+n(C.expT)+'</tr>')+'</div>';
+
+    /* ٦) مطابقة التحويلات */
+    var b6=[];
+    C.sOnly.forEach(function(r){b6.push('<tr>'+td('<span class="badge b-out">في الكشف فقط</span>')+td(fdate(r.date))+n(r.out)+td('<span class="mut">'+esc(String(r.desc||'').slice(0,60))+'</span>')+'</tr>');});
+    C.lOnly.forEach(function(x){b6.push('<tr>'+td(x.gap?'<span class="badge b-warn">في 3000 — فترة بلا كشف</span>':'<span class="badge b-tr">في 3000 فقط</span>')+td(fdate(x.date))+n(x.amount)+td(esc(x.desc||'')+' <span class="mut">('+esc(x._src)+(x.inv?(' · '+esc(x.inv)):'')+')</span>')+'</tr>');});
+    h+='<div class="sec"><h2>٦) مطابقة التحويلات مع الحساب الرئيسي 3000 <span class="hint">نفس المبلغ وخلال '+CFG.days+' أيام</span></h2>'+
+      '<div class="note" style="margin:0 0 8px">في الكشف: '+fmt(r2(C.sxT))+' ر.س · في 3000: '+fmt(r2(C.lxT))+' ر.س · متطابق: '+C.pairs.length+' تحويل بمبلغ '+fmt(r2(sum(C.pairs,function(p){return p.s.out;})))+' ر.س.</div>'+
+      (b6.length?tbl(['الحالة','التاريخ',{t:'المبلغ',n:1},'البيان'],b6):'<div class="note">كل التحويلات متطابقة ✓</div>')+'</div>';
+
+    /* ٧) مصروفات العقار */
+    var b7=C.exp.map(function(e,i){
+      var pTxt=e.prop?esc(e.prop):(e.propSug?esc(e.propSug)+' <span class="badge b-warn">مقترح</span>':'<span class="mut">'+NOPROP+'</span>');
+      var cTxt=esc(e.cat)+(e.cHow==='مقترح'?' <span class="badge b-warn">مقترح</span>':'');
+      return '<tr>'+td(fdate(e.date))+td(esc(e.desc||'')+(e.inv?' <span class="mut">#'+esc(e.inv)+'</span>':''))+td(pTxt)+td(cTxt)+n(e.val,'out')+td('<button class="btn ghost sm noprint" onclick="CLZ.editExp('+i+')">✏️</button>')+'</tr>';});
+    var byCat={};C.exp.forEach(function(e){byCat[e.cat]=(byCat[e.cat]||0)+e.val;});
+    var sugN=C.exp.filter(function(e){return !e.prop&&e.propSug;}).length+C.exp.filter(function(e){return e.cHow==='مقترح';}).length;
+    h+='<div class="sec"><h2>٧) مصروفات العقار <span class="hint">من الحساب الرئيسي 3000: قيود «مصروف عقار» والقيود المربوطة بعقار</span></h2>'+
+      '<div class="cards" style="margin-bottom:10px">'+CATS.filter(function(c){return byCat[c];}).map(function(c){return card({label:c,value:fmt(r2(byCat[c])),unit:'ر.س',tone:'out',acc:'var(--out)'});}).join('')+'</div>'+
+      (sugN?'<div class="bar noprint"><span class="mut" style="font-size:13px">'+sugN+' اقتراح غير معتمد (عقار أو تصنيف)</span><button class="btn sm" onclick="CLZ.acceptAll()">✓ اعتماد كل الاقتراحات</button></div>':'')+
+      (CFG.showLists?tbl(['التاريخ','البيان','العقار','التصنيف',{t:'المبلغ',n:1},''],b7,'<tr class="tot">'+td('المجموع')+td('')+td('')+td('')+n(C.expT)+td('')+'</tr>'):'')+
+      '<div class="note">هذه المصروفات تُدفع من الحساب الرئيسي، لذلك لا تظهر في كشف حساب العقار.</div></div>';
+
+    /* ٨) أين صُرفت التحويلات (اختياري) */
+    if(CFG.showSpend){var ks=Object.keys(C.spend).sort(function(a,b){return C.spend[b]-C.spend[a];});
+      h+='<div class="sec"><h2>٨) مصروفات الحساب الرئيسي حسب التصنيف <span class="hint">للاطلاع: كل ما صُرف من 3000 في الفترة، لا العقار وحده</span></h2>'+tbl(['التصنيف',{t:'المبلغ',n:1}],ks.map(function(k){return '<tr>'+td(esc(k))+n(C.spend[k],'out')+'</tr>';}),'<tr class="tot">'+td('المجموع')+n(sum(ks,function(k){return C.spend[k];}))+'</tr>')+'</div>';}
+
+    /* ٩) الفروقات */
+    h+='<div class="sec"><h2>'+(CFG.showSpend?'٩':'٨')+') الفروقات والملاحظات <span class="hint">المرجع في كل بند هو الكشف البنكي</span></h2>'+
+      (C.D.length?tbl(['البند',{t:'المبلغ',n:1},'السبب','المطلوب'],C.D.map(function(x){return '<tr>'+td('<b>'+esc(x.t)+'</b>')+(x.a==null?td('—','num'):n(x.a))+td(esc(x.w))+td('<span class="mut">'+esc(x.f||'')+'</span>')+'</tr>';})):'<div class="note">لا توجد فروقات ✓</div>')+
+      (C.ejarMiss.length&&CFG.showLists?'<details class="noprint" style="margin-top:8px"><summary class="lnk">دفعات منصة إيجار غير الظاهرة في الكشف</summary>'+tbl(['التاريخ','المستأجر','العقار',{t:'المبلغ',n:1},''],C.ejarMiss.map(function(x){return '<tr>'+td(fdate(x.date))+td(esc(x.tenant))+td(esc(x.prop))+n(x.amount)+td(x.gap?'<span class="badge b-warn">فترة بلا كشف</span>':'')+'</tr>';}))+'</details>':'')+'</div>';
+    h+='<div class="note">مصادر هذه الصفحة تُقرأ فقط، ولا يكتب هذا القسم في أي برنامج آخر ولا في السحابة. '+esc(((APP.status.closing||{}).label)||'')+'</div>';
+    host.innerHTML=h;
+  }
+
+  /* ===================== التعديل والإعدادات ===================== */
+  function rerender(){bump();APP.go('closing');}
+  var _ver=0;function bump(){_ver++;}
+  function editExp(i){var e=LAST&&LAST.exp[i];if(!e)return;
+    var po=LAST.propOpts.slice();if(e.propSug&&po.indexOf(e.propSug)<0)po.push(e.propSug);
+    openModal('مصروف عقار — '+fdate(e.date),'<div class="dr"><span class="k">البيان</span><span class="val">'+esc(e.desc||'')+'</span></div><div class="dr"><span class="k">المبلغ</span><span class="val">'+fmt(e.val)+' ر.س</span></div>'+
+      '<div class="dr"><span class="k">العقار</span><span class="val"><select id="clz-p" style="width:100%"><option value="">'+NOPROP+'</option>'+po.map(function(p){return '<option'+((e.prop||e.propSug)===p?' selected':'')+'>'+esc(p)+'</option>';}).join('')+'</select></span></div>'+
+      '<div class="dr"><span class="k">التصنيف</span><span class="val"><select id="clz-c" style="width:100%">'+CATS.map(function(c){return '<option'+(e.cat===c?' selected':'')+'>'+c+'</option>';}).join('')+'</select></span></div>'+
+      '<div style="display:flex;gap:8px;margin-top:12px"><button class="btn" onclick="CLZ.saveExp(\''+esc(e.id)+'\')">حفظ</button>'+(STO.expProp[e.id]||STO.expCat[e.id]?'<button class="btn ghost" onclick="CLZ.clearExp(\''+esc(e.id)+'\')">إلغاء الاختيار اليدوي</button>':'')+'</div>');}
+  function saveExp(id){var p=g('clz-p').value,c=g('clz-c').value;if(p)STO.expProp[id]=p;else delete STO.expProp[id];STO.expCat[id]=c;saveSTO();closeModal();toast('تم الحفظ على جهازك ✓');rerender();}
+  function clearExp(id){delete STO.expProp[id];delete STO.expCat[id];saveSTO();closeModal();rerender();}
+  function acceptAll(){if(!LAST)return;var n=0;LAST.exp.forEach(function(e){if(!e.prop&&e.propSug){STO.expProp[e.id]=e.propSug;n++;}if(e.cHow==='مقترح'){STO.expCat[e.id]=e.cat;n++;}});
+    if(!n)return;if(!confirm('اعتماد '+n+' اقتراح (عقار أو تصنيف)؟ يمكنك تعديل أي واحد بعدها.'))return;saveSTO();toast('تم اعتماد الاقتراحات ✓');rerender();}
+  function sw(k,t,s){return '<div class="sw"><div class="t"><b>'+t+'</b><span>'+s+'</span></div><label class="tog"><input type="checkbox"'+(CFG[k]?' checked':'')+' onchange="CLZ.setCfg(\''+k+'\',this.checked)"><i></i></label></div>';}
+  function settings(){openModal('إعدادات التقفيلة',
+    sw('autoProp','اقتراح العقار لكل مصروف','من كلمات البيان حسب «قواعد اقتراح العقار». الاقتراح لا يُحسب على العقار إلا بعد اعتماده.')+
+    sw('countSug','احتساب المقترح ضمن العقار مباشرة','إن أوقفته (الافتراضي) يبقى المقترح في عمود منفصل.')+
+    sw('autoCat','اقتراح التصنيف لكل مصروف','كهرباء ومياه = خدمات ومرافق، حارس = رواتب حراسة، صيانة = صيانة ومشتريات…')+
+    sw('useArchive','قراءة أرشيف العهدة لما قبل '+fdate(CFG.archFrom),'قراءة فقط. بدونه تبدأ قيود الحساب الرئيسي من برنامج العهد الحالي فقط.')+
+    sw('showExclLine','إظهار سطر «مستبعد بقاعدة الاستبعاد» في المطابقة','بدونه لا يتساوى المجموع مع إجمالي الكشف إن وُجدت حركات مستبعدة.')+
+    sw('showLists','إظهار القوائم التفصيلية','جدول المصروفات وقائمة دفعات منصة إيجار.')+
+    sw('showSpend','إظهار مصروفات الحساب الرئيسي حسب التصنيف','للاطلاع فقط؛ ليست كلها مصروفات عقار.')+
+    '<div class="sw"><div class="t"><b>مدة مطابقة التحويل (أيام)</b><span>الفرق المسموح بين تاريخ السحب في الكشف وتاريخ القيد في 3000.</span></div><input type="number" min="0" max="30" value="'+CFG.days+'" style="width:70px" onchange="CLZ.setCfg(\'days\',+this.value)"></div>'+
+    '<div style="margin-top:10px"><button class="btn ghost sm" onclick="CLZ.resetCfg()">إرجاع الإعدادات الافتراضية</button></div>');}
+  function setCfg(k,v){CFG[k]=v;saveCFG();if(k==='useArchive'&&v&&!ARCH){APP.mod('closing').load().then(function(d){APP.data.closing=d;rerender();settings();});return;}rerender();settings();}
+  function resetCfg(){var y=CFG.year,f=CFG.from,t=CFG.to;CFG=JSON.parse(JSON.stringify(CFG_DEF));CFG.year=y;CFG.from=f;CFG.to=t;saveCFG();closeModal();rerender();}
+  function rulesUI(){var rs=rules();var opts=(LAST&&LAST.propOpts)||[];
+    openModal('قواعد اقتراح العقار','<div class="note" style="margin:0 0 8px">إذا احتوى بيان المصروف على إحدى الكلمات يُقترح العقار، وإذا عُلّمت القاعدة «معتمدة» يُحسب المصروف على العقار مباشرة. افصل بين الكلمات بـ | . تُحفظ على جهازك فقط.</div>'+
+      '<div id="clz-rules">'+rs.map(function(x,i){return ruleRow(x,i,opts);}).join('')+'</div>'+
+      '<div style="display:flex;gap:8px;margin-top:10px"><button class="btn ghost sm" onclick="CLZ.addRule()">+ قاعدة</button><button class="btn sm" onclick="CLZ.saveRules()">حفظ</button></div>');}
+  function ruleRow(x,i,opts){return '<div class="dr" data-r><span class="val"><input type="text" value="'+esc(x.k||'')+'" placeholder="كلمة|كلمة" style="width:100%"></span><span class="val"><select style="width:100%"><option value="">— العقار —</option>'+opts.concat(x.p&&opts.indexOf(x.p)<0?[x.p]:[]).map(function(p){return '<option'+(x.p===p?' selected':'')+'>'+esc(p)+'</option>';}).join('')+'</select></span><label style="font-size:12px;white-space:nowrap"><input type="checkbox"'+(x.ok?' checked':'')+'> معتمدة</label><button class="btn ghost sm" onclick="this.parentNode.remove()">✕</button></div>';}
+  function addRule(){var box=g('clz-rules');box.insertAdjacentHTML('beforeend',ruleRow({k:'',p:''},0,(LAST&&LAST.propOpts)||[]));}
+  function saveRules(){var out=[];document.querySelectorAll('#clz-rules [data-r]').forEach(function(el){var k=el.querySelector('input[type=text]').value.trim(),p=el.querySelector('select').value,ok=el.querySelector('input[type=checkbox]').checked;if(k&&p)out.push({k:k,p:p,ok:ok});});STO.rules=out;saveSTO();closeModal();toast('حُفظت القواعد ✓');rerender();}
+
+  /* ===================== Excel ===================== */
+  function sheets(){var C=LAST||compute();if(!C||C.err)return [];var P=C.P,out=[];
+    var t='التقفيلة السنوية للعقار '+P.year+' — من '+fdate(P.from)+' إلى '+fdate(P.to);
+    var s=[[t],['المرجع: كشف حساب العقار البنكي (الإنماء 3003)'],[],['البند','المبلغ']];
+    s.push(['الرصيد الافتتاحي',C.open==null?'':C.open],['إجمالي الإيداعات في الكشوف',r2(C.depAll)],['إجمالي السحوبات في الكشوف',r2(C.outAll)]);
+    C.gaps.forEach(function(gp){s.push([gp.tail?('لا كشف من '+fdate(gp.from)+' إلى '+fdate(gp.to)):('صافي فترة بلا كشف '+fdate(gp.from)+' – '+fdate(gp.to)),gp.net==null?'':gp.net]);});
+    s.push(['آخر رصيد في الكشف ('+fdate(C.lastDate)+')',C.lastBal],[],['منصة إيجار',r2(C.plat)],['تحويلات مباشرة',r2(C.dir)]);
+    if(C.own)s.push(['من حساب المالك',r2(C.own)]);if(C.exIn&&CFG.showExclLine)s.push(['مستبعد بقاعدة الاستبعاد',r2(C.exIn)]);
+    s.push(['دخل الإيجار',r2(C.plat+C.dir)],['مصروفات العقار',r2(C.expT)],['صافي العقار',r2(C.plat+C.dir-C.expT)],['المحوَّل للحساب الرئيسي',r2(C.toMain)]);
+    C.other.forEach(function(r){s.push([(r.label||'سحب')+' — '+fdate(r.date),r.out]);});
+    out.push({name:'التقفيلة — الملخص',rows:s});
+    var p=[['العقار','الدخل المحسوم','دخل مقترح','المصروفات','مصروفات مقترحة','الصافي']];C.props.forEach(function(o){p.push([o.p,r2(o.inC),r2(o.inS),r2(o.ex),r2(o.exS),r2(o.inC+o.inS-o.ex-o.exS)]);});out.push({name:'التقفيلة — حسب العقار',rows:p});
+    var m=[['الشهر','منصة إيجار','مباشر','للرئيسي (الكشف)','المسجّل في 3000','فرق التحويل','مصروفات العقار','كشف ناقص']];C.months.forEach(function(o){m.push([monthName(o.k),r2(o.p),r2(o.d),r2(o.m),r2(o.lm),r2(o.m-o.lm),r2(o.e),o.gap?'نعم':'']);});out.push({name:'التقفيلة — شهرياً',rows:m});
+    var x=[['الحالة','التاريخ','المبلغ','البيان']];C.pairs.forEach(function(pp){x.push(['متطابق',pp.s.date,pp.s.out,pp.l.desc||'']);});C.sOnly.forEach(function(r){x.push(['في الكشف فقط',r.date,r.out,String(r.desc||'').slice(0,80)]);});C.lOnly.forEach(function(l){x.push([l.gap?'في 3000 — فترة بلا كشف':'في 3000 فقط',l.date,l.amount,l.desc||'']);});out.push({name:'التقفيلة — مطابقة التحويلات',rows:x});
+    var e=[['التاريخ','رقم','البيان','العقار','التصنيف','المبلغ','المصدر']];C.exp.forEach(function(r){e.push([r.date,r.inv||'',r.desc||'',r.prop||(r.propSug?r.propSug+' (مقترح)':NOPROP),r.cat+(r.cHow==='مقترح'?' (مقترح)':''),r.val,r._src]);});out.push({name:'التقفيلة — مصروفات العقار',rows:e});
+    var f=[['البند','المبلغ','السبب','المطلوب']];C.D.forEach(function(z){f.push([z.t,z.a==null?'':r2(z.a),z.w,z.f||'']);});out.push({name:'التقفيلة — الفروقات',rows:f});
+    return out;}
+  function exportX(){if(typeof XLSX==='undefined'){toast('مكتبة Excel لم تُحمَّل (تحقّق من الإنترنت)');return;}var P=defaults();
+    var wb=XLSX.utils.book_new();sheets().forEach(function(s){var ws=XLSX.utils.aoa_to_sheet(RPT_HEAD.concat(s.rows));ws['!views']=[{RTL:true}];XLSX.utils.book_append_sheet(wb,ws,s.name.slice(0,30));});
+    XLSX.writeFile(wb,'التقفيلة_السنوية_للعقار_'+P.year+'_'+today()+'.xlsx');}
+
+  APP.register({
+    id:'closing',title:'التقفيلة السنوية للعقار',icon:'📑',
+    source:'كشف 3003 المستورد + الحساب الرئيسي 3000 (العهد وأرشيفه) — قراءة فقط',
+    load:function(){
+      return Promise.all([IDB.get('closing_store'),IDB.get('closing_cfg'),IDB.get('closing_arch')]).then(function(r){
+        if(r[0])STO=Object.assign({expProp:{},expCat:{},rules:null},r[0]);
+        if(r[1]){CFG=Object.assign(JSON.parse(JSON.stringify(CFG_DEF)),r[1]);}
+        var cached=r[2]||null;
+        function fin(a,lbl){ARCH=a;return {arch:a,_v:Date.now(),_src:lbl};}
+        if(!CFG.useArchive)return fin(cached,'الأرشيف غير مقروء (مفتاح في الإعدادات)');
+        var db=fsdb();if(!db)return fin(cached,cached?('أرشيف العهدة: نسخة محلية '+fmtTime(cached.at)):'أرشيف العهدة غير متاح');
+        return db.collection('custody_archive_expenses_db').doc('state').get().then(function(s){
+          var p=JSON.parse(((s&&s.data&&s.data())||{}).payload||'{}');var rows=(((p.accounts||{})['3000']||{}).rows||[]).map(slim).filter(function(x){return x.date<CFG.archFrom;});
+          var a={at:Date.now(),rows:rows};IDB.set('closing_arch',a);return fin(a,'أرشيف العهدة من السحابة (قراءة فقط)');
+        }).catch(function(e){return fin(cached,'تعذّرت قراءة الأرشيف'+(cached?' — نسخة محلية':''));});
+      });
+    },
+    count:function(d){return ((d&&d.arch&&d.arch.rows)||[]).length;},
+    cards:function(d){if(d&&d.arch)ARCH=d.arch;var C=compute();if(C.err)return [];
+      return [{label:'التقفيلة '+C.P.year+' — صافي العقار',value:fmt(r2(C.plat+C.dir-C.expT)),unit:'ر.س',tone:'gold',note:'دخل '+fmt(r2(C.plat+C.dir))+' · مصروفات '+fmt(r2(C.expT)),go:"APP.go('closing')"},
+        {label:'التقفيلة — بنود للمراجعة',value:String(C.D.length),tone:C.D.length?'warn':'in',acc:'var(--warn)',note:C.gaps.length?('كشوف ناقصة: '+C.gaps.length+' فترة'):'الكشوف مكتملة',go:"APP.go('closing')"}];},
+    render:function(host,d){if(d&&d.arch)ARCH=d.arch;render(host);},
+    sheets:function(d){if(d&&d.arch)ARCH=d.arch;return sheets();}
+  });
+  return {setYear:function(y){CFG.year=y;CFG.from='';CFG.to='';saveCFG();rerender();},setP:function(k,v){CFG[k]=v;saveCFG();rerender();},
+    settings:settings,setCfg:setCfg,resetCfg:resetCfg,rulesUI:rulesUI,addRule:addRule,saveRules:saveRules,
+    editExp:editExp,saveExp:saveExp,clearExp:clearExp,acceptAll:acceptAll,exportX:exportX,_compute:compute,_cfg:function(){return CFG;},_sto:function(){return STO;},_setArch:function(a){ARCH=a;}};
+})();
+</script>
+
 <!-- ===================== أدوات مشتركة: عارض المرفقات والقراءة من السحابة ===================== -->
 <script>
 function fsdb(){try{if(!APP.offline&&typeof firebase!=='undefined'&&firebase.apps&&firebase.apps.length)return firebase.firestore();}catch(e){}return null;}
@@ -1548,7 +1930,7 @@ var PX=(function(){
   function log(msg){W.log.unshift({t:Date.now(),m:msg});if(W.log.length>400)W.log.length=400;}
   function mut(msg,fn,keep){UNDO.push(JSON.stringify(W));if(UNDO.length>60)UNDO.shift();try{fn();}catch(e){UNDO.pop();toast('تعذّر: '+(e.message||e));console.error(e);return false;}log(msg);persist();if(!keep)rerender();toast(msg+' ✓');return true;}
   function undo(){if(!UNDO.length){toast('لا يوجد ما يُتراجع عنه');return;}W=JSON.parse(UNDO.pop());norm();log('تراجع عن آخر تعديل');persist();rerender();toast('تم التراجع ✓');}
-  function rerender(){if(APP.cur==='hr'||APP.cur==='entry')APP.go(APP.cur);}
+  function rerender(){if(APP.cur==='hr'||APP.cur==='entry'||APP.cur==='cars')APP.go(APP.cur);}
   function fileObj(){return {app:'saad_unified_payroll_ws',version:1,savedAt:Date.now(),ws:W,media:MEDIA};}
   function saveFile(silent){var txt=JSON.stringify(fileObj());
     if(BK.dir){var h=BK.dir;return (h.queryPermission?h.queryPermission({mode:'readwrite'}):Promise.resolve('granted')).then(function(p){if(p!=='granted'){if(silent)return 'skip';return h.requestPermission({mode:'readwrite'});}return p;}).then(function(p){if(p!=='granted')return false;
@@ -2231,7 +2613,7 @@ var PX=(function(){
   ];
   function etOf(k){return ETYPES.filter(function(t){return t.k===k;})[0]||ETYPES[ETYPES.length-1];}
   function np(p){return String(p||'').replace(/\s+/g,'');}
-  function carList(){var c=APP.data&&APP.data.cars&&APP.data.cars.cars;return (c||[]).filter(function(x){return !isExcl(x);}).map(function(x){return {plate:x.plate||'',name:[x.brand,x.model].filter(Boolean).join(' ')};});}
+  function carList(){if(window.VX&&VX.carList){var v=VX.carList();if(v.length)return v;}var c=APP.data&&APP.data.cars&&APP.data.cars.cars;return (c||[]).filter(function(x){return !isExcl(x);}).map(function(x){return {plate:x.plate||'',name:[x.brand,x.model].filter(Boolean).join(' ')};});}
   function carLbl(plate){if(!plate)return '';var c=carList().filter(function(x){return np(x.plate)===np(plate);})[0];return c?(c.name?c.name+' ('+c.plate+')':c.plate):plate;}
   function ents(){W.entries=W.entries||[];return W.entries;}
   function entBy(id){return ents().filter(function(x){return x.id===id;})[0]||null;}
@@ -2340,7 +2722,7 @@ var PX=(function(){
     printEmp:printEmp,printEmps:printEmps,xlsEmps:xlsEmps,repOut:repOut,repGo:repGo,
     ceForm:ceForm,ceChg:ceChg,ceAmt:ceAmt,ceDescEdit:ceDescEdit,ceSave:ceSave,ceDel:ceDel,ceSet:ceSet,ceXls:ceXls,ceTouch:ceTouch,
     entRender:entRender,entCards:entCards,entSheets:entSheets,entCount:function(){return W?ents().length:0;},carEntriesHtml:carEntriesHtml,carVioEvents:carVioEvents,
-    _t:{ETYPES:ETYPES,entSync:entSync,ents:function(){return W?ents():[];},oldSheet:oldSheet,oldDoc:oldDoc,discLabel:discLabel,pay:function(e,s){return pay(e,s);},W:function(){return W;},monthRows:monthRows,openSer:openSer,sheetRows:sheetRows,repData:repData,UI:UI,mediaKeys:function(){return Object.keys(MEDIA);}}};
+    _t:{outDoc:outDoc,tbl:tbl,ETYPES:ETYPES,entSync:entSync,ents:function(){return W?ents():[];},oldSheet:oldSheet,oldDoc:oldDoc,discLabel:discLabel,pay:function(e,s){return pay(e,s);},W:function(){return W;},monthRows:monthRows,openSer:openSer,sheetRows:sheetRows,repData:repData,UI:UI,mediaKeys:function(){return Object.keys(MEDIA);}}};
 })();
 APP.register({id:'hr',title:'الرواتب وشؤون الموظفين',icon:'👥',source:'نسخة عمل على الجهاز + قراءة برنامج الرواتب',
   load:function(){return PX.ready.then(function(){return HR.load();});},
@@ -2467,26 +2849,66 @@ var PR=(function(){
 
 <!-- ===================== قسم السيارات ===================== -->
 <script>
-/* يقرأ من برنامج «سيارات الشيخ سعد» (سيارات_الشيخ_سعد.html):
-   السحابة cars_db/main (قراءة فقط)، وإن تعذّرت فمن نسخة المتصفح لنفس البرنامج.
-   صور الاستمارة ومرفقات المخالفات والفواتير تبقى في الذاكرة فقط ولا تُحفظ في هذا البرنامج. */
-var VH=(function(){
-  var D=null,UI={view:'cars',q:''},ROWS=[],MEM={};
+/* =====================================================================
+   قسم السيارات الجديد (VX) — نسخة عمل على الجهاز
+   - المصدر: برنامج «سيارات الشيخ سعد» (السحابة cars_db/main قراءة فقط، أو نسخة المتصفح).
+   - نسخة العمل في قاعدة بيانات المتصفح (cars_ws_v1) + ملف على الجهاز (تنزيل أو المجلد المربوط).
+   - لا يكتب في السحابة ولا في برنامج السيارات القديم.
+   - المصروفات تأتي من ثلاثة مصادر: أحداث برنامج السيارات، القيد الموحّد، وقيود العهدة المربوطة باللوحة.
+   - كل سلوك تلقائي له مفتاح في «الإعدادات» داخل القسم.
+   ===================================================================== */
+var VX=(function(){
+  var KEY='cars_ws_v1',KEYM='cars_ws_media_v1';
+  var CFG0={alertOn:true,alertDays:30,holderPrefill:true,insFromEntry:true,useEvents:true,useCustody:true,useEntries:true,dedupe:true,autoFile:true,showOff:false};
+  var CFGT=[
+    ['alertOn','تنبيه قبل انتهاء الاستمارة والفحص والتأمين','يظهر في الرئيسية وأعلى القسم وعلى كارت السيارة'],
+    ['alertDays','مدة التنبيه قبل الانتهاء (يوم)','الافتراضي ٣٠ يوماً (شهر)','num'],
+    ['holderPrefill','القيد الجديد من ملف السيارة يقترح صاحب العهدة سائقاً أو متسبّباً','للمخالفة والوقود فقط، ويمكنك تغييره في كل قيد. سيارة في عهدة الشيخ لا يُقترح عليها أحد'],
+    ['insFromEntry','قيد التأمين في القيد الموحّد يحدّث تاريخ انتهاء التأمين المعروض','إذا كان تاريخ نهاية التأمين في القيد أحدث من المسجّل على السيارة'],
+    ['useEvents','احتساب أحداث برنامج السيارات القديم في التكلفة','المخالفات غير المسددة لا تدخل التكلفة، تظهر كمخالفات مفتوحة'],
+    ['useEntries','احتساب القيد الموحّد في التكلفة',''],
+    ['useCustody','احتساب مصروفات العهدة المربوطة بالسيارة في التكلفة','من الحساب الرئيسي ٣٠٠٠ في برنامج العهد (قراءة فقط)'],
+    ['dedupe','عدم احتساب المكرّر المحتمل مرتين','نفس السيارة ونفس المبلغ خلال أيام قليلة بين مصدرين؛ يظهر مشطوباً ويمكنك إيقاف هذا'],
+    ['autoFile','حفظ نسخة العمل تلقائياً في مجلد الجهاز المربوط','يعمل إذا ربطت مجلداً من «النسخ والمصادر»'],
+    ['showOff','إظهار السيارات المستبعدة (مباعة أو خارج الخدمة)','']
+  ];
+  var W=null,MEDIA={},UNDO=[],SRC=null,MEM={},_fT=null,PEND=null;
+  var UI={view:'cards',q:'',flt:'all',year:new Date().getFullYear(),tab:'sum',car:null};
+  var READY=Promise.all([IDB.get(KEY),IDB.get(KEYM)]).then(function(r){W=r[0]||null;MEDIA=r[1]||{};if(W)norm();}).catch(function(){});
+
+  /* ---------- التاريخ الهجري ---------- */
   var HF=null;try{HF=new Intl.DateTimeFormat('en-u-ca-islamic-umalqura',{year:'numeric',month:'numeric',day:'numeric',timeZone:'UTC'});}catch(e){}
   function hParts(dt){var o={};HF.formatToParts(dt).forEach(function(p){o[p.type]=+p.value;});return o;}
-  /* تاريخ هجري (أم القرى) → ميلادي YYYY-MM-DD */
   function h2g(s){
     var m=String(s||'').match(/(\d{4})[-\/](\d{1,2})[-\/](\d{1,2})/);if(!m)return '';
     var y=+m[1],mo=+m[2],d=+m[3];if(y>1700)return m[1]+'-'+('0'+mo).slice(-2)+'-'+('0'+d).slice(-2);
     if(!HF)return '';
     var est=Date.UTC(622,6,16)+((y-1)*354.367+(mo-1)*29.53+(d-1))*864e5;
-    for(var k=-4;k<=4;k++){var t=new Date(est+k*864e5),p=hParts(t);if(p.year===y&&p.month===mo&&p.day===d)return t.toISOString().slice(0,10);}
-    for(var j=-25;j<=25;j++){var t2=new Date(est+j*864e5),q=hParts(t2);if(q.year===y&&q.month===mo&&q.day===d)return t2.toISOString().slice(0,10);}
+    for(var j=-25;j<=25;j++){var t=new Date(est+j*864e5),p=hParts(t);if(p.year===y&&p.month===mo&&p.day===d)return t.toISOString().slice(0,10);}
     return '';
   }
+  function g2h(s){var m=String(s||'').match(/^(\d{4})-(\d{2})-(\d{2})/);if(!m||!HF)return '';var p=hParts(new Date(Date.UTC(+m[1],+m[2]-1,+m[3])));return p.year+'-'+('0'+p.month).slice(-2)+'-'+('0'+p.day).slice(-2);}
   function isH(s){var m=String(s||'').match(/^(\d{4})/);return !!(m&&+m[1]<1700);}
-  function dShow(s){if(!s)return '—';var g2=h2g(s);return isH(s)?(esc(s)+' هـ'+(g2?' <span class="mut">('+fdate(g2)+')</span>':'')):fdate(s);}
-  function expCell(s){if(!s)return '<span class="mut">—</span>';var g2=h2g(s),n=g2?daysTo(g2):null;if(n==null)return dShow(s);var c=n<0?'b-out':n<=30?'b-warn':'b-in';return dShow(s)+' <span class="badge '+c+'">'+(n<0?'منتهية منذ '+(-n)+' يوم':'باقي '+n+' يوم')+'</span>';}
+  /* يقبل: 1448-07-04 أو 1448/7/4 (هجري) أو 2026-12-18 أو 18/12/2026 (ميلادي) */
+  function normDate(s){s=String(s||'').trim().replace(/[٠-٩]/g,function(c){return '٠١٢٣٤٥٦٧٨٩'.indexOf(c);});if(!s)return '';
+    var m=s.match(/^(\d{4})[-\/.](\d{1,2})[-\/.](\d{1,2})$/);if(m)return m[1]+'-'+('0'+m[2]).slice(-2)+'-'+('0'+m[3]).slice(-2);
+    m=s.match(/^(\d{1,2})[-\/.](\d{1,2})[-\/.](\d{4})$/);if(m)return m[3]+'-'+('0'+m[2]).slice(-2)+'-'+('0'+m[1]).slice(-2);return null;}
+  function gOf(s){return isH(s)?h2g(s):(String(s||'').match(/^\d{4}-\d{2}-\d{2}/)?String(s).slice(0,10):'');}
+  function dBoth(s){if(!s)return '—';var gg=gOf(s);if(isH(s))return esc(s.replace(/-/g,'/'))+' هـ'+(gg?' <span class="mut">('+fdate(gg)+')</span>':'');var hh=g2h(s);return fdate(s)+(hh?' <span class="mut">('+hh.replace(/-/g,'/')+' هـ)</span>':'');}
+
+  /* ---------- أدوات ---------- */
+  function cfg(k){return W&&W.cfg&&W.cfg[k]!==undefined?W.cfg[k]:CFG0[k];}
+  function n(v){v=+v;return isFinite(v)?v:0;}
+  function np(p){return String(p||'').replace(/\s+/g,'');}
+  function uid(){return Date.now().toString(36)+Math.floor(Math.random()*1e4).toString(36);}
+  function opt(v,l,sel){return '<option value="'+esc(v)+'"'+(String(v)===String(sel)?' selected':'')+'>'+esc(l)+'</option>';}
+  function fld(lbl,inner,cls){return '<div class="f '+(cls||'')+'"><label>'+esc(lbl)+'</label>'+inner+'</div>';}
+  function inp(id,v,type,extra){return '<input id="'+id+'" type="'+(type||'text')+'" value="'+esc(v==null?'':v)+'" '+(extra||'')+'>';}
+  function val(id){var x=g(id);return x?(x.type==='checkbox'?x.checked:String(x.value).trim()):'';}
+  function kpi(l,v,u,tone,note,go){return '<div class="kpi '+(tone||'')+(go?' click':'')+'"'+(go?' onclick="'+go+'"':'')+'><div class="l">'+esc(l)+(go?' ↗':'')+'</div><div class="v">'+v+(u?' <small>'+esc(u)+'</small>':'')+'</div>'+(note?'<div class="n">'+esc(note)+'</div>':'')+'</div>';}
+  function wideModal(title,html){openModal(title,html);var m=document.querySelector('#ov .mdl');if(m)m.classList.add('wide');}
+
+  /* ---------- قراءة المصدر (برنامج السيارات القديم) ---------- */
   function isCarArr(a){return Array.isArray(a)&&a.length&&a.filter(function(x){return x&&typeof x==='object'&&('plate' in x||'brand' in x);}).length>=Math.ceil(a.length/2);}
   function findCars(o,depth){
     if(depth>3||o==null)return null;
@@ -2497,129 +2919,341 @@ var VH=(function(){
     return null;
   }
   function isData(v){return typeof v==='string'&&/^data:/.test(v);}
-  /* يفصل المرفقات (data URLs) عن البيانات: تبقى في الذاكرة فقط */
+  /* المرفقات (صور) تبقى في الذاكرة؛ البيانات النصية فقط تدخل لقطة البرنامج */
   function lite(cars){
     MEM={};
     return cars.map(function(c,i){
-      var x={};for(var k in c){if(k==='events')continue;if(isData(c[k])){if(k!=='logo')MEM['c'+i+':'+k]=c[k];x['_has_'+k]=true;continue;}x[k]=c[k];}
-      x._i=i;
-      x.events=(Array.isArray(c.events)?c.events:[]).map(function(ev,j){var e={};for(var k2 in ev){if(isData(ev[k2])){MEM['e'+i+':'+j+':'+k2]=ev[k2];e._att=k2;continue;}e[k2]=ev[k2];}e._j=j;return e;});
+      var x={};for(var k in c){if(k==='events')continue;if(isData(c[k])){if(k!=='logo')MEM[(c.id||('i'+i))+':'+k]=c[k];continue;}x[k]=c[k];}
+      x.events=(Array.isArray(c.events)?c.events:[]).map(function(ev){var e={};for(var k2 in ev){if(isData(ev[k2]))continue;e[k2]=ev[k2];}return e;});
       return x;
     });
   }
   function scanLocal(){
-    try{for(var i=0;i<localStorage.length;i++){var k=localStorage.key(i);if(!k||/^SAAD_ATT_|saad_unified|SAAD_UNIFIED/.test(k))continue;var v=localStorage.getItem(k);if(!v||v.length<20||!/plate/.test(v))continue;var c=findCars(v,0);if(c)return {cars:c,key:k};}}catch(e){}
+    try{for(var i=0;i<localStorage.length;i++){var k=localStorage.key(i);if(!k||/^SAAD_ATT_|saad_unified|SAAD_UNIFIED/.test(k))continue;var v=localStorage.getItem(k);if(!v||v.length<20||!/plate/.test(v))continue;var c=findCars(v,0);if(c&&c.length)return {key:k,cars:c};}}catch(e){}
     return null;
   }
   function load(){
-    return new Promise(function(res,rej){
-      function local(why){var l=scanLocal();if(l){res({cars:lite(l.cars),_src:'نسخة المتصفح من برنامج السيارات ('+l.key+')'});return;}rej(new Error(why||'تعذّرت القراءة'));}
+    return READY.then(function(){return new Promise(function(res,rej){
+      function done(cars,src){SRC={cars:lite(cars),_src:src};res(SRC);}
+      function local(why){var l=scanLocal();if(l){done(l.cars,'نسخة المتصفح من برنامج السيارات');return;}
+        if(W){SRC={cars:[],_src:'نسخة العمل فقط ('+(why||'تعذّرت قراءة المصدر')+')'};res(SRC);return;}rej(new Error(why||'تعذّرت القراءة'));}
       var db=fsdb();if(!db){local('لا يوجد اتصال بالسحابة');return;}
-      db.collection('cars_db').doc('main').get().then(function(s){var d=s&&s.exists&&s.data();var c=d&&findCars(d,0);if(!c||!c.length){local('سجل السيارات فارغ في السحابة');return;}res({cars:lite(c),_src:'السحابة: cars_db/main'});})
+      db.collection('cars_db').doc('main').get().then(function(s){var d=s&&s.exists&&s.data();var c=d&&findCars(d,0);if(!c||!c.length){local('سجل السيارات فارغ في السحابة');return;}done(c,'برنامج السيارات (السحابة)');})
         .catch(function(e){local('تعذّرت قراءة السحابة: '+(e&&e.message||e));});
-    });
+    });});
   }
-  function cars(){return (D.cars||[]).filter(function(c){return !isExcl(c);});}
+
+  /* ---------- نسخة العمل ---------- */
+  var FIELDS=['plate','brand','model','year','color','vin','serial','reg','hid','weight','license_exp','inspection_exp','ins_co','ins_start','ins_exp','ins_status'];
+  function norm(){W.cfg=Object.assign({},CFG0,W.cfg||{});if(!Array.isArray(W.cars))W.cars=[];if(!Array.isArray(W.log))W.log=[];
+    W.cars.forEach(function(c){if(!c.id)c.id=uid();['events','holderLog','renewLog','docs'].forEach(function(k){if(!Array.isArray(c[k]))c[k]=[];});c.holder=c.holder||{k:''};c._edited=c._edited||{};if(c.active===undefined)c.active=true;});}
+  function fromSrcCar(s){var c={id:String(s.id||uid())};FIELDS.forEach(function(k){if(s[k]!=null&&s[k]!=='None')c[k]=s[k];});
+    c.events=(s.events||[]).map(function(e){var o=Object.assign({},e);if(!o.id)o.id=uid();return o;});c.holder={k:''};c.holderLog=[];c.renewLog=[];c.docs=[];c._edited={};c.active=true;return c;}
+  function carMedia(s,c){Object.keys(MEM).forEach(function(k){var p=k.split(':');if(p[0]!==String(s.id||''))return;if(c.docs.some(function(d){return d.srcKey===k;}))return;var id=uid();MEDIA['d:'+id]=MEM[k];
+    c.docs.push({id:id,name:p[1]==='form'?'صورة الاستمارة (من برنامج السيارات)':'مرفق ('+p[1]+')',at:Date.now(),srcKey:k});});}
+  function start(){var S=SRC||APP.data.cars;if(!S||!S.cars||!S.cars.length){toast('لم تُقرأ بيانات برنامج السيارات بعد');return;}
+    if(W&&!confirm('توجد نسخة عمل للسيارات. البدء من جديد يستبدلها بنسخة من برنامج السيارات الحالي (تقدر تتراجع). متابعة؟'))return;
+    if(W)UNDO.push(JSON.stringify(W));
+    W={v:1,createdAt:Date.now(),basedOn:{at:Date.now(),src:S._src||'',count:S.cars.length},cfg:Object.assign({},CFG0,W&&W.cfg||{}),cars:[],log:[]};
+    S.cars.forEach(function(s){var c=fromSrcCar(s);carMedia(s,c);W.cars.push(c);});
+    log('بدأت نسخة العمل من برنامج السيارات ('+W.cars.length+' سيارة)');persist();APP.go('cars');toast('جهزت نسخة العمل: '+W.cars.length+' سيارة ✓');}
+  /* تحديث من المصدر: يضيف الجديد ولا يلمس ما عدّلته بنفسك */
+  function pull(){var S=SRC||APP.data.cars;if(!W||!S||!S.cars){toast('لا توجد بيانات مصدر');return;}
+    var add=0,upd=0,ev=0;mut('تحديث من برنامج السيارات',function(){S.cars.forEach(function(s){
+      var c=W.cars.filter(function(x){return x.id===String(s.id)||np(x.plate)===np(s.plate);})[0];
+      if(!c){c=fromSrcCar(s);carMedia(s,c);W.cars.push(c);add++;return;}
+      FIELDS.forEach(function(k){if(c._edited[k])return;var v=s[k]==='None'?null:s[k];if(v!=null&&String(v)!==String(c[k]==null?'':c[k])){c[k]=v;upd++;}});
+      var ids={};c.events.forEach(function(e){ids[e.id]=1;});(s.events||[]).forEach(function(e){if(e.id&&!ids[e.id]){c.events.push(Object.assign({},e));ev++;}});carMedia(s,c);});},true);
+    APP.go('cars');toast('سيارات جديدة '+add+' · حقول محدّثة '+upd+' · أحداث جديدة '+ev);}
+  function log(msg){W.log.unshift({t:Date.now(),m:msg});if(W.log.length>300)W.log.length=300;}
+  function persist(){W.savedAt=Date.now();IDB.set(KEY,W);IDB.set(KEYM,MEDIA);
+    if(cfg('autoFile')&&typeof BK!=='undefined'&&BK.dir){clearTimeout(_fT);_fT=setTimeout(function(){saveFile(true);},1500);}}
+  function mut(msg,fn,keep){UNDO.push(JSON.stringify(W));if(UNDO.length>60)UNDO.shift();try{fn();}catch(e){UNDO.pop();toast('تعذّر: '+(e.message||e));console.error(e);return false;}
+    log(msg);persist();if(!keep)APP.go('cars');toast(msg+' ✓');return true;}
+  function undo(){if(!UNDO.length){toast('لا يوجد ما يُتراجع عنه');return;}W=JSON.parse(UNDO.pop());norm();log('تراجع عن آخر تعديل');persist();closeModal();APP.go('cars');toast('تم التراجع ✓');}
+  function fileObj(){return {app:'saad_unified_cars_ws',version:1,savedAt:Date.now(),ws:W,media:MEDIA};}
+  function saveFile(silent){if(!W){if(!silent)toast('لا توجد نسخة عمل بعد');return Promise.resolve(false);}var txt=JSON.stringify(fileObj());
+    if(typeof BK!=='undefined'&&BK.dir){var h=BK.dir;return (h.queryPermission?h.queryPermission({mode:'readwrite'}):Promise.resolve('granted')).then(function(p){if(p!=='granted'){if(silent)return 'skip';return h.requestPermission({mode:'readwrite'});}return p;}).then(function(p){if(p!=='granted')return false;
+        return h.getFileHandle('السيارات_نسخة_العمل.json',{create:true}).then(function(fh){return fh.createWritable();}).then(function(ws){return ws.write(txt).then(function(){return ws.close();});}).then(function(){if(!silent)toast('حُفظت نسخة السيارات في المجلد ✓');return true;});}).catch(function(e){if(!silent)toast('تعذّر الحفظ: '+(e&&e.message||e));return false;});}
+    if(silent)return Promise.resolve(false);
+    var b=new Blob([txt],{type:'application/json'}),a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='السيارات_نسخة_العمل_'+nowStamp()+'.json';document.body.appendChild(a);a.click();setTimeout(function(){URL.revokeObjectURL(a.href);a.remove();},1500);toast('تم تنزيل ملف نسخة السيارات ✓');return Promise.resolve(true);}
+  function openFile(el){var f=el.files&&el.files[0];if(!f)return;var r=new FileReader();r.onload=function(){try{var o=JSON.parse(r.result);if(o.app!=='saad_unified_cars_ws'||!o.ws)throw new Error('الملف ليس نسخة عمل للسيارات');
+      if(W)UNDO.push(JSON.stringify(W));W=o.ws;MEDIA=o.media||{};norm();log('فُتحت نسخة العمل من ملف: '+f.name);persist();APP.go('cars');toast('تم فتح نسخة السيارات ✓');}catch(e){toast(e.message||'ملف غير صالح');}el.value='';};r.readAsText(f);}
+  function cfgSet(k,v){var t=CFGT.filter(function(c){return c[0]===k;})[0];if(t&&t[3]==='num'){v=Math.max(1,Math.min(365,parseInt(v,10)||CFG0[k]));}
+    mut('إعدادات السيارات: '+(t?t[1]:k)+(typeof v==='boolean'?(v?' ← تشغيل':' ← إيقاف'):' ← '+v),function(){W.cfg[k]=v;});}
+
+  /* ---------- الموظفون (من قسم الرواتب) ---------- */
+  function empList(){var out=[];try{var PW=window.PX&&PX._t&&PX._t.W&&PX._t.W();if(PW&&PW.emps)out=PW.emps.filter(function(e){return !isExcl(e)&&e.st!=='left';});
+      else{var hd=APP.data.hr;if(hd&&hd.emps)out=hd.emps.filter(function(e){return !isExcl(e);});}}catch(e){}
+    return out.map(function(e){return {id:e.id,name:e.name};});}
+  function empName(id){var e=empList().filter(function(x){return String(x.id)===String(id);})[0];if(e)return e.name;try{var PW=PX._t.W();var z=(PW.emps||[]).filter(function(x){return String(x.id)===String(id);})[0];if(z)return z.name;}catch(er){}return id?('#'+id):'';}
+  function holderTxt(h){h=h||{};return h.k==='emp'?empName(h.eid):h.k==='sheikh'?'الشيخ سعد':h.k==='other'?(h.name||'—'):'';}
+
+  /* ---------- الحسابات ---------- */
+  function cars(all){var cs=W?W.cars:((SRC&&SRC.cars)||[]).map(function(s){var c=fromSrcCar(s);c._ro=true;return c;});
+    return cs.filter(function(c){return !isExcl(c)&&(all||cfg('showOff')||c.active!==false);});}
+  function carById(id){return cars(true).filter(function(c){return c.id===id;})[0]||null;}
   function title(c){return [c.brand,c.model,c.year].filter(Boolean).join(' ')||'سيارة';}
-  function kindOf(ev){var t=String(ev.type||'');return /مخالف|violation|fine/i.test(t)?'vio':/تأمين|insur/i.test(t)?'ins':/صيان|maint|إصلاح|غيار/i.test(t)?'mnt':/فحص|inspect/i.test(t)?'insp':'oth';}
-  function unpaid(ev){return kindOf(ev)==='vio'&&!(ev.paid===true||ev.paid==='true'||ev.paid==='yes'||ev.paid==='مسدد'||ev.paid==='مسددة'||ev.paid===1);}
-  function vio(c){var v=(c.events||[]).filter(function(e){return kindOf(e)==='vio';}),u=v.filter(unpaid);return {n:v.length,un:u.length,unAmt:u.reduce(function(s,e){return s+(+e.amount||0);},0),amt:v.reduce(function(s,e){return s+(+e.amount||0);},0)};}
-  var EXPS=[['license_exp','الاستمارة'],['inspection_exp','الفحص'],['ins_exp','التأمين']];
-  function expiring(){var out=[];cars().forEach(function(c){EXPS.forEach(function(x){var v=c[x[0]];if(!v)return;var g2=h2g(v),n=g2?daysTo(g2):null;if(n!=null&&n<=60)out.push({c:c,what:x[1],v:v,n:n});});});return out.sort(function(a,b){return a.n-b.n;});}
-  function custodyOf(plate){
-    var out=[];try{var cd=APP.data.custody;if(!cd||!plate)return out;var np=String(plate).replace(/\s+/g,'');
-      CU._withBalance(cd,'3000').forEach(function(r){var l=r.link;if(r._ref||!l||l.type!=='veh')return;if(String(l.plate||'').replace(/\s+/g,'')===np)out.push(r);});}catch(e){}
-    return out;
-  }
-  function render(host,d,opt){
-    D=d;if(opt&&opt.view)UI.view=opt.view;
-    var views=[['cars','السيارات'],['exp','تجديدات قريبة (٦٠ يوماً)'],['vio','المخالفات'],['ev','كل الأحداث']];
-    var h='<div class="bar"><label>العرض</label><select onchange="VH.setView(this.value)">'+views.map(function(v){return '<option value="'+v[0]+'"'+(UI.view===v[0]?' selected':'')+'>'+v[1]+'</option>';}).join('')+'</select>'+
-      '<input type="text" id="vh-q" placeholder="بحث بالماركة أو اللوحة…" value="'+esc(UI.q)+'" oninput="VH.search(this.value)">'+
-      '<button class="btn ghost sm" onclick="VH.exportView()">⬇ Excel</button><button class="btn ghost sm" onclick="window.print()">🖨 طباعة</button></div>';
-    h+='<div class="cards" style="margin-bottom:14px">'+cards(D).map(card).join('')+'</div>';
-    var q=UI.q.toLowerCase(),match=function(c){return !q||[c.brand,c.model,c.plate,c.color,c.year].join(' ').toLowerCase().indexOf(q)>=0;};
+  function ents(){try{var PW=PX._t.W();if(!PW||(PW.cfg&&PW.cfg.entCar===false))return [];return (PW.entries||[]).filter(function(x){return x.toCar!==false&&x.f&&x.f.car;});}catch(e){return [];}}
+  function entSig(){try{var PW=PX._t.W();var xs=(PW&&PW.entries)||[];return xs.length+':'+xs.reduce(function(m,x){return Math.max(m,x.upd||0,x.created||0);},0);}catch(e){return '';}}
+  function carEnts(c){var p=np(c.plate);return ents().filter(function(x){return np(x.f.car)===p;});}
+  function custRows(c){var out=[];try{var cd=APP.data.custody;if(!cd||!c.plate)return out;var p=np(c.plate);
+      CU._withBalance(cd,'3000').forEach(function(r){var l=r.link;if(r._ref||!l||l.type!=='veh')return;if(np(l.plate)===p)out.push(r);});}catch(e){}return out;}
+  /* حالة كل بند تجديد */
+  function insEff(c){var v=c.ins_exp,from='';if(cfg('insFromEntry')){carEnts(c).forEach(function(x){if(x.type==='ins'&&x.f.to&&(!gOf(v)||x.f.to>gOf(v))){v=x.f.to;from='ent';}});}return {v:v,from:from};}
+  function checks(c){var ie=insEff(c);return [{k:'license_exp',l:'الاستمارة',v:c.license_exp},{k:'inspection_exp',l:'الفحص',v:c.inspection_exp},{k:'ins_exp',l:'التأمين',v:ie.v,from:ie.from}].map(function(x){
+    var gg=gOf(x.v),d=gg?daysTo(gg):null;x.g=gg;x.days=d;x.st=d==null?'none':d<0?'bad':(cfg('alertOn')&&d<=n(cfg('alertDays')))?'warn':'ok';
+    x.txt=d==null?'غير مسجّل':d<0?('منتهية منذ '+(-d)+' يوم'):d===0?'تنتهي اليوم':x.st==='warn'?('تنتهي بعد '+d+' يوم'):'سارية';return x;});}
+  function worst(c){var s=checks(c).filter(function(x){return x.k!=='inspection_exp'||x.v;}).map(function(x){return x.st;});return s.indexOf('bad')>=0||s.indexOf('none')>=0?'bad':s.indexOf('warn')>=0?'warn':'ok';}
+  var CATS=[['vio','مخالفات','🚦'],['mnt','صيانة','🔧'],['fuel','وقود','⛽'],['ins','تأمين','🛡'],['fees','رسوم وتجديد','🪪'],['oth','أخرى','📝']];
+  function catL(k){var c=CATS.filter(function(x){return x[0]===k;})[0];return c?c[2]+' '+c[1]:k;}
+  function evCat(t){t=String(t||'');return /violation|مخالف/.test(t)?'vio':/maintenance|oil|accident|صيان|زيت|حادث/.test(t)?'mnt':/insurance|تأمين/.test(t)?'ins':/inspection|form|فحص|استمارة/.test(t)?'fees':/fuel|وقود/.test(t)?'fuel':'oth';}
+  var EVL={violation:'مخالفة',insurance:'تأمين',inspection:'فحص دوري',form:'استمارة',maintenance:'صيانة',oil:'تغيير زيت',accident:'حادث',other:'أخرى'};
+  function cuCat(r){var s=(r.cat||'')+' '+(r.desc||'');return /مخالف/.test(s)?'vio':/وقود|بنزين|ديزل|محروقات/.test(s)?'fuel':/تأمين/.test(s)?'ins':/صيان|زيت|كفر|بطاري|غيار|إصلاح|اصلاح|ورش|غسيل|سطح/.test(s)?'mnt':/رسوم|استمارة|فحص|مرور|أبشر|ابشر|لوح|رخص/.test(s)?'fees':'oth';}
+  function paidEv(e){return e.paid===true||e.paid==='true'||e.paid===1||e.paid==='مسددة'||e.paid==='مسدد';}
+  /* مخالفة مفتوحة قُيّدت لاحقاً في القيد الموحّد (نفس الرقم، أو نفس المبلغ والتاريخ) */
+  function evSettled(c,e){return carEnts(c).filter(function(x){return x.type==='vio'&&((e.ref&&x.f.vno&&String(e.ref)===String(x.f.vno))||(Math.abs(n(x.amount)-n(e.amount))<0.5&&(x.f.vdate||x.date)===e.date));})[0]||null;}
+  /* كل حركات السيارة من المصادر الثلاثة */
+  function items(c){var out=[];
+    c.events.forEach(function(e){var k=evCat(e.type),open=k==='vio'&&!paidEv(e),st=open?evSettled(c,e):null;
+      out.push({src:'ev',id:e.id,date:gOf(e.date)||e.date||'',cat:k,label:(EVL[e.type]||e.type||'حدث')+(e.notes?' — '+e.notes:''),amount:n(e.amount),who:e.emp?empName(e.emp):(e.party||''),ref:e.ref||'',meter:e.meter||'',open:open&&!st,settledBy:st,e:e,count:cfg('useEvents')&&!(k==='vio'&&!paidEv(e))});});
+    carEnts(c).forEach(function(x){var eid=x.f&&x.f.emp;out.push({src:'ent',id:x.id,date:x.date,cat:{vio:'vio',fees:'fees',ins:'ins',mnt:'mnt',fuel:'fuel'}[x.type]||'oth',label:x.desc,amount:n(x.amount),who:eid?empName(eid):'',payer:(x.f&&x.f.payer)||'العهدة',charged:!!(x.charge&&x.charge.on),meter:x.f.km||'',x:x,count:cfg('useEntries')});});
+    custRows(c).forEach(function(r){out.push({src:'cu',id:r.id,date:r.date,cat:cuCat(r),label:r.desc||r.cat||'',amount:n(r.amount),who:'',r:r,count:cfg('useCustody')});});
+    if(cfg('dedupe')){var near=function(a,b,d){var x=new Date(a),y=new Date(b);return Math.abs(x-y)<=d*864e5;};
+      out.forEach(function(a){if(a.src!=='cu'||!a.count)return;out.forEach(function(b){if(b.dup||b===a||a.dup)return;if(b.count&&(b.src==='ev'||b.src==='ent')){if(Math.abs(a.amount-b.amount)<0.5&&a.amount>0&&near(a.date,b.date,b.src==='ev'?7:3)){if(b.src==='ent'){a.dup=b;}else{b.dup=a;}}}});});}
+    out.forEach(function(x){if(x.dup)x.count=false;});
+    return out.sort(function(a,b){return String(b.date).localeCompare(String(a.date));});}
+  function yr(x,y){return String(x.date).slice(0,4)===String(y);}
+  function costOf(c,y){var its=items(c),t=0,by={};CATS.forEach(function(k){by[k[0]]=0;});its.forEach(function(x){if(!x.count||(y&&!yr(x,y)))return;t+=x.amount;by[x.cat]+=x.amount;});return {t:t,by:by,its:its};}
+  function openFines(c){return items(c).filter(function(x){return x.open;});}
+  function searchTxt(c){var s=[c.plate,np(c.plate),c.brand,c.model,c.color,c.year,holderTxt(c.holder)];(c.holderLog||[]).forEach(function(h){s.push(holderTxt(h));});carEnts(c).forEach(function(x){if(x.f.emp)s.push(empName(x.f.emp));});c.events.forEach(function(e){if(e.emp)s.push(empName(e.emp));if(e.party)s.push(e.party);});return s.join(' ').toLowerCase();}
+  function alerts(){var out=[];if(!cfg('alertOn'))return out;cars().forEach(function(c){checks(c).forEach(function(x){if(x.st==='warn'||(x.st==='bad'&&x.v))out.push({c:c,x:x});});});return out.sort(function(a,b){return a.x.days-b.x.days;});}
+
+  /* ---------- الواجهة: الصفحة ---------- */
+  function stChip(x){var ic=x.st==='ok'?'✓':x.st==='warn'?'⏳':x.st==='bad'?'✕':'—';return '<span class="vxs '+x.st+'" title="'+esc(x.l+': '+(x.v||'')+(x.from?' (من قيد التأمين)':''))+'">'+ic+' '+esc(x.l)+(x.st==='warn'?' '+x.days+'ي':'')+'</span>';}
+  function carCard(c){var ch=checks(c),w=worst(c),of=openFines(c),ofA=of.reduce(function(s,x){return s+x.amount;},0),co=costOf(c,UI.year),ht=holderTxt(c.holder);
+    return '<div class="vxc st-'+w+(c.active===false?' off':'')+'" onclick="VX.open(\''+c.id+'\')"><div class="top"><div class="nm">'+esc(title(c))+(c.color?' <span class="mut" style="font-size:12px;font-weight:500">· '+esc(c.color)+'</span>':'')+'</div><div class="pl">'+esc(c.plate||'بدون لوحة')+'</div></div>'+
+      '<div class="who"><span>في عهدة: </span>'+(ht?'<b>'+esc(ht)+'</b>':'<span>غير محدد</span>')+'</div>'+
+      '<div class="sts">'+ch.map(stChip).join('')+'</div>'+
+      '<div class="ft"><span>تكلفة '+UI.year+': <b>'+fmt(co.t)+'</b> ر.س</span>'+(of.length?'<span class="fine">🚦 '+of.length+' مخالفة مفتوحة · '+fmt(ofA)+'</span>':'<span>لا مخالفات مفتوحة</span>')+'</div></div>';}
+  function head(){var cs=cars(),al=alerts(),ex=0,of=0,ofA=0,tot=0;cs.forEach(function(c){if(worst(c)==='bad')ex++;var o=openFines(c);of+=o.length;ofA+=o.reduce(function(s,x){return s+x.amount;},0);tot+=costOf(c,UI.year).t;});
+    return '<div class="kpis">'+kpi('السيارات',String(cs.length),'سيارة','gold',W?'نسخة العمل':'قراءة فقط','VX.flt(\'all\')')+
+      kpi('تنتهي خلال '+cfg('alertDays')+' يوماً',String(al.filter(function(a){return a.x.st==='warn';}).length),'بند',al.length?'warn':'in',cfg('alertOn')?'':'التنبيه موقوف','VX.flt(\'warn\')')+
+      kpi('منتهية أو غير مسجّلة',String(ex),'سيارة',ex?'out':'in','الاستمارة أو التأمين','VX.flt(\'bad\')')+
+      kpi('مخالفات مفتوحة',fmt(ofA),'ر.س',of?'out':'in',of+' مخالفة','VX.flt(\'fine\')')+
+      kpi('تكلفة السيارات '+UI.year,fmt(tot),'ر.س','blue','كل المصادر بعد استبعاد المكرّر','VX.view(\'cost\')')+'</div>';}
+  function bar(){var ys=[];for(var y=new Date().getFullYear();y>=2024;y--)ys.push(y);
+    return '<div class="bar"><input type="text" id="vx-q" placeholder="ابحث برقم اللوحة أو اسم السائق أو الماركة…" value="'+esc(UI.q)+'" oninput="VX.search(this.value)" style="flex:1;min-width:220px">'+
+      '<label>السنة</label><select onchange="VX.year(this.value)">'+ys.map(function(y){return opt(y,y,UI.year);}).join('')+'</select>'+
+      (W?'<button class="btn sm" onclick="VX.carForm()">＋ سيارة</button><button class="btn ghost sm" onclick="VX.undo()">↶ تراجع</button>':'')+
+      '<button class="btn ghost sm" onclick="VX.xls()">⬇ Excel</button><button class="btn ghost sm" onclick="VX.printList()">🖨 طباعة</button></div>';}
+  function nav(){var vs=[['cards','🚗 السيارات'],['renew','⏳ التجديدات'],['fines','🚦 المخالفات المفتوحة'],['cost','💰 التكلفة السنوية'],['set','⚙ الإعدادات والنسخ']];
+    return '<div class="pxnav">'+vs.map(function(v){var cnt=v[0]==='renew'?alerts().length:v[0]==='fines'?cars().reduce(function(s,c){return s+openFines(c).length;},0):0;return '<button class="'+(UI.view===v[0]?'on':'')+'" onclick="VX.view(\''+v[0]+'\')">'+v[1]+(cnt?'<span class="cnt">'+cnt+'</span>':'')+'</button>';}).join('')+'</div>';}
+  function match(c){var q=UI.q.toLowerCase().trim();if(q){var t=searchTxt(c),qq=q.replace(/\s+/g,'');if(t.indexOf(q)<0&&t.replace(/\s+/g,'').indexOf(qq)<0)return false;}
+    var f=UI.flt;if(f==='warn')return worst(c)==='warn';if(f==='bad')return worst(c)==='bad';if(f==='fine')return openFines(c).length>0;if(f==='sheikh')return c.holder&&c.holder.k==='sheikh';if(f==='nohold')return !holderTxt(c.holder);return true;}
+  function render(host,d){if(d&&d.cars)SRC=d;var h='';
+    if(!W)h+='<div class="notice">هذه بيانات برنامج السيارات للقراءة فقط. لتسجيل صاحب العهدة والتجديدات والمستندات ابدأ نسخة العمل على جهازك (لا تكتب في السحابة ولا في برنامج السيارات).<div class="acts" style="margin-top:8px"><button class="btn" onclick="VX.start()">ابدأ نسخة العمل من برنامج السيارات</button><button class="btn ghost sm" onclick="g(\'vx-file\').click()">فتح نسخة من ملف</button></div></div>';
+    h+='<input type="file" id="vx-file" accept=".json" style="display:none" onchange="VX.openFile(this)">';
+    h+=head()+nav();
+    var al=alerts();if(al.length&&UI.view==='cards'&&!UI.q&&UI.flt==='all')h+='<div class="alerts" style="margin-bottom:12px">'+al.slice(0,5).map(function(a){return '<div class="alert '+(a.x.st==='bad'?'r':'w')+'" style="cursor:pointer" onclick="VX.open(\''+a.c.id+'\',\'renew\')"><span class="ic">'+(a.x.st==='bad'?'⛔':'⏳')+'</span><span class="tx"><b>'+esc(a.x.l)+'</b> — '+esc(title(a.c))+' · '+esc(a.c.plate||'')+'</span><span class="badge '+(a.x.st==='bad'?'b-out':'b-warn')+'">'+esc(a.x.txt)+'</span></div>';}).join('')+(al.length>5?'<div class="note" style="cursor:pointer" onclick="VX.view(\'renew\')">و'+(al.length-5)+' بنود أخرى ↗</div>':'')+'</div>';
+    if(UI.view==='set'){h+=setHtml();host.innerHTML=h;return;}
+    h+=bar();
     var cs=cars().filter(match);
-    if(UI.view==='cars'){
-      ROWS=cs;
-      if(!cs.length)h+='<div class="empty">لا توجد سيارات مطابقة</div>';
-      else{h+='<div class="tblw"><table><thead><tr><th>السيارة</th><th>اللوحة</th><th>اللون</th><th>انتهاء الاستمارة</th><th>انتهاء الفحص</th><th>انتهاء التأمين</th><th class="num">مخالفات غير مسددة</th><th>مرفقات</th></tr></thead><tbody>';
-        cs.forEach(function(c,i){var v=vio(c);h+='<tr class="click" onclick="VH.open('+i+')"><td>'+esc(title(c))+'</td><td>'+esc(c.plate||'')+'</td><td>'+esc(c.color||'')+'</td><td>'+expCell(c.license_exp)+'</td><td>'+expCell(c.inspection_exp)+'</td><td>'+expCell(c.ins_exp)+'</td><td class="num'+(v.un?' out':'')+'">'+(v.un?v.un+' · '+fmt(v.unAmt)+' ر.س':'—')+'</td><td>'+(attCount(c)?'<button class="btn ghost sm" onclick="event.stopPropagation();VH.open('+i+')">📎 '+attCount(c)+'</button>':'')+'</td></tr>';});
-        h+='</tbody></table></div>';}
-    }else if(UI.view==='exp'){
-      var xs=expiring().filter(function(x){return match(x.c);});
-      if(!xs.length)h+='<div class="empty">لا توجد تجديدات خلال ٦٠ يوماً</div>';
-      else{h+='<div class="tblw"><table><thead><tr><th>السيارة</th><th>اللوحة</th><th>البند</th><th>تاريخ الانتهاء</th></tr></thead><tbody>';
-        xs.forEach(function(x){h+='<tr><td>'+esc(title(x.c))+'</td><td>'+esc(x.c.plate||'')+'</td><td>'+x.what+'</td><td>'+expCell(x.v)+'</td></tr>';});h+='</tbody></table></div>';}
-    }else{
-      ROWS=[];cs.forEach(function(c){(c.events||[]).forEach(function(e){if(UI.view==='vio'&&kindOf(e)!=='vio')return;ROWS.push({c:c,e:e});});});
-      if(window.PX&&PX.carVioEvents)cs.forEach(function(c){PX.carVioEvents(c.plate).forEach(function(e){e.notes=(e.notes||'')+' · من القيد الموحّد';ROWS.push({c:c,e:e});});});
-      ROWS.sort(function(a,b){return String(h2g(b.e.date)||b.e.date||'').localeCompare(String(h2g(a.e.date)||a.e.date||''));});
-      if(!ROWS.length)h+='<div class="empty">'+(UI.view==='vio'?'لا توجد مخالفات مسجّلة':'لا توجد أحداث مسجّلة')+'</div>';
-      else{h+='<div class="tblw"><table><thead><tr><th>التاريخ</th><th>السيارة</th><th>النوع</th><th>البيان</th><th class="num">المبلغ</th>'+(UI.view==='vio'?'<th>السداد</th>':'')+'<th>مرفق</th></tr></thead><tbody>';
-        ROWS.forEach(function(x,i){var e=x.e;h+='<tr><td>'+dShow(e.date)+'</td><td>'+esc(title(x.c))+' · '+esc(x.c.plate||'')+'</td><td>'+esc(e.type||'')+'</td><td>'+esc([e.party,e.ref,e.notes].filter(Boolean).join(' · '))+'</td><td class="num">'+(e.amount?fmt(e.amount):'—')+'</td>'+(UI.view==='vio'?'<td>'+(unpaid(e)?'<span class="badge b-out">غير مسددة</span>':'<span class="badge b-in">مسددة</span>')+'</td>':'')+'<td>'+(e._att?'<button class="btn ghost sm" onclick="VH.evAtt('+x.c._i+','+e._j+')">📎</button>':'')+'</td></tr>';});
-        h+='</tbody></table></div>';}
+    if(UI.view==='cards'){
+      var fs=[['all','الكل'],['bad','منتهية'],['warn','تقترب'],['fine','عليها مخالفات'],['sheikh','في عهدة الشيخ'],['nohold','بدون صاحب عهدة']];
+      h+='<div class="vxchips">'+fs.map(function(f){return '<button class="'+(UI.flt===f[0]?'on':'')+'" onclick="VX.flt(\''+f[0]+'\')">'+f[1]+'</button>';}).join('')+'</div>';
+      var rank={bad:0,warn:1,ok:2};cs.sort(function(a,b){return (rank[worst(a)]-rank[worst(b)])||String(a.brand).localeCompare(String(b.brand));});
+      h+=cs.length?'<div class="vxgrid">'+cs.map(carCard).join('')+'</div>':'<div class="empty">لا توجد سيارات مطابقة</div>';
+    }else if(UI.view==='renew'){
+      var rs=[];cs.forEach(function(c){checks(c).forEach(function(x){if(x.k==='inspection_exp'&&!x.v)return;rs.push({c:c,x:x});});});
+      rs.sort(function(a,b){return (a.x.days==null?-1e9:a.x.days)-(b.x.days==null?-1e9:b.x.days);});
+      h+='<div class="tblw"><table><thead><tr><th>السيارة</th><th>اللوحة</th><th>البند</th><th>تاريخ الانتهاء</th><th>الحالة</th><th></th></tr></thead><tbody>'+rs.map(function(r){return '<tr><td>'+esc(title(r.c))+'</td><td>'+esc(r.c.plate||'')+'</td><td>'+esc(r.x.l)+'</td><td>'+dBoth(r.x.v)+(r.x.from?' <span class="vxsrc">من قيد التأمين</span>':'')+'</td><td>'+stChip(r.x)+' <span class="mut" style="font-size:12px">'+esc(r.x.txt)+'</span></td><td>'+(W?'<button class="btn ghost sm" onclick="VX.renewForm(\''+r.c.id+'\',\''+r.x.k+'\')">تجديد</button>':'')+'</td></tr>';}).join('')+'</tbody></table></div>';
+    }else if(UI.view==='fines'){
+      var fl=[];cs.forEach(function(c){openFines(c).forEach(function(x){fl.push({c:c,x:x});});});var ft=fl.reduce(function(s,a){return s+a.x.amount;},0);
+      h+=fl.length?'<div class="tblw"><table><thead><tr><th>التاريخ</th><th>السيارة</th><th>البيان</th><th>المرجع</th><th>المتسبّب</th><th class="num">المبلغ</th><th></th></tr></thead><tbody>'+fl.map(function(a){return '<tr><td>'+fdate(a.x.date)+'</td><td>'+esc(title(a.c))+' · '+esc(a.c.plate||'')+'</td><td>'+esc(a.x.label)+'</td><td>'+esc(a.x.ref)+'</td><td>'+esc(a.x.who||holderTxt(a.c.holder)||'—')+'</td><td class="num">'+fmt(a.x.amount)+'</td><td>'+(W?'<button class="btn ghost sm" onclick="VX.payFine(\''+a.c.id+'\',\''+a.x.id+'\')">سداد بقيد</button>':'')+'</td></tr>';}).join('')+'<tr class="tot"><td colspan="5">الإجمالي</td><td class="num">'+fmt(ft)+'</td><td></td></tr></tbody></table></div>':'<div class="empty">لا توجد مخالفات مفتوحة</div>';
+      h+='<div class="note">المخالفة المفتوحة = مسجّلة غير مسددة. سدادها عبر «سداد بقيد» يفتح القيد الموحّد بكامل بياناتها، فتختفي من هنا وتظهر في ملف السيارة وتُخصم من المتسبّب إن اخترت ذلك.</div>';
+    }else if(UI.view==='cost'){
+      var rows=cs.map(function(c){return {c:c,k:costOf(c,UI.year)};}).sort(function(a,b){return b.k.t-a.k.t;}),tt={t:0};CATS.forEach(function(k){tt[k[0]]=0;});rows.forEach(function(r){tt.t+=r.k.t;CATS.forEach(function(k){tt[k[0]]+=r.k.by[k[0]];});});
+      h+='<div class="tblw"><table><thead><tr><th>السيارة</th><th>اللوحة</th><th>في عهدة</th>'+CATS.map(function(k){return '<th class="num">'+k[2]+' '+k[1]+'</th>';}).join('')+'<th class="num">الإجمالي</th></tr></thead><tbody>'+rows.map(function(r){return '<tr class="click" onclick="VX.open(\''+r.c.id+'\',\'exp\')"><td>'+esc(title(r.c))+'</td><td>'+esc(r.c.plate||'')+'</td><td>'+esc(holderTxt(r.c.holder)||'—')+'</td>'+CATS.map(function(k){return '<td class="num">'+(r.k.by[k[0]]?fmt(r.k.by[k[0]]):'—')+'</td>';}).join('')+'<td class="num"><b>'+fmt(r.k.t)+'</b></td></tr>';}).join('')+
+        '<tr class="tot"><td colspan="3">الإجمالي '+UI.year+'</td>'+CATS.map(function(k){return '<td class="num">'+fmt(tt[k[0]])+'</td>';}).join('')+'<td class="num">'+fmt(tt.t)+'</td></tr></tbody></table></div>';
+      h+='<div class="note">التكلفة من ثلاثة مصادر: القيد الموحّد، وقيود العهدة المربوطة بالسيارة، وأحداث برنامج السيارات. المكرّر المحتمل بين مصدرين يُحسب مرة واحدة (يمكن إيقاف ذلك من الإعدادات).</div>';
     }
-    var ex=(D.cars||[]).length-cars().length;if(ex)h+='<div class="note">مستبعد حسب الإعدادات: '+ex+' سيارة.</div>';
-    h+='<div class="note">قراءة فقط من برنامج السيارات. للتعديل أو تسجيل حدث استخدم برنامج السيارات نفسه.</div>';
+    var off=W?W.cars.filter(function(c){return c.active===false;}).length:0;if(off&&!cfg('showOff'))h+='<div class="note">مستبعدة من العرض (مباعة أو خارج الخدمة): '+off+' سيارة — تظهر من الإعدادات.</div>';
     host.innerHTML=h;
+    if(PEND){var p=PEND;PEND=null;var nowN=entSig();if(nowN!==p.n)setTimeout(function(){open(p.id,'exp');},60);}
   }
-  function attKeys(c){return Object.keys(c).filter(function(k){return /^_has_/.test(k)&&k!=='_has_logo';}).map(function(k){return k.slice(5);});}
-  function attCount(c){return attKeys(c).length+(c.events||[]).filter(function(e){return e._att;}).length;}
-  var ATT_LBL={form:'صورة الاستمارة',img:'صورة',license_img:'صورة الاستمارة',ins_img:'وثيقة التأمين'};
-  function open(i){
-    var c=ROWS[i];if(!c||!c.events)return;var v=vio(c);
-    var h=dr('السيارة',title(c))+dr('اللوحة',c.plate)+dr('اللون',c.color)+dr('رقم الهيكل',c.vin)+dr('الرقم التسلسلي',c.serial)+dr('نوع التسجيل',c.reg)+
-      dr('انتهاء الاستمارة',expCell(c.license_exp),true)+dr('انتهاء الفحص',expCell(c.inspection_exp),true)+
-      dr('شركة التأمين',c.ins_co)+dr('بداية التأمين',dShow(c.ins_start),true)+dr('انتهاء التأمين',expCell(c.ins_exp),true)+
-      dr('المخالفات',v.n?(v.n+' مخالفة · غير المسدد '+v.un+' بمبلغ '+fmt(v.unAmt)+' ر.س'):'لا توجد');
-    var ks=attKeys(c);if(ks.length)h+='<div style="margin:10px 0;display:flex;gap:6px;flex-wrap:wrap">'+ks.map(function(k){return '<button class="btn sm" onclick="VH.carAtt('+c._i+',\''+k+'\')">📎 '+esc(ATT_LBL[k]||k)+'</button>';}).join('')+'</div>';
-    var evs=(c.events||[]).slice().sort(function(a,b){return String(h2g(b.date)||b.date||'').localeCompare(String(h2g(a.date)||a.date||''));});
-    if(evs.length){h+='<h3 style="margin:12px 0 6px;color:var(--gold2)">سجل السيارة</h3><div class="tblw"><table><thead><tr><th>التاريخ</th><th>النوع</th><th>البيان</th><th class="num">المبلغ</th><th>مرفق</th></tr></thead><tbody>'+
-      evs.map(function(e){return '<tr><td>'+dShow(e.date)+'</td><td>'+esc(e.type||'')+(kindOf(e)==='vio'?(unpaid(e)?' <span class="badge b-out">غير مسددة</span>':' <span class="badge b-in">مسددة</span>'):'')+'</td><td>'+esc([e.party,e.ref,e.notes].filter(Boolean).join(' · '))+'</td><td class="num">'+(e.amount?fmt(e.amount):'—')+'</td><td>'+(e._att?'<button class="btn ghost sm" onclick="VH.evAtt('+c._i+','+e._j+','+i+')">📎</button>':'')+'</td></tr>';}).join('')+'</tbody></table></div>';}
-    if(window.PX&&PX.carEntriesHtml)h+=PX.carEntriesHtml(c.plate);
-    var cu=custodyOf(c.plate);
-    if(cu.length){var tot=cu.reduce(function(s,r){return s+(+r.amount||0);},0);h+='<h3 style="margin:12px 0 6px;color:var(--gold2)">مصروفاتها من العهدة: '+fmt(tot)+' ر.س</h3><div class="tblw"><table><thead><tr><th>التاريخ</th><th>البيان</th><th>التصنيف</th><th class="num">المبلغ</th></tr></thead><tbody>'+
-      cu.map(function(r){return '<tr><td>'+fdate(r.date)+'</td><td>'+esc(r.desc||'')+'</td><td>'+esc(r.cat||'')+'</td><td class="num">'+fmt(r.amount)+'</td></tr>';}).join('')+'</tbody></table></div>';}
-    openModal('ملف السيارة',h);
-  }
-  function fromSource(key){
-    if(MEM[key])return Promise.resolve({dataUrl:MEM[key]});
-    return load().then(function(d){if(MEM[key])return {dataUrl:MEM[key]};throw new Error('المرفق غير موجود في برنامج السيارات');});
-  }
-  function backBtn(ci){var k=-1;ROWS.forEach(function(c,i){if(c&&c._i===ci)k=i;});return k>=0?'<button class="btn ghost sm" onclick="VH.open('+k+')">↩ ملف السيارة</button>':'';}
-  function carAtt(ci,k){var c=(D.cars||[])[ci]||{};ATV.show((ATT_LBL[k]||k)+' — '+(c.plate||''),fromSource('c'+ci+':'+k),UI.view==='cars'?backBtn(ci):'');}
-  function evAtt(ci,j,back){var c=(D.cars||[])[ci]||{},e=(c.events||[])[j]||{};ATV.show((e.type||'مرفق')+' — '+(c.plate||''),fromSource('e'+ci+':'+j+':'+(e._att||'img')),back!=null?'<button class="btn ghost sm" onclick="VH.open('+back+')">↩ ملف السيارة</button>':'');}
-  function cards(d){
-    D=d;var cs=cars(),xs=expiring(),uv=0,ua=0;cs.forEach(function(c){var v=vio(c);uv+=v.un;ua+=v.unAmt;});
-    var ins=cs.filter(function(c){var g2=h2g(c.ins_exp),n=g2?daysTo(g2):null;return n!=null&&n>=0;}).length;
-    return [{label:'🚗 السيارات',value:String(cs.length),unit:'سيارة',tone:'gold',note:'تأمينها ساري: '+ins,go:"APP.go('cars',{view:'cars'})"},
-      {label:'تجديدات خلال ٦٠ يوماً',value:String(xs.length),unit:'بند',tone:xs.length?'out':'in',acc:xs.length?'var(--out)':'var(--in)',note:xs.length?(title(xs[0].c)+' — '+xs[0].what):'لا شيء قريب',go:"APP.go('cars',{view:'exp'})"},
-      {label:'مخالفات غير مسددة',value:fmt(ua),unit:'ر.س',tone:uv?'out':'in',acc:uv?'var(--out)':'var(--in)',note:uv+' مخالفة',go:"APP.go('cars',{view:'vio'})"}];
-  }
-  function sheets(d){
-    D=d;var r1=[['السيارة','اللوحة','اللون','رقم الهيكل','انتهاء الاستمارة (هـ)','انتهاء الاستمارة (م)','انتهاء الفحص (هـ)','انتهاء الفحص (م)','شركة التأمين','انتهاء التأمين (هـ)','انتهاء التأمين (م)','مخالفات غير مسددة','مبلغها']];
-    cars().forEach(function(c){var v=vio(c);r1.push([title(c),c.plate||'',c.color||'',c.vin||'',c.license_exp||'',h2g(c.license_exp),c.inspection_exp||'',h2g(c.inspection_exp),c.ins_co||'',c.ins_exp||'',h2g(c.ins_exp),v.un,v.unAmt]);});
-    var r2=[['التاريخ','التاريخ (م)','السيارة','اللوحة','النوع','الجهة','المرجع','ملاحظات','المبلغ','مسددة']];
-    cars().forEach(function(c){(c.events||[]).forEach(function(e){r2.push([e.date||'',h2g(e.date),title(c),c.plate||'',e.type||'',e.party||'',e.ref||'',e.notes||'',+e.amount||0,kindOf(e)==='vio'?(unpaid(e)?'لا':'نعم'):'']);});});
-    return [{name:'السيارات',rows:r1},{name:'السيارات - الأحداث',rows:r2}];
-  }
-  function exportView(){
-    if(typeof XLSX==='undefined'){toast('مكتبة Excel لم تُحمَّل (تحقّق من الإنترنت)');return;}
-    var wb=XLSX.utils.book_new();sheets(APP.data.cars).forEach(function(s){var ws=XLSX.utils.aoa_to_sheet(RPT_HEAD.concat(s.rows));ws['!views']=[{RTL:true}];XLSX.utils.book_append_sheet(wb,ws,s.name);});
-    XLSX.writeFile(wb,'السيارات_'+today()+'.xlsx');
-  }
+  function setHtml(){var h='<div class="box"><h3 style="margin:0 0 10px">الإعدادات — كل سلوك تلقائي يمكن إيقافه أو تعديله</h3>';
+    if(!W)h+='<div class="note">ابدأ نسخة العمل أولاً لتُحفظ الإعدادات.</div>';
+    h+=CFGT.map(function(c){var v=cfg(c[0]);return '<div class="dr"><div class="k">'+esc(c[1])+(c[2]?'<div class="mut" style="font-size:11.5px">'+esc(c[2])+'</div>':'')+'</div><div class="val">'+(c[3]==='num'?'<input class="cin num" type="number" min="1" max="365" value="'+esc(v)+'" '+(W?'':'disabled')+' onchange="VX.cfg(\''+c[0]+'\',this.value)">':'<label class="tog"><input type="checkbox" '+(v?'checked':'')+' '+(W?'':'disabled')+' onchange="VX.cfg(\''+c[0]+'\',this.checked)"><i></i></label>')+'</div></div>';}).join('')+'</div>';
+    h+='<div class="box" style="margin-top:12px"><h3 style="margin:0 0 10px">النسخة المحلية</h3><div class="note">نسخة العمل محفوظة في هذا المتصفح، ويمكنك حفظها ملفاً على جهازك وفتحها من أي جهاز.'+(W?' آخر حفظ: '+fmtTime(W.savedAt)+' · بُنيت من: '+esc(W.basedOn&&W.basedOn.src||'')+' في '+fmtTime(W.basedOn&&W.basedOn.at):'')+'</div><div class="acts" style="margin-top:8px">'+
+      (W?'<button class="btn" onclick="VX.saveFile()">💾 حفظ ملف على الجهاز</button>':'')+'<button class="btn ghost" onclick="g(\'vx-file\').click()">📂 فتح نسخة من ملف</button>'+
+      (W?'<button class="btn ghost" onclick="VX.pull()">⟳ تحديث من برنامج السيارات</button><button class="btn ghost" onclick="VX.start()">إعادة البدء من برنامج السيارات</button>':'<button class="btn" onclick="VX.start()">ابدأ نسخة العمل</button>')+'</div>'+
+      '<div class="note" style="margin-top:6px">«تحديث من برنامج السيارات» يضيف السيارات والأحداث الجديدة ويحدّث الحقول التي لم تعدّلها بنفسك فقط.</div></div>';
+    if(W&&W.log.length)h+='<div class="box" style="margin-top:12px"><h3 style="margin:0 0 8px">سجل التعديلات</h3><div class="tblw" style="max-height:260px"><table><tbody>'+W.log.slice(0,60).map(function(l){return '<tr><td style="white-space:nowrap">'+fmtTime(l.t)+'</td><td>'+esc(l.m)+'</td></tr>';}).join('')+'</tbody></table></div></div>';
+    return h;}
+
+  /* ---------- ملف السيارة ---------- */
+  function open(id,tab){var c=carById(id);if(!c)return;UI.car=id;if(tab)UI.tab=tab;var co=costOf(c,UI.year),its=co.its,ch=checks(c),ht=holderTxt(c.holder),of=openFines(c);
+    var tabs=[['sum','نظرة عامة'],['exp','المصروفات'],['mnt','الصيانة'],['fuel','الوقود'],['vio','المخالفات'],['renew','التجديدات والمستندات'],['hold','العهدة'],['data','البيانات']];
+    var h='<div class="vxhd"><span class="big">'+esc(title(c))+'</span><span class="vxpl">'+esc(c.plate||'')+'</span>'+
+      '<span>في عهدة: <b>'+esc(ht||'غير محدد')+'</b></span>'+(W?'<button class="btn ghost sm" onclick="VX.holderForm(\''+c.id+'\')">تغيير صاحب العهدة</button>':'')+
+      '<span style="margin-inline-start:auto" class="acts"><label class="mut" style="font-size:12px">السنة</label><select class="cin" onchange="VX.year(this.value,\''+c.id+'\')">'+(function(){var o='';for(var y=new Date().getFullYear();y>=2024;y--)o+=opt(y,y,UI.year);return o;})()+'</select>'+
+      '<button class="btn ghost sm" onclick="VX.printCar(\''+c.id+'\')">🖨 طباعة الملف</button></span></div>';
+    if(c.holder&&c.holder.k==='sheikh')h+='<div class="note" style="margin-bottom:8px">السيارة في عهدة الشيخ: أي مصروف أو مخالفة يُسجَّل على السيارة ولا يُحمَّل عليه شيء.</div>';
+    if(W){h+='<div class="acts" style="margin-bottom:10px"><span class="mut" style="font-size:12.5px">قيد جديد على هذه السيارة:</span>'+[['vio','🚦 مخالفة'],['mnt','🔧 صيانة'],['fuel','⛽ وقود'],['ins','🛡 تأمين'],['fees','🪪 رسوم وتجديد']].map(function(t){return '<button class="btn sm" onclick="VX.entry(\''+c.id+'\',\''+t[0]+'\')">'+t[1]+'</button>';}).join('')+'<button class="btn ghost sm" onclick="VX.evForm(\''+c.id+'\')">＋ مخالفة غير مسددة</button></div>';}
+    h+='<div class="mtabs">'+tabs.map(function(t){return '<button class="'+(UI.tab===t[0]?'on':'')+'" onclick="VX.open(\''+c.id+'\',\''+t[0]+'\')">'+t[1]+(t[0]==='vio'&&of.length?' <span class="badge b-out">'+of.length+'</span>':'')+'</button>';}).join('')+'</div>';
+    var yIts=its.filter(function(x){return yr(x,UI.year);});
+    if(UI.tab==='sum'){
+      h+='<div class="sts" style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px">'+ch.map(function(x){return stChip(x)+' <span class="mut" style="font-size:12px;margin-inline-end:8px">'+esc(x.txt)+'</span>';}).join('')+'</div>';
+      h+='<div class="kpis">'+kpi('تكلفة '+UI.year,fmt(co.t),'ر.س','gold',yIts.filter(function(x){return x.count;}).length+' حركة',"VX.open('"+c.id+"','exp')")+kpi('مخالفات مفتوحة',fmt(of.reduce(function(s,x){return s+x.amount;},0)),'ر.س',of.length?'out':'in',of.length+' مخالفة',"VX.open('"+c.id+"','vio')")+
+        kpi('آخر صيانة',(function(){var m=its.filter(function(x){return x.cat==='mnt';})[0];return m?fdate(m.date):'—';})(),'','blue',(function(){var m=its.filter(function(x){return x.cat==='mnt'&&x.meter;})[0];return m?('العداد '+m.meter+' كم'):'';})())+'</div>';
+      h+='<div class="vxcats">'+CATS.map(function(k){return '<div><span>'+k[2]+' '+k[1]+'</span><b>'+fmt(co.by[k[0]])+'</b></div>';}).join('')+'</div>';
+      h+=itemsTbl(yIts.slice(0,8),'آخر الحركات في '+UI.year);
+    }else if(UI.tab==='exp')h+=itemsTbl(yIts,'كل المصروفات في '+UI.year,true);
+    else if(UI.tab==='mnt'||UI.tab==='fuel')h+=itemsTbl(yIts.filter(function(x){return x.cat===UI.tab;}),(UI.tab==='mnt'?'الصيانة':'الوقود')+' في '+UI.year,true);
+    else if(UI.tab==='vio'){var vs=its.filter(function(x){return x.cat==='vio';});
+      h+=of.length?'<h3 style="margin:4px 0 6px;color:var(--out)">مفتوحة (غير مسددة)</h3>'+itemsTbl(of,'',false,true):'<div class="note">لا توجد مخالفات مفتوحة.</div>';
+      h+=itemsTbl(vs.filter(function(x){return !x.open;}),'المسددة والمقيّدة (كل السنوات)',true);}
+    else if(UI.tab==='renew'){
+      h+='<div class="tblw"><table><thead><tr><th>البند</th><th>تاريخ الانتهاء</th><th>الحالة</th><th></th></tr></thead><tbody>'+ch.map(function(x){return '<tr><td>'+esc(x.l)+'</td><td>'+dBoth(x.v)+(x.from?' <span class="vxsrc">من قيد التأمين</span>':'')+'</td><td>'+stChip(x)+' <span class="mut" style="font-size:12px">'+esc(x.txt)+'</span></td><td>'+(W?'<button class="btn ghost sm" onclick="VX.renewForm(\''+c.id+'\',\''+x.k+'\')">تجديد</button>':'')+'</td></tr>';}).join('')+'</tbody></table></div>';
+      if(c.ins_co)h+='<div class="note">شركة التأمين: '+esc(c.ins_co)+(c.ins_start?' · بداية التأمين '+dBoth(c.ins_start):'')+'</div>';
+      if((c.renewLog||[]).length)h+='<h3 style="margin:12px 0 6px">سجل التجديدات</h3><div class="tblw"><table><tbody>'+c.renewLog.map(function(r){return '<tr><td>'+fmtTime(r.at)+'</td><td>'+esc(r.l)+'</td><td>من '+dBoth(r.old)+' إلى '+dBoth(r.nw)+'</td></tr>';}).join('')+'</tbody></table></div>';
+      h+='<h3 style="margin:12px 0 6px">المستندات</h3><div class="doclist">'+(c.docs||[]).map(function(d){return '<div class="doc"><b>📎 '+esc(d.name)+'</b><span class="mut">'+fmtTime(d.at)+'</span><div class="acts"><button class="minibtn" onclick="VX.doc(\''+c.id+'\',\''+d.id+'\')">عرض</button>'+(W?'<button class="minibtn" onclick="VX.docRen(\''+c.id+'\',\''+d.id+'\')">إعادة تسمية</button><button class="minibtn" onclick="VX.docDel(\''+c.id+'\',\''+d.id+'\')">حذف</button>':'')+'</div></div>';}).join('')+'</div>'+
+        (W?'<div class="acts" style="margin-top:8px"><input type="file" id="vx-doc" accept="image/*,application/pdf" style="display:none" onchange="VX.docAdd(\''+c.id+'\',this)"><button class="btn sm" onclick="g(\'vx-doc\').click()">＋ إرفاق مستند (استمارة، تأمين، فاتورة…)</button></div>':'');
+    }else if(UI.tab==='hold'){
+      h+='<div class="dr"><div class="k">صاحب العهدة الحالي</div><div class="val"><b>'+esc(ht||'غير محدد')+'</b>'+(c.holder&&c.holder.from?' منذ '+fdate(c.holder.from):'')+'</div></div>';
+      h+=(c.holderLog||[]).length?'<h3 style="margin:12px 0 6px">تاريخ العهدة</h3><div class="tblw"><table><thead><tr><th>صاحب العهدة</th><th>من</th><th>إلى</th></tr></thead><tbody>'+c.holderLog.map(function(x){return '<tr><td>'+esc(holderTxt(x))+'</td><td>'+(x.from?fdate(x.from):'—')+'</td><td>'+(x.to?fdate(x.to):'—')+'</td></tr>';}).join('')+'</tbody></table></div>':'<div class="note">لا يوجد تاريخ عهدة سابق.</div>';
+      var ws={};its.forEach(function(x){if(x.who)ws[x.who]=(ws[x.who]||0)+1;});var wk=Object.keys(ws);if(wk.length)h+='<div class="note" style="margin-top:8px">أسماء ظهرت في حركات السيارة: '+wk.map(function(k){return esc(k)+' ('+ws[k]+')';}).join('، ')+'</div>';
+    }else if(UI.tab==='data'){
+      h+=[['الماركة',c.brand],['الطراز',c.model],['سنة الصنع',c.year],['اللون',c.color],['رقم اللوحة',c.plate],['نوع التسجيل',c.reg],['الرقم التسلسلي',c.serial],['رقم الهيكل',c.vin],['الوزن',c.weight],['شركة التأمين',c.ins_co],['حالة التأمين',c.ins_status],['ملاحظات',c.notes],['الحالة',c.active===false?'مستبعدة (مباعة أو خارج الخدمة)':'في الخدمة']].map(function(r){return dr(r[0],r[1]);}).join('');
+      if(W)h+='<div class="acts" style="margin-top:10px"><button class="btn sm" onclick="VX.carForm(\''+c.id+'\')">تعديل البيانات</button><button class="btn ghost sm" onclick="VX.toggleActive(\''+c.id+'\')">'+(c.active===false?'إرجاعها للخدمة':'استبعادها (مباعة أو خارج الخدمة)')+'</button></div>';
+    }
+    wideModal('ملف السيارة — '+(c.plate||title(c)),h);}
+  function srcBadge(x){return '<span class="vxsrc">'+(x.src==='ent'?'القيد الموحّد':x.src==='cu'?'العهدة':'برنامج السيارات')+'</span>';}
+  function itemsTbl(xs,cap,showTot,openMode){if(!xs.length)return (cap?'<h3 style="margin:10px 0 6px">'+esc(cap)+'</h3>':'')+'<div class="empty">لا توجد حركات</div>';var t=0;
+    var h=(cap?'<h3 style="margin:10px 0 6px">'+esc(cap)+'</h3>':'')+'<div class="tblw"><table><thead><tr><th>التاريخ</th><th>النوع</th><th>البيان</th><th>المتسبّب أو السائق</th><th>مَن سدّد</th><th class="num">المبلغ</th><th></th></tr></thead><tbody>'+xs.map(function(x){if(x.count)t+=x.amount;
+      var payer=x.src==='ent'?(esc(x.payer)+(x.charged?' <span class="badge b-out">يُخصم من الموظف</span>':'')):x.src==='cu'?'العهدة':(x.open?'<span class="badge b-out">غير مسددة</span>':(x.settledBy?'<span class="badge b-in">مقيّدة</span>':'—'));
+      var act=x.src==='ent'?'<button class="minibtn" onclick="VX.editEnt('+x.id+')">تعديل</button>':x.src==='ev'&&W?((x.open?'<button class="minibtn" onclick="VX.payFine(\''+UI.car+'\',\''+x.id+'\')">سداد بقيد</button>':'')+'<button class="minibtn" onclick="VX.evForm(\''+UI.car+'\',\''+x.id+'\')">✎</button>'):'';
+      return '<tr class="'+(x.dup?'vxdup':'')+'" title="'+(x.dup?'مكرّر محتمل — لم يُحسب':'')+'"><td>'+fdate(x.date)+'</td><td>'+catL(x.cat)+'</td><td>'+esc(x.label)+(x.ref?' <span class="mut">· '+esc(x.ref)+'</span>':'')+(x.meter?' <span class="mut">· '+esc(x.meter)+' كم</span>':'')+' '+srcBadge(x)+'</td><td>'+esc(x.who||'—')+'</td><td>'+payer+'</td><td class="num">'+fmt(x.amount)+'</td><td>'+act+'</td></tr>';}).join('')+
+      (showTot?'<tr class="tot"><td colspan="5">الإجمالي المحتسب</td><td class="num">'+fmt(t)+'</td><td></td></tr>':'')+'</tbody></table></div>';
+    return h;}
+
+  /* ---------- الربط مع القيد الموحّد ---------- */
+  function ensureW(){if(!W){toast('ابدأ نسخة العمل للسيارات أولاً');return false;}return true;}
+  function entry(id,t,pre){var c=carById(id);if(!c||!window.PX)return;var PW=PX._t.W();if(!PW){toast('القيد الموحّد يحتاج نسخة العمل في قسم الرواتب أولاً');return;}
+    PEND={id:id,n:entSig()};PX.ceForm(t);
+    function set(k,v){var el=g('ce-f-'+k);if(el&&v!=null&&v!==''){if(el.tagName==='SELECT'&&![].some.call(el.options,function(o){return o.value===String(v);})){var o=document.createElement('option');o.value=v;o.textContent=v;el.appendChild(o);}el.value=v;}}
+    set('car',c.plate);
+    var h=c.holder||{};if(h.k==='emp'&&cfg('holderPrefill')&&(t==='vio'||t==='fuel'))set('emp',h.eid);
+    if(pre)Object.keys(pre).forEach(function(k){if(k==='amount'){var a=g('ce-amt');if(a)a.value=pre[k];}else set(k,pre[k]);});
+    PX.ceChg('car');if(pre&&pre.amount){var a2=g('ce-amt');if(a2)a2.value=pre.amount;}
+    if(h.k==='sheikh'){var b=document.querySelector('#mBody .frm');if(b)b.insertAdjacentHTML('beforebegin','<div class="note" style="margin-bottom:8px">السيارة في عهدة الشيخ: القيد يُسجَّل على السيارة، ولا تختر متسبّباً إلا إذا كان شخصاً آخر.</div>');}}
+  function payFine(cid,evId){var c=carById(cid);if(!c)return;var e=c.events.filter(function(x){return x.id===evId;})[0];if(!e)return;
+    entry(cid,'vio',{vno:e.ref||'',unit:n(e.amount),cnt:1,vdate:gOf(e.date)||'',emp:e.emp||'',amount:n(e.amount)});}
+  function editEnt(id){if(window.PX){PEND={id:UI.car,n:entSig()};PX.ceForm(null,id);}}
+
+  /* ---------- النماذج: السيارة ---------- */
+  function carForm(id){if(!ensureW())return;var c=id?carById(id):{};var D=function(k){return c[k]==null?'':c[k];};
+    var h='<div class="frm">'+fld('الماركة *',inp('vx-brand',D('brand')))+fld('الطراز',inp('vx-model',D('model')))+fld('سنة الصنع',inp('vx-year',D('year'),'number'))+fld('اللون',inp('vx-color',D('color')))+
+      fld('رقم اللوحة *',inp('vx-plate',D('plate')))+fld('نوع التسجيل',inp('vx-reg',D('reg')))+fld('الرقم التسلسلي',inp('vx-serial',D('serial')))+fld('رقم الهيكل',inp('vx-vin',D('vin')))+
+      '<div class="fsec">التواريخ (هجري مثل 1448-07-04 أو ميلادي مثل 2026-12-18)</div>'+
+      fld('انتهاء الاستمارة',inp('vx-license_exp',D('license_exp')))+fld('انتهاء الفحص',inp('vx-inspection_exp',D('inspection_exp')))+fld('شركة التأمين',inp('vx-ins_co',D('ins_co')))+fld('بداية التأمين',inp('vx-ins_start',D('ins_start')))+fld('انتهاء التأمين',inp('vx-ins_exp',D('ins_exp')))+
+      fld('ملاحظات',inp('vx-notes',D('notes')),'full')+'</div><div class="acts" style="margin-top:12px"><button class="btn" onclick="VX.carSave(\''+(id||'')+'\')">حفظ</button>'+(id?'<button class="btn ghost" onclick="VX.carDel(\''+id+'\')">حذف السيارة</button>':'')+'</div>';
+    wideModal(id?'تعديل بيانات السيارة':'سيارة جديدة',h);}
+  function carSave(id){var ks=['brand','model','year','color','plate','reg','serial','vin','license_exp','inspection_exp','ins_co','ins_start','ins_exp','notes'],o={};
+    for(var i=0;i<ks.length;i++){var k=ks[i],v=val('vx-'+k);if(/_exp$|_start$/.test(k)&&v){var d=normDate(v);if(d===null){toast('صيغة التاريخ غير مفهومة: '+v);return;}v=d;}o[k]=v;}
+    if(!o.brand||!o.plate){toast('الماركة ورقم اللوحة مطلوبان');return;}
+    var dupe=W.cars.filter(function(c){return c.id!==id&&np(c.plate)===np(o.plate);})[0];if(dupe){toast('هذه اللوحة مسجّلة لسيارة أخرى');return;}
+    closeModal();mut(id?'عُدّلت بيانات سيارة: '+o.plate:'أُضيفت سيارة: '+o.plate,function(){var c;if(id){c=carById(id);ks.forEach(function(k){if(String(c[k]==null?'':c[k])!==String(o[k])){c[k]=o[k];c._edited[k]=true;}});}
+      else{c={id:uid(),events:[],holder:{k:''},holderLog:[],renewLog:[],docs:[],_edited:{},active:true};ks.forEach(function(k){c[k]=o[k];c._edited[k]=true;});W.cars.push(c);}});
+    if(id)setTimeout(function(){open(id,'data');},50);}
+  function carDel(id){var c=carById(id);if(!c)return;if(!confirm('حذف السيارة «'+title(c)+' '+(c.plate||'')+'» من نسخة العمل؟ (تقدر تتراجع، ولا يُحذف شيء من برنامج السيارات ولا من القيود)'))return;closeModal();
+    mut('حُذفت سيارة: '+(c.plate||''),function(){W.cars=W.cars.filter(function(x){return x.id!==id;});});}
+  function toggleActive(id){var c=carById(id);mut((c.active===false?'أُعيدت للخدمة: ':'استُبعدت: ')+(c.plate||''),function(){c.active=c.active===false;},true);open(id,'data');}
+  /* صاحب العهدة */
+  function holderForm(id){if(!ensureW())return;var c=carById(id),h=c.holder||{},es=empList();
+    var html='<div class="frm">'+fld('في عهدة','<select id="vx-hk" onchange="VX.hk()">'+opt('','غير محدد',h.k)+opt('emp','موظف',h.k)+opt('sheikh','الشيخ سعد',h.k)+opt('other','شخص آخر',h.k)+'</select>')+
+      fld('الموظف','<select id="vx-he">'+opt('','— اختر —',h.eid)+es.map(function(e){return opt(e.id,e.name,h.eid);}).join('')+'</select>'+(es.length?'':'<div class="mut" style="font-size:11.5px">ابدأ نسخة العمل في قسم الرواتب لتظهر الأسماء</div>'))+
+      fld('الاسم',inp('vx-hn',h.k==='other'?h.name:''))+fld('من تاريخ',inp('vx-hd',today(),'date'))+'</div>'+
+      '<div class="note" style="margin-top:8px">صاحب العهدة يظهر على كارت السيارة ويُقترح سائقاً أو متسبّباً في القيود الجديدة (يمكن إيقافه من الإعدادات). التغيير يُحفظ في تاريخ العهدة.</div>'+
+      '<div class="acts" style="margin-top:10px"><button class="btn" onclick="VX.holderSave(\''+id+'\')">حفظ</button></div>';
+    openModal('صاحب العهدة — '+(c.plate||''),html);hk();}
+  function hk(){var k=val('vx-hk');var e=g('vx-he'),nn=g('vx-hn');if(e)e.closest('.f').style.display=k==='emp'?'':'none';if(nn)nn.closest('.f').style.display=k==='other'?'':'none';}
+  function holderSave(id){var k=val('vx-hk'),nh={k:k,from:val('vx-hd')||today()};if(k==='emp'){nh.eid=val('vx-he');if(!nh.eid){toast('اختر الموظف');return;}var e=empList().filter(function(x){return String(x.id)===String(nh.eid);})[0];nh.eid=e?e.id:nh.eid;nh.name=e?e.name:'';}
+    if(k==='other'){nh.name=val('vx-hn');if(!nh.name){toast('اكتب الاسم');return;}}
+    var c=carById(id);closeModal();mut('صاحب عهدة '+(c.plate||'')+': '+(holderTxt(nh)||'غير محدد'),function(){var old=c.holder||{};if(old.k){var lg=Object.assign({},old);lg.to=nh.from;c.holderLog.unshift(lg);}c.holder=nh;},true);open(id,'hold');}
+  /* التجديد */
+  var RL={license_exp:'الاستمارة',inspection_exp:'الفحص',ins_exp:'التأمين'};
+  function renewForm(id,k){if(!ensureW())return;var c=carById(id),cur=c[k]||'';var sug='';var gg=gOf(cur);if(isH(cur)){var m=cur.match(/^(\d{4})(-.*)$/);sug=m?(+m[1]+1)+m[2]:'';}else if(gg){sug=(+gg.slice(0,4)+1)+gg.slice(4);}
+    var t={license_exp:'fees',inspection_exp:'fees',ins_exp:'ins'}[k];
+    var html='<div class="note">الحالي: '+dBoth(cur)+'</div><div class="frm" style="margin-top:8px">'+fld('تاريخ الانتهاء الجديد (هجري أو ميلادي)',inp('vx-rn',sug))+(k==='ins_exp'?fld('شركة التأمين',inp('vx-rco',c.ins_co||'')):'')+'</div>'+
+      '<label class="note" style="display:block;margin-top:8px"><input type="checkbox" id="vx-rent" '+(window.PX&&PX._t.W()?'checked':'disabled')+'> سجّل رسوم التجديد في القيد الموحّد بعد الحفظ</label>'+
+      '<div class="acts" style="margin-top:10px"><button class="btn" onclick="VX.renewSave(\''+id+'\',\''+k+'\',\''+t+'\')">حفظ التجديد</button></div>';
+    openModal('تجديد '+RL[k]+' — '+(c.plate||''),html);}
+  function renewSave(id,k,t){var v=normDate(val('vx-rn'));if(!v){toast('اكتب تاريخ الانتهاء الجديد بصيغة صحيحة');return;}var co=val('vx-rco'),withEnt=val('vx-rent'),c=carById(id),old=c[k];closeModal();
+    mut('تجديد '+RL[k]+' '+(c.plate||'')+' حتى '+v,function(){c.renewLog.unshift({k:k,l:RL[k],old:old||'',nw:v,at:Date.now()});c[k]=v;c._edited[k]=true;if(co){c.ins_co=co;c._edited.ins_co=true;}},true);
+    if(withEnt){var pre=k==='ins_exp'?{co:co||c.ins_co||'',to:gOf(v)}:{svc:k==='license_exp'?'تجديد استمارة':'فحص دوري'};entry(id,t,pre);}else open(id,'renew');}
+  /* حدث (مخالفة غير مسددة أو تعديل حدث قديم) */
+  var EVT=[['violation','مخالفة'],['maintenance','صيانة'],['oil','تغيير زيت'],['accident','حادث'],['insurance','تأمين'],['inspection','فحص دوري'],['form','استمارة'],['other','أخرى']];
+  function evForm(cid,evId){if(!ensureW())return;var c=carById(cid),e=evId?c.events.filter(function(x){return x.id===evId;})[0]:{type:'violation',date:today(),paid:false,emp:c.holder&&c.holder.k==='emp'&&cfg('holderPrefill')?c.holder.eid:''};
+    var es=empList();var html='<div class="frm">'+fld('النوع','<select id="vx-et">'+EVT.map(function(t){return opt(t[0],t[1],e.type);}).join('')+'</select>')+fld('التاريخ',inp('vx-ed',gOf(e.date)||e.date||'','date'))+fld('المبلغ (ر.س)',inp('vx-ea',e.amount||'','number'))+fld('رقم المخالفة أو المرجع',inp('vx-er',e.ref||''))+
+      fld('المتسبّب','<select id="vx-ee">'+opt('','— لا يوجد —',e.emp)+es.map(function(x){return opt(x.id,x.name,e.emp);}).join('')+'</select>')+fld('الجهة',inp('vx-ep',e.party||''))+fld('عداد الكيلومتر',inp('vx-em',e.meter||'','number'))+
+      fld('مسددة؟','<select id="vx-epd">'+opt('0','غير مسددة',paidEv(e)?'1':'0')+opt('1','مسددة',paidEv(e)?'1':'0')+'</select>')+fld('ملاحظات',inp('vx-en',e.notes||''),'full')+'</div>'+
+      '<div class="note" style="margin-top:8px">استخدم هذا لتسجيل مخالفة ظهرت ولم تُسدد بعد. عند سدادها اضغط «سداد بقيد» فيُسجَّل المصروف في القيد الموحّد ويُخصم من المتسبّب إن أردت.</div>'+
+      '<div class="acts" style="margin-top:10px"><button class="btn" onclick="VX.evSave(\''+cid+'\',\''+(evId||'')+'\')">حفظ</button>'+(evId?'<button class="btn ghost" onclick="VX.evDel(\''+cid+'\',\''+evId+'\')">حذف</button>':'')+'</div>';
+    openModal((evId?'تعديل حدث':'مخالفة غير مسددة')+' — '+(c.plate||''),html);}
+  function evSave(cid,evId){var o={type:val('vx-et'),date:val('vx-ed'),amount:val('vx-ea'),ref:val('vx-er'),emp:val('vx-ee'),party:val('vx-ep'),meter:val('vx-em'),paid:val('vx-epd')==='1',notes:val('vx-en')};if(!o.date){toast('أدخل التاريخ');return;}
+    var c=carById(cid);closeModal();mut((evId?'عُدّل حدث على ':'سُجّلت '+(o.type==='violation'?'مخالفة على ':'حدث على '))+(c.plate||''),function(){if(evId){var e=c.events.filter(function(x){return x.id===evId;})[0];Object.assign(e,o);e.upd=Date.now();}else{o.id=uid();o.created=Date.now();c.events.push(o);}},true);open(cid,o.type==='violation'?'vio':'exp');}
+  function evDel(cid,evId){if(!confirm('حذف هذا الحدث من نسخة العمل؟'))return;var c=carById(cid);closeModal();mut('حُذف حدث من '+(c.plate||''),function(){c.events=c.events.filter(function(x){return x.id!==evId;});},true);open(cid,'exp');}
+  /* المستندات */
+  function docAdd(cid,el){var f=el.files&&el.files[0];if(!f)return;if(f.size>8*1024*1024){toast('الملف أكبر من ٨ ميجا');el.value='';return;}var r=new FileReader();r.onload=function(){var id=uid(),c=carById(cid);MEDIA['d:'+id]=r.result;
+      mut('أُرفق مستند لـ '+(c.plate||'')+': '+f.name,function(){c.docs.push({id:id,name:f.name.replace(/\.[^.]+$/,''),type:f.type,at:Date.now()});},true);open(cid,'renew');};r.readAsDataURL(f);el.value='';}
+  function doc(cid,id){var c=carById(cid),d=(c.docs||[]).filter(function(x){return x.id===id;})[0];var du=MEDIA['d:'+id];ATV.show((d?d.name:'مستند')+' — '+(c.plate||''),du?Promise.resolve({dataUrl:du}):Promise.reject(new Error('المستند غير موجود على هذا الجهاز')),'<button class="btn ghost sm" onclick="VX.open(\''+cid+'\',\'renew\')">↩ ملف السيارة</button>');}
+  function docRen(cid,id){var c=carById(cid),d=c.docs.filter(function(x){return x.id===id;})[0];var nm=prompt('اسم المستند',d.name);if(!nm)return;mut('أُعيدت تسمية مستند',function(){d.name=nm.trim();},true);open(cid,'renew');}
+  function docDel(cid,id){if(!confirm('حذف المستند من نسخة العمل؟'))return;var c=carById(cid);mut('حُذف مستند من '+(c.plate||''),function(){c.docs=c.docs.filter(function(x){return x.id!==id;});delete MEDIA['d:'+id];},true);open(cid,'renew');}
+
+  /* ---------- التصدير والطباعة ---------- */
+  function sheets(){var cs=cars(),y=UI.year;
+    var r1=[['السيارة','اللوحة','اللون','في عهدة','انتهاء الاستمارة','(م)','انتهاء الفحص','(م)','شركة التأمين','انتهاء التأمين','(م)','الحالة','مخالفات مفتوحة','مبلغها','تكلفة '+y]];
+    cs.forEach(function(c){var ch=checks(c),of=openFines(c);r1.push([title(c),c.plate||'',c.color||'',holderTxt(c.holder),c.license_exp||'',ch[0].g,c.inspection_exp||'',ch[1].g,c.ins_co||'',ch[2].v||'',ch[2].g,{ok:'سليمة',warn:'تقترب',bad:'منتهية أو ناقصة'}[worst(c)],of.length,of.reduce(function(s,x){return s+x.amount;},0),costOf(c,y).t]);});
+    var r2=[['التاريخ','السيارة','اللوحة','التصنيف','البيان','المتسبّب أو السائق','المصدر','المبلغ','محتسب']];
+    cs.forEach(function(c){items(c).filter(function(x){return yr(x,y);}).forEach(function(x){r2.push([x.date,title(c),c.plate||'',catL(x.cat).replace(/^\S+\s/,''),x.label,x.who||'',x.src==='ent'?'القيد الموحّد':x.src==='cu'?'العهدة':'برنامج السيارات',x.amount,x.count?'نعم':(x.dup?'مكرّر':'لا')]);});});
+    var r3=[['السيارة','اللوحة','في عهدة'].concat(CATS.map(function(k){return k[1];})).concat(['الإجمالي'])];
+    cs.forEach(function(c){var k=costOf(c,y);r3.push([title(c),c.plate||'',holderTxt(c.holder)].concat(CATS.map(function(z){return k.by[z[0]];})).concat([k.t]));});
+    return [{name:'السيارات',rows:r1},{name:'مصروفات السيارات '+y,rows:r2},{name:'التكلفة السنوية '+y,rows:r3}];}
+  function xls(){if(typeof XLSX==='undefined'){toast('مكتبة Excel لم تُحمَّل (تحقّق من الإنترنت)');return;}var wb=XLSX.utils.book_new();sheets().forEach(function(s){var ws=XLSX.utils.aoa_to_sheet(RPT_HEAD.concat(s.rows));ws['!views']=[{RTL:true}];XLSX.utils.book_append_sheet(wb,ws,s.name.slice(0,31));});XLSX.writeFile(wb,'السيارات_'+today()+'.xlsx');}
+  function T(){return window.PX&&PX._t&&PX._t.outDoc?PX._t:null;}
+  function printList(){var t=T();if(!t){window.print();return;}var y=UI.year,cs=cars().filter(match);
+    var body='<h2>سجل السيارات</h2>'+t.tbl(['السيارة','اللوحة','في عهدة','الاستمارة','التأمين','مخالفات مفتوحة','تكلفة '+y],cs.map(function(c){var ch=checks(c),of=openFines(c);return [title(c),c.plate||'',holderTxt(c.holder)||'—',ch[0].txt+(ch[0].g?' ('+fdate(ch[0].g)+')':''),ch[2].txt+(ch[2].g?' ('+fdate(ch[2].g)+')':''),of.length?(of.length+' · '+fmt(of.reduce(function(s,x){return s+x.amount;},0))):'—',costOf(c,y).t];}),null,6);
+    t.outDoc('print','سجل السيارات',body);}
+  function printCar(id){var t=T(),c=carById(id);if(!c)return;if(!t){window.print();return;}var y=UI.year,co=costOf(c,y),ch=checks(c);
+    var body='<h2>ملف سيارة</h2><table class="kv"><tbody>'+[['السيارة',title(c)],['اللوحة',c.plate],['اللون',c.color],['رقم الهيكل',c.vin],['في عهدة',holderTxt(c.holder)||'غير محدد']].concat(ch.map(function(x){return [x.l,(x.v||'—')+(x.g?' ('+fdate(x.g)+')':'')+' — '+x.txt];})).map(function(r){return '<tr><th>'+esc(r[0])+'</th><td>'+esc(r[1]==null?'':r[1])+'</td></tr>';}).join('')+'</tbody></table>'+
+      '<h3>تكلفة '+y+': '+fmt(co.t)+' ر.س</h3>'+t.tbl(CATS.map(function(k){return k[1];}),[CATS.map(function(k){return co.by[k[0]];})],null,0)+
+      '<h3>الحركات</h3>'+t.tbl(['التاريخ','التصنيف','البيان','المتسبّب أو السائق','المبلغ'],co.its.filter(function(x){return yr(x,y)&&x.count;}).map(function(x){return [fdate(x.date),catL(x.cat).replace(/^\S+\s/,''),x.label,x.who||'',x.amount];}),['','','','الإجمالي',co.t],4);
+    var of=openFines(c);if(of.length)body+='<h3>مخالفات مفتوحة</h3>'+t.tbl(['التاريخ','البيان','المرجع','المبلغ'],of.map(function(x){return [fdate(x.date),x.label,x.ref,x.amount];}),null,3);
+    t.outDoc('print','ملف سيارة '+(c.plate||''),body);}
+
+  /* ---------- اللوحة الرئيسية ---------- */
+  function cards(d){if(d&&d.cars)SRC=d;var cs=cars(),al=alerts(),of=0,ofA=0,ex=0;cs.forEach(function(c){var o=openFines(c);of+=o.length;ofA+=o.reduce(function(s,x){return s+x.amount;},0);if(worst(c)==='bad')ex++;});var y=new Date().getFullYear(),tot=cs.reduce(function(s,c){return s+costOf(c,y).t;},0);
+    return [{label:'🚗 السيارات',value:String(cs.length),unit:'سيارة',tone:'gold',note:(W?'نسخة العمل':'قراءة فقط')+' · بلا صاحب عهدة: '+cs.filter(function(c){return !holderTxt(c.holder);}).length,go:"VX.go('cards')"},
+      {label:'تجديدات خلال '+cfg('alertDays')+' يوماً',value:String(al.filter(function(a){return a.x.st==='warn';}).length),unit:'بند',tone:al.length?'out':'in',acc:al.length?'var(--out)':'var(--in)',note:al.length?(al[0].x.l+' — '+title(al[0].c)+' ('+al[0].x.txt+')'):(cfg('alertOn')?'لا شيء قريب':'التنبيه موقوف'),go:"VX.go('renew')"},
+      {label:'منتهية أو ناقصة',value:String(ex),unit:'سيارة',tone:ex?'out':'in',acc:ex?'var(--out)':'var(--in)',note:'الاستمارة أو التأمين أو الفحص',go:"VX.go('cards','bad')"},
+      {label:'مخالفات مفتوحة',value:fmt(ofA),unit:'ر.س',tone:of?'out':'in',acc:of?'var(--out)':'var(--in)',note:of+' مخالفة',go:"VX.go('fines')"},
+      {label:'تكلفة السيارات '+y,value:fmt(tot),unit:'ر.س',tone:'gold',note:'كل المصادر',go:"VX.go('cost')"}];}
+  function carList(){return cars().map(function(c){return {plate:c.plate||'',name:[c.brand,c.model].filter(Boolean).join(' ')};});}
+
   var _qT=null;
-  APP.register({
-    id:'cars',title:'السيارات',icon:'🚗',
-    source:'برنامج سيارات الشيخ سعد (السحابة: cars_db/main)',
-    load:load,
-    count:function(d){return (d.cars||[]).length;},
-    cards:cards,render:render,sheets:sheets
-  });
-  return {setView:function(v){UI.view=v;APP.go('cars');},open:open,carAtt:carAtt,evAtt:evAtt,exportView:exportView,_h2g:h2g,
-    search:function(v){clearTimeout(_qT);_qT=setTimeout(function(){UI.q=v.trim();APP.go('cars');var el=g('vh-q');if(el){el.focus();el.setSelectionRange(el.value.length,el.value.length);}},300);}};
+  APP.register({id:'cars',title:'السيارات',icon:'🚗',source:'نسخة عمل على الجهاز + قراءة برنامج سيارات الشيخ سعد (السحابة: cars_db/main)',
+    load:load,count:function(d){return W?W.cars.length:((d&&d.cars)||[]).length;},cards:cards,render:render,sheets:function(d){if(d&&d.cars)SRC=d;return sheets();}});
+  return {ready:READY,open:open,start:start,pull:pull,undo:undo,saveFile:saveFile,openFile:openFile,cfg:cfgSet,carList:carList,
+    view:function(v){UI.view=v;APP.go('cars');},flt:function(f){UI.view='cards';UI.flt=f;APP.go('cars');},go:function(v,f){UI.view=v;if(f)UI.flt=f;APP.go('cars');},
+    year:function(y,cid){UI.year=+y;APP.go('cars');if(cid)open(cid);},
+    search:function(v){clearTimeout(_qT);_qT=setTimeout(function(){UI.q=v.trim();if(UI.view==='set')UI.view='cards';APP.go('cars');var el=g('vx-q');if(el){el.focus();el.setSelectionRange(el.value.length,el.value.length);}},250);},
+    entry:entry,payFine:payFine,editEnt:editEnt,carForm:carForm,carSave:carSave,carDel:carDel,toggleActive:toggleActive,holderForm:holderForm,hk:hk,holderSave:holderSave,
+    renewForm:renewForm,renewSave:renewSave,evForm:evForm,evSave:evSave,evDel:evDel,docAdd:docAdd,doc:doc,docRen:docRen,docDel:docDel,xls:xls,printList:printList,printCar:printCar,
+    _t:{h2g:h2g,g2h:g2h,normDate:normDate,checks:checks,items:items,costOf:costOf,openFines:openFines,W:function(){return W;},UI:UI,cars:cars,match:match,searchTxt:searchTxt,alerts:alerts,worst:worst}};
 })();
+
 </script>
 
 <!-- ===================== النسخ والمصادر ===================== -->
