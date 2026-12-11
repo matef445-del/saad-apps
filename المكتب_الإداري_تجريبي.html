@@ -182,6 +182,7 @@ tr.tot td{font-weight:800;color:var(--gold2);background:#0b2914}
 .chart text{fill:var(--muted);font-size:11px;font-family:inherit}
 .rtxt{display:flex;gap:4px;align-items:center}
 .rtxt span{flex:1;font-size:12px;color:var(--muted)}
+#whoBar{font-size:12px;color:var(--gold2);margin-top:3px}#wkBar{display:none;align-items:center;gap:8px;flex-wrap:wrap;background:#1f2a12;border-bottom:1px solid #6b5716;color:#f3e3b0;padding:7px 18px;font-size:13px}#view.ro .roOff{opacity:.4;cursor:not-allowed}@media print{#wkBar,#whoBar{display:none!important}}
 .minibtn{background:transparent;border:1px solid var(--line);color:var(--muted);border-radius:7px;padding:1px 6px;cursor:pointer;font-size:11.5px;font-family:inherit}
 .minibtn:hover{border-color:var(--gold);color:var(--gold2)}
 .doclist{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
@@ -254,10 +255,11 @@ table.kv{width:100%;border-collapse:collapse}table.kv th{text-align:right;color:
     <h1>المكتب الإداري</h1>
     <div class="sub">المكتب الإداري للشيخ سعد علي آل عوضه — يقرأ من البرامج الحالية دون أن يعدّل فيها</div>
   </div>
-  <div class="meta"><div id="lastRead">لم تتم القراءة بعد</div></div>
+  <div class="meta"><div id="lastRead">لم تتم القراءة بعد</div><div id="whoBar"></div></div>
   <button class="btn sm noprint" onclick="APP.reload()">🔄 تحديث القراءة</button>
 </header>
 <nav class="nav" id="nav"></nav>
+<div id="wkBar" class="noprint"></div>
 <main id="view"><div class="empty">جارٍ التحميل…</div></main>
 
 <div class="ov" id="ov" onclick="if(event.target===this)closeModal()">
@@ -1061,7 +1063,7 @@ var RE=(function(){
         لا يُكتب شيء إن لم يكن هناك دخول. عند الفتح تُقرأ وتُدمج مع نسخة المتصفح بلا تكرار.
      ٢) مجلد الجهاز: ملف JSON واحد يُحدَّث مع كل تعديل (آخر تعديل دائماً) داخل المجلد المربوط. */
   var SYNC={cloud:'',cloudAt:0,folder:'',folderAt:0,busy:false};
-  function cloudCol(){if(!SETTINGS.reCloud)return null;var db=(typeof fsdb==='function')?fsdb():null;if(!db)return null;var u=null;try{u=firebase.auth().currentUser;}catch(e){}if(!u||!u.uid)return null;return db.collection('office_unified_users').doc(u.uid).collection('store');}
+  function cloudCol(){if(!SETTINGS.reCloud)return null;var db=(typeof fsdb==='function')?fsdb():null;if(!db)return null;var u=null;try{u=firebase.auth().currentUser;}catch(e){}if(!u||!u.uid)return null;return db.collection('office_unified_users').doc((typeof PERM!=='undefined'&&PERM.mode==='staff'&&PERM.ownerUid)?PERM.ownerUid:u.uid).collection('store');}
   var PART=200000;
   function cloudGet(){var c=cloudCol();if(!c)return Promise.resolve(null);
     return c.doc('re_store').get().then(function(s){var h=s&&s.exists&&s.data();if(!h||!h.parts)return null;var ps=[];for(var i=0;i<h.parts;i++)ps.push(c.doc('re_store_p'+i).get());
@@ -3397,6 +3399,369 @@ var BK={
 IDB.get('dirHandle').then(function(h){if(h)BK.dir=h;});
 </script>
 
+<!-- ===================== أمان المنظومة: الصلاحيات والسجل والنسخة الأسبوعية ===================== -->
+<script>
+/* ===================== أمان المنظومة: الصلاحيات + سجل التعديلات + النسخة الأسبوعية =====================
+   - وضع «مستخدم واحد» (الافتراضي الآن): كل شيء كما كان، المسجّل هو المالك.
+   - وضع «تعدد المستخدمين»: يُفعَّل من شاشة «المستخدمون والسجل» (office_config/main)، فيصبح المالك ownerUid
+     وكل حساب آخر يرى فقط ما حُدّد له في office_users/{البريد}.
+   - كل حفظ في نسخ العمل يمرّ على IDB.set، فيُسجَّل في سجل التعديلات (من/متى/ماذا) ويُمنع إن لم تكن للمستخدم صلاحية التعديل.
+*/
+(function(){var D={auditLocal:true,auditCloud:true,auditFolder:false,roLock:true,weekly:true,weeklyAuto:true,weeklyDrive:false,weeklyPrune:false,weeklyKeep:12};
+  for(var k in D)if(SETTINGS[k]===undefined)SETTINGS[k]=D[k];})();
+
+var SEC_PRIV_KEY='SAAD_UNIFIED_SEC_PRIVATE_V1';   /* معرّف عميل Google ومجلد الدرايف: على هذا الجهاز فقط */
+var SECP={driveClientId:'',driveFolderId:''};
+try{var _sp=JSON.parse(localStorage.getItem(SEC_PRIV_KEY)||'null');if(_sp)for(var _sk in _sp)SECP[_sk]=_sp[_sk];}catch(e){}
+function saveSECP(){try{localStorage.setItem(SEC_PRIV_KEY,JSON.stringify(SECP));}catch(e){}}
+
+var ROLES={
+  accountant:{t:'محاسب',p:{custody:'write',rentals:'write',closing:'write',entry:'write',hr:'read',props:'read',cars:'read'}},
+  hr:{t:'شؤون الموظفين',p:{hr:'write',entry:'write',cars:'read'}},
+  holder:{t:'صاحب عهدة',p:{}},
+  viewer:{t:'مشاهد فقط',p:{custody:'read',rentals:'read',closing:'read',hr:'read',entry:'read',props:'read',cars:'read'}},
+  custom:{t:'مخصّص',p:{}}
+};
+var LV={none:'لا يرى',read:'عرض فقط',write:'عرض وتعديل'};
+var SEC_DEPS={closing:['custody','rentals']};   /* التقفيلة تقرأ من العهد والإيجارات */
+var HOLDER_COLS=['custody_ismail_db','custody_abdulrahman_db'];
+var PERM_KEY='SAAD_UNIFIED_PERM_CACHE_V1';
+
+var PERM={
+  mode:'single',uid:'',email:'',name:'',role:'',perms:{},cols:[],ownerUid:'',multi:false,err:'',
+  isOwner:function(){return this.mode==='single'||this.mode==='owner'||this.mode==='offline';},
+  lvl:function(s){if(this.isOwner())return 'write';return this.perms[s]||'none';},
+  canRead:function(s){var l=this.lvl(s);return l==='read'||l==='write';},
+  canWrite:function(s){return this.lvl(s)==='write';},
+  who:function(){return {uid:this.uid,email:this.email,name:this.name||this.email||'—',role:this.isOwner()?'المالك':((ROLES[this.role]||{}).t||this.role||'—')};},
+  modeText:function(){return {single:'مستخدم واحد (كل شيء لك كما الآن)',owner:'تعدد المستخدمين — أنت المالك',staff:'مستخدم بصلاحيات محددة',denied:'لا صلاحية',offline:'نسخة من ملف'}[this.mode]||this.mode;},
+  init:function(){
+    var self=this;if(!APP._all)APP._all=APP.modules.slice();
+    self.err='';self.perms={};self.cols=[];self.name='';self.role='';
+    var u=null;try{u=firebase.auth().currentUser;}catch(e){}
+    if(!u){self.mode=APP.offline?'offline':'single';self.uid='';self.email='';return Promise.resolve(self.apply());}
+    self.uid=u.uid;self.email=String(u.email||'').toLowerCase();
+    var db=fsdb();if(!db){self.mode='single';return Promise.resolve(self.apply());}
+    return db.collection('office_config').doc('main').get().then(function(s){
+      var c=s&&s.exists&&s.data()||null;self.ownerUid=c&&c.ownerUid||'';self.multi=!!(c&&c.ownerUid&&c.multi!==false);
+      if(!self.multi){self.mode='single';return;}
+      if(c.ownerUid===u.uid){self.mode='owner';return;}
+      return db.collection('office_users').doc(self.email).get().then(function(d){
+        var x=d&&d.exists&&d.data();
+        if(!x||x.active!==true){self.mode='denied';return;}
+        self.mode='staff';self.name=x.name||'';self.role=x.role||'';self.perms=x.perms||{};self.cols=x.cols||[];
+      });
+    }).catch(function(e){
+      var c=null;try{c=JSON.parse(localStorage.getItem(PERM_KEY)||'null');}catch(_){}
+      if(c&&c.uid===u.uid){['mode','name','role','perms','cols','ownerUid','multi'].forEach(function(k){self[k]=c[k];});self.err='تعذّرت قراءة الصلاحيات من السحابة، تُطبَّق آخر صلاحيات محفوظة على هذا الجهاز';}
+      else if(String(e&&e.code||'').indexOf('permission')>=0){self.mode='denied';self.err='الحساب ليس له صلاحية';}
+      else{self.mode='single';self.err='تعذّرت قراءة إعدادات المستخدمين من السحابة';}
+    }).then(function(){
+      try{localStorage.setItem(PERM_KEY,JSON.stringify({uid:self.uid,mode:self.mode,name:self.name,role:self.role,perms:self.perms,cols:self.cols,ownerUid:self.ownerUid,multi:self.multi}));}catch(e){}
+      return self.apply();
+    });
+  },
+  apply:function(){
+    var self=this;if(!APP._all)APP._all=APP.modules.slice();
+    APP.modules=APP._all.filter(function(m){return self.canRead(m.id);});
+    try{document.body.classList.toggle('staffmode',!self.isOwner());}catch(e){}
+    var w=g('whoBar');if(w){var x=self.who();w.innerHTML=(self.uid?'👤 '+esc(x.name)+' — '+esc(x.role):'')+(self.err?' <span class="badge b-warn">'+esc(self.err)+'</span>':'');}
+    return true;
+  },
+  /* القسم المعروض للمشاهدة فقط: لافتة + تعطيل أزرار التعديل (والحماية الحقيقية في قواعد السحابة وفي منع الحفظ) */
+  WR:/حذف|تعديل|عدّل|أضف|إضافة|سجّل|حفظ|احفظ|استيراد|استورد|ابدأ|بدء|تجديد|جدّد|سداد|سدّد|اربط|ربط|ارفع|رفع|اعتمد|اعتماد|إلغاء|ألغ|تراجع|إعادة|انقل|نقل|دمج|صرف|استلام|تسجيل|امسح|مسح|جديد|＋|^\s*\+/,
+  lockView:function(id){
+    var v=g('view'),self=this;if(!v)return;if(self._mo){self._mo.disconnect();self._mo=null;}v.classList.remove('ro');
+    if(self.isOwner()||id==='home'||id==='security'||id==='backup'||!SETTINGS.roLock||self.canWrite(id))return;
+    v.classList.add('ro');
+    var run=function(){
+      if(!v.querySelector('.roBanner'))v.insertAdjacentHTML('afterbegin','<div class="notice roBanner">👁️ هذا القسم متاح لك للعرض فقط. لا يُحفظ أي تعديل.</div>');
+      v.querySelectorAll('button,input[type=file],[contenteditable=true]').forEach(function(b){if(b.dataset.roDone)return;b.dataset.roDone='1';
+        if(b.tagName!=='BUTTON'||self.WR.test(b.textContent||'')){b.disabled=true;b.title='عرض فقط';b.classList.add('roOff');if(b.isContentEditable)b.contentEditable='false';}});
+    };
+    run();try{self._mo=new MutationObserver(function(){if(self._lk)return;self._lk=1;setTimeout(function(){self._lk=0;run();},0);});self._mo.observe(v,{childList:true,subtree:true});}catch(e){}
+  }
+};
+
+/* ---------- ربط التنقّل بالصلاحيات ---------- */
+(function(){
+  var oGo=APP.go;
+  APP.buildNav=function(){
+    var cur=this.cur,own=PERM.isOwner();
+    var tabs=[{id:'home',t:'🏠 الرئيسية'}].concat(this.modules.map(function(m){return {id:m.id,t:m.icon+' '+m.title+(!own&&!PERM.canWrite(m.id)?' 👁️':'')};}));
+    if(own)tabs.push({id:'backup',t:'💾 النسخ والمصادر'},{id:'security',t:'🔐 المستخدمون والسجل'});
+    g('nav').innerHTML=tabs.map(function(x){return '<button class="'+(x.id===cur?'on':'')+'" onclick="APP.go(\''+x.id+'\')">'+x.t+'</button>';}).join('');
+  };
+  APP.go=function(id,opt){
+    if(PERM.mode==='denied'){this.cur='home';this.buildNav();g('view').innerHTML='<div class="notice err">حسابك ('+esc(PERM.email)+') غير مفعّل في المكتب الإداري. تواصل مع المالك ليحدّد لك صلاحياتك.</div>';return;}
+    if((id==='security'||id==='backup')&&!PERM.isOwner())id='home';
+    if(id==='security'){this.cur=id;this.buildNav();window.scrollTo(0,0);SEC.render(g('view'));PERM.lockView(id);return;}
+    if(id!=='home'&&id!=='backup'&&!PERM.canRead(id)){toast('ليس لديك صلاحية لهذا القسم');id='home';}
+    oGo.call(this,id,opt);PERM.lockView(id);
+  };
+})();
+
+/* ---------- سجل التعديلات ---------- */
+var KEYSEC={re_store:'rentals',closing_store:'closing',closing_cfg:'closing',payroll_ws_v1:'hr',payroll_ws_media_v1:'hr',cars_ws_v1:'cars',cars_ws_media_v1:'cars'};
+var SECT={custody:'العهد',rentals:'العقار — الإيجارات',closing:'التقفيلة السنوية',hr:'الرواتب وشؤون الموظفين',entry:'القيد الموحّد',props:'الممتلكات',cars:'السيارات',security:'المستخدمون والصلاحيات',backup:'النسخ'};
+var FN={name:'الاسم',amount:'المبلغ',date:'التاريخ',desc:'البيان',basic:'الراتب الأساسي',plate:'اللوحة',st:'الحالة',type:'النوع',note:'ملاحظة',notes:'ملاحظات',phone:'الجوال',title:'العنوان',label:'التصنيف',tenant:'المستأجر',unit:'الوحدة',inv:'رقم الفاتورة',car:'السيارة',emp:'الموظف',paid:'مسدّد',in:'إيداع',out:'سحب',prop:'العقار',cat:'التصنيف',holder:'صاحب العهدة',license_exp:'انتهاء الاستمارة',ins_exp:'انتهاء التأمين',events:'الأحداث'};
+var AUD={
+  log:[],base:{},ready:{},timers:{},pend:{},lastLogT:{},cloud:[],
+  init:function(){var self=this;return IDB.get('audit_log').then(function(l){if(Array.isArray(l))self.log=l.concat(self.log.filter(function(x){return !l.some(function(y){return y.id===x.id;});}));});},
+  secOf:function(k,path){var s=KEYSEC[k];if(s==='hr'&&/^entries/.test(path||''))return 'entry';return s;},
+  js:function(x){try{return JSON.stringify(x);}catch(e){return String(x);}},
+  lab:function(r){return String(r.name||r.desc||r.plate||r.title||r.label||r.tenant||r.file||r.date||r.id);},
+  map:function(v){var self=this,m={};if(!v||typeof v!=='object')return {'*':[self.js(v),'']};
+    Object.keys(v).forEach(function(k){if(/^(savedAt|log|_at|_syncedAt|_t)$/.test(k))return;var x=v[k];
+      if(Array.isArray(x)&&x.length&&x.every(function(r){return r&&typeof r==='object'&&r.id!=null;})){x.forEach(function(r){m[k+'#'+r.id]=[self.js(r),self.lab(r)];});}
+      else m[k]=[self.js(x),''];});return m;},
+  short:function(x){var s=typeof x==='string'?x:this.js(x);if(s==null)s='—';s=String(s);return s.length>60?s.slice(0,57)+'…':s;},
+  diff:function(a,b){var self=this,out=[];a=a||{};b=b||{};
+    Object.keys(b).forEach(function(k){var p=k.split('#');
+      if(!(k in a)){out.push({op:'add',path:p[0],id:p[1]||'',label:b[k][1]||k});return;}
+      if(a[k][0]===b[k][0])return;
+      var c={op:'edit',path:p[0],id:p[1]||'',label:b[k][1]||k,fields:[]};
+      if(p[1]){try{var o=JSON.parse(a[k][0]),n=JSON.parse(b[k][0]);Object.keys(Object.assign({},o,n)).forEach(function(f){if(f==='upd'||f==='savedAt')return;if(self.js(o[f])!==self.js(n[f])&&c.fields.length<8)c.fields.push({f:f,a:self.short(o[f]),b:self.short(n[f])});});}catch(e){}}
+      out.push(c);});
+    Object.keys(a).forEach(function(k){if(!(k in b)){var p=k.split('#');out.push({op:'del',path:p[0],id:p[1]||'',label:a[k][1]||k});}});
+    return out;},
+  /* أول مرة لكل مفتاح في الجلسة: نقرأ القيمة القديمة من الجهاز كأساس للمقارنة */
+  prime:function(k){var self=this;if(!self.ready[k])self.ready[k]=IDB.get(k).then(function(v){if(!self.base[k])self.base[k]=self.map(v);var lg=v&&v.log;self.lastLogT[k]=lg&&lg[0]&&lg[0].t||0;});return self.ready[k];},
+  track:function(k,v){var self=this;self.pend[k]=v;clearTimeout(self.timers[k]);self.timers[k]=setTimeout(function(){self.flush(k);},1200);},
+  flush:function(k){var self=this,v=self.pend[k];delete self.pend[k];if(v===undefined)return;
+    var nm=self.map(v),ch=self.diff(self.base[k],nm);self.base[k]=nm;
+    var msgs=[];if(v&&Array.isArray(v.log)){var lt=self.lastLogT[k]||0;v.log.forEach(function(x){if(x&&x.t>lt&&msgs.length<10)msgs.push(x.m);});if(v.log[0])self.lastLogT[k]=v.log[0].t;}
+    if(!ch.length&&!msgs.length)return;
+    var bySec={};ch.forEach(function(c){var s=self.secOf(k,c.path);(bySec[s]=bySec[s]||[]).push(c);});
+    if(!ch.length)bySec[KEYSEC[k]]=[];
+    Object.keys(bySec).forEach(function(s){var cs=bySec[s];self.add({sec:s,key:k,msgs:msgs,changes:cs.slice(0,40),n:{add:cs.filter(function(c){return c.op==='add';}).length,edit:cs.filter(function(c){return c.op==='edit';}).length,del:cs.filter(function(c){return c.op==='del';}).length}});});
+  },
+  media:function(k,v){var self=this;clearTimeout(self.timers[k]);self.timers[k]=setTimeout(function(){var n=0;try{n=Object.keys(v||{}).length;}catch(e){}self.add({sec:KEYSEC[k],key:k,msgs:['تحديث المرفقات والمستندات ('+n+' ملف/مجموعة)'],changes:[],n:{add:0,edit:1,del:0}});},1200);},
+  summary:function(e){var p=[];if(e.msgs&&e.msgs.length)p.push(e.msgs.join(' · '));var n=e.n||{};var c=[];if(n.add)c.push('إضافة '+n.add);if(n.edit)c.push('تعديل '+n.edit);if(n.del)c.push('حذف '+n.del);if(c.length)p.push('('+c.join('، ')+')');return p.join(' ')||'تعديل';},
+  add:function(o){var self=this,w=PERM.who();
+    var e=Object.assign({id:'a'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),at:Date.now(),uid:w.uid,email:w.email,name:w.name,role:w.role},o);
+    e.sum=self.summary(e);self.log.unshift(e);if(self.log.length>5000)self.log.length=5000;
+    if(SETTINGS.auditLocal)IDB._rawSet('audit_log',self.log);
+    if(SETTINGS.auditFolder)self.toFolder(true);
+    if(SETTINGS.auditCloud&&(PERM.mode==='owner'||PERM.mode==='staff'))self.push(e);
+    if(APP.cur==='security'&&g('audTbl'))SEC.drawLog();
+    return e;},
+  push:function(e){var db=fsdb();if(!db)return;var self=this;
+    var d={uid:PERM.uid,email:e.email,name:e.name,role:e.role,lid:e.id,atMs:e.at,sec:e.sec,key:e.key,sum:e.sum,msgs:e.msgs||[],changes:e.changes||[],n:e.n||{},at:firebase.firestore.FieldValue.serverTimestamp()};
+    try{d=JSON.parse(JSON.stringify(Object.assign({},d,{at:null})));d.at=firebase.firestore.FieldValue.serverTimestamp();}catch(x){}
+    db.collection('office_audit').add(d).then(function(r){e.cid=r.id;if(SETTINGS.auditLocal)IDB._rawSet('audit_log',self.log);}).catch(function(err){e.cloudErr=String(err&&err.message||err).slice(0,80);});},
+  toFolder:function(silent){var self=this;clearTimeout(self._ft);return new Promise(function(res){self._ft=setTimeout(function(){
+    var h=BK.dir;if(!h){if(!silent)toast('اربط مجلداً من «النسخ والمصادر» أولاً');res(false);return;}
+    (h.queryPermission?h.queryPermission({mode:'readwrite'}):Promise.resolve('granted')).then(function(p){return p==='granted'||silent?p:h.requestPermission({mode:'readwrite'});}).then(function(p){
+      if(p!=='granted')return false;return h.getFileHandle('سجل_التعديلات_المكتب_الإداري.json',{create:true}).then(function(fh){return fh.createWritable();}).then(function(ws){return ws.write(JSON.stringify(self.log,null,1)).then(function(){return ws.close();});}).then(function(){if(!silent)toast('حُفظ السجل في المجلد ✓');return true;});
+    }).then(res).catch(function(){res(false);});},silent?2000:0);});}
+};
+
+/* ---------- غلاف الحفظ: منع بلا صلاحية + تسجيل التعديل ---------- */
+(function(){
+  var oSet=IDB.set.bind(IDB);IDB._rawSet=oSet;
+  IDB.set=function(k,v){
+    var s=KEYSEC[k];if(!s)return oSet(k,v);
+    var ok=PERM.canWrite(s)||(s==='hr'&&PERM.canWrite('entry'));
+    if(!ok){toast('لا تملك صلاحية التعديل في «'+(SECT[s]||s)+'» — لم يُحفظ شيء');return Promise.resolve(false);}
+    if(/_media_/.test(k)){AUD.media(k,v);return oSet(k,v);}
+    return AUD.prime(k).then(function(){AUD.track(k,v);return oSet(k,v);});
+  };
+})();
+
+/* ---------- النسخة الأسبوعية الكاملة (مجلد على الجهاز + Google Drive عند تفعيله) ---------- */
+var WK_AT_KEY='SAAD_UNIFIED_WEEKLY_AT';
+var WK={dir:null,busy:false,
+  last:function(){return +(localStorage.getItem(WK_AT_KEY)||0);},
+  due:function(){return !!SETTINGS.weekly&&Date.now()-this.last()>=7*864e5;},
+  fname:function(){return 'نسخة_أسبوعية_المكتب_الإداري_'+today()+'.json';},
+  dump:function(){
+    return IDB.open().then(function(db){return new Promise(function(res){var out={};try{var rq=db.transaction('kv','readonly').objectStore('kv').openCursor();
+      rq.onsuccess=function(){var c=rq.result;if(c){var k=String(c.key);if(!/Handle$/.test(k)&&k!=='snapshot')out[k]=c.value;c.continue();}else res(out);};rq.onerror=function(){res(out);};}catch(e){res(out);}});})
+    .then(function(kv){var st={};for(var k in SETTINGS)st[k]=SETTINGS[k];
+      return {app:'saad_unified_full',version:1,savedAt:Date.now(),by:PERM.who(),settings:st,snapshot:APP.snapshot(),kv:kv,audit:AUD.log};});
+  },
+  perm:function(h,ask){if(!h)return Promise.resolve('none');return (h.queryPermission?h.queryPermission({mode:'readwrite'}):Promise.resolve('granted')).then(function(p){return p==='granted'||!ask?p:h.requestPermission({mode:'readwrite'});});},
+  link:function(){if(!window.showDirectoryPicker){toast('المتصفح لا يدعم ربط مجلد. استخدم Chrome أو Edge');return;}
+    window.showDirectoryPicker({mode:'readwrite'}).then(function(h){WK.dir=h;IDB._rawSet('weekDirHandle',h);toast('تم ربط مجلد النسخ الأسبوعية: '+h.name);APP.go('backup');}).catch(function(){});},
+  toDir:function(txt,ask){var h=WK.dir;return WK.perm(h,ask).then(function(p){if(p!=='granted')return false;var nm=WK.fname();
+      return h.getFileHandle(nm,{create:true}).then(function(fh){return fh.createWritable();}).then(function(ws){return ws.write(txt).then(function(){return ws.close();});}).then(function(){return WK.prune(h);}).then(function(){return true;});});},
+  prune:function(h){if(!SETTINGS.weeklyPrune||!h.values)return Promise.resolve();var keep=Math.max(2,+SETTINGS.weeklyKeep||12),names=[];
+    return (async function(){for await(var e of h.values()){if(e.kind==='file'&&/^نسخة_أسبوعية_المكتب_الإداري_\d{4}-\d\d-\d\d\.json$/.test(e.name))names.push(e.name);}
+      names.sort().reverse();for(var i=keep;i<names.length;i++){try{await h.removeEntry(names[i]);}catch(x){}}})();},
+  gis:function(){if(window.google&&google.accounts&&google.accounts.oauth2)return Promise.resolve();
+    return new Promise(function(res,rej){var s=document.createElement('script');s.src='https://accounts.google.com/gsi/client';s.onload=function(){res();};s.onerror=function(){rej(new Error('تعذّر تحميل مكتبة Google'));};document.head.appendChild(s);});},
+  token:function(){if(!SECP.driveClientId)return Promise.reject(new Error('أدخل معرّف عميل Google أولاً'));
+    return WK.gis().then(function(){return new Promise(function(res,rej){var tc=google.accounts.oauth2.initTokenClient({client_id:SECP.driveClientId,scope:'https://www.googleapis.com/auth/drive.file',callback:function(r){if(r&&r.access_token)res(r.access_token);else rej(new Error((r&&r.error)||'لم يُمنح الإذن'));},error_callback:function(e){rej(new Error((e&&e.type)||'أُغلقت نافذة Google'));}});tc.requestAccessToken({prompt:''});});});},
+  folder:function(tok){var H={Authorization:'Bearer '+tok};
+    function mk(){return fetch('https://www.googleapis.com/drive/v3/files',{method:'POST',headers:Object.assign({'Content-Type':'application/json'},H),body:JSON.stringify({name:'نسخ المكتب الإداري الأسبوعية',mimeType:'application/vnd.google-apps.folder'})}).then(function(r){return r.json();}).then(function(j){if(!j.id)throw new Error('تعذّر إنشاء مجلد الدرايف');SECP.driveFolderId=j.id;saveSECP();return j.id;});}
+    if(!SECP.driveFolderId)return mk();
+    return fetch('https://www.googleapis.com/drive/v3/files/'+SECP.driveFolderId+'?fields=id,trashed',{headers:H}).then(function(r){return r.ok?r.json():{};}).then(function(j){return j.id&&!j.trashed?j.id:mk();});},
+  toDrive:function(txt){return WK.token().then(function(tok){return WK.folder(tok).then(function(fid){
+      var b='wk'+Date.now(),meta={name:WK.fname(),parents:[fid],mimeType:'application/json'};
+      var body='--'+b+'\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n'+JSON.stringify(meta)+'\r\n--'+b+'\r\nContent-Type: application/json\r\n\r\n'+txt+'\r\n--'+b+'--';
+      return fetch('https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart',{method:'POST',headers:{Authorization:'Bearer '+tok,'Content-Type':'multipart/related; boundary='+b},body:body}).then(function(r){if(!r.ok)throw new Error('رفض الدرايف الرفع ('+r.status+')');return true;});});});},
+  /* manual=true: من زر (يسمح بطلب الإذن ونافذة Google) */
+  run:function(manual){if(WK.busy)return Promise.resolve(false);WK.busy=true;var res={dir:null,drive:null,dl:false};
+    return WK.dump().then(function(d){var txt=JSON.stringify(d);
+      var p=WK.dir?WK.toDir(txt,manual).then(function(x){res.dir=x;},function(e){res.dir=false;res.dirErr=e.message;}):Promise.resolve();
+      return p.then(function(){if(SETTINGS.weeklyDrive&&manual)return WK.toDrive(txt).then(function(){res.drive=true;},function(e){res.drive=false;res.driveErr=e.message;});})
+      .then(function(){if(manual&&!res.dir&&!res.drive){var bl=new Blob([txt],{type:'application/json'}),a=document.createElement('a');a.href=URL.createObjectURL(bl);a.download=WK.fname();document.body.appendChild(a);a.click();setTimeout(function(){URL.revokeObjectURL(a.href);a.remove();},1500);res.dl=true;}});
+    }).then(function(){var okAny=res.dir||res.drive||res.dl;if(okAny){localStorage.setItem(WK_AT_KEY,String(Date.now()));AUD.add({sec:'backup',key:'weekly',msgs:['نسخة أسبوعية كاملة: '+[res.dir?'مجلد الجهاز':'',res.drive?'Google Drive':'',res.dl?'تنزيل':''].filter(Boolean).join(' + ')],changes:[],n:{}});}
+      if(manual)toast(okAny?'تمت النسخة الأسبوعية ✓'+(res.driveErr?' — الدرايف: '+res.driveErr:''):'لم تُحفظ: '+(res.dirErr||res.driveErr||'—'));
+      WK.bar();WK.busy=false;return res;},function(e){WK.busy=false;if(manual)toast('تعذّرت النسخة: '+(e&&e.message||e));return res;});},
+  check:function(){if(!PERM.isOwner()||PERM.mode==='offline'){WK.bar();return Promise.resolve();}
+    if(!WK.due()){WK.bar();return Promise.resolve();}
+    if(SETTINGS.weeklyAuto&&WK.dir)return WK.perm(WK.dir,false).then(function(p){if(p==='granted'&&!SETTINGS.weeklyDrive)return WK.run(false);WK.bar();});
+    WK.bar();return Promise.resolve();},
+  bar:function(){var b=g('wkBar');if(!b)return;if(PERM.isOwner()&&PERM.mode!=='offline'&&WK.due()){b.innerHTML='🗓️ حان موعد النسخة الأسبوعية الكاملة'+(WK.last()?' (آخر نسخة '+fmtTime(WK.last())+')':' (لم تُعمل نسخة أسبوعية بعد)')+' <button class="btn sm" onclick="WK.run(true)">احفظ النسخة الآن</button> <button class="btn ghost sm" onclick="g(\'wkBar\').style.display=\'none\'">لاحقاً</button>';b.style.display='flex';}else{b.style.display='none';b.innerHTML='';}},
+  restore:function(inp){var f=inp.files&&inp.files[0];if(!f)return;var r=new FileReader();r.onload=function(){try{var d=JSON.parse(r.result);if(!d||d.app!=='saad_unified_full'||!d.kv)throw new Error('الملف ليس نسخة كاملة من المكتب الإداري');
+      var ks=Object.keys(d.kv);if(!confirm('استعادة نسخة '+fmtTime(d.savedAt)+' ('+ks.length+' مجموعة بيانات)؟\nستحلّ محل نسخ العمل الحالية على هذا الجهاز. يُحفظ قبلها تنزيل للنسخة الحالية احتياطاً.'))return;
+      WK.dump().then(function(cur){var bl=new Blob([JSON.stringify(cur)],{type:'application/json'}),a=document.createElement('a');a.href=URL.createObjectURL(bl);a.download='قبل_الاستعادة_'+nowStamp()+'.json';document.body.appendChild(a);a.click();
+        return Promise.all(ks.map(function(k){return IDB._rawSet(k,d.kv[k]);})).then(function(){if(d.snapshot)return IDB._rawSet('snapshot',d.snapshot);});})
+      .then(function(){AUD.add({sec:'backup',key:'restore',msgs:['استعادة نسخة كاملة بتاريخ '+fmtTime(d.savedAt)],changes:[],n:{}});toast('تمت الاستعادة، يُعاد التحميل…');setTimeout(function(){location.reload();},1200);});
+    }catch(e){toast(e.message||'ملف غير صالح');}inp.value='';};r.readAsText(f);},
+  box:function(){var s=SETTINGS;function sw(k,t,d){return '<div class="sw"><div class="t"><b>'+t+'</b><span>'+d+'</span></div><label class="tog"><input type="checkbox" '+(s[k]?'checked':'')+' onchange="BK.setOpt(\''+k+'\',this.checked);WK.bar()"><i></i></label></div>';}
+    return '<div class="sec" id="wkBox"><div class="box"><h3>🗓️ النسخة الأسبوعية الكاملة</h3>'+
+      '<div class="note">نسخة واحدة تضم كل شيء: بيانات كل الأقسام، نسخ العمل (الرواتب، القيد الموحّد، السيارات، الكشوف، التقفيلة)، المرفقات، وسجل التعديلات. آخر نسخة: <b>'+(WK.last()?fmtTime(WK.last()):'لم تُعمل بعد')+'</b>.</div>'+
+      sw('weekly','تذكير بالنسخة الأسبوعية','كل ٧ أيام يظهر شريط أعلى البرنامج بزر الحفظ')+
+      sw('weeklyAuto','الحفظ التلقائي في مجلد النسخ الأسبوعية إن أمكن','يعمل بصمت إذا كان المجلد مربوطاً والإذن ممنوحاً؛ وإلا يظهر الشريط لتضغط بنفسك')+
+      sw('weeklyDrive','رفع نسخة أيضاً إلى Google Drive','يحتاج معرّف عميل Google (مرة واحدة). يُطلب إذنك من نافذة Google عند الضغط')+
+      sw('weeklyPrune','حذف النسخ الأسبوعية الأقدم من المجلد','متوقف: كل النسخ تبقى. عند تشغيله يُبقي آخر '+(+s.weeklyKeep||12)+' نسخة')+
+      '<div class="sw"><div class="t"><b>عدد النسخ التي تبقى عند تشغيل الحذف</b><span>من ٢ فأكثر</span></div><input type="number" min="2" value="'+(+s.weeklyKeep||12)+'" style="width:70px" onchange="BK.setOpt(\'weeklyKeep\',Math.max(2,+this.value||12))"></div>'+
+      '<div class="sw"><div class="t"><b>معرّف عميل Google للدرايف</b><span>يُحفظ على هذا الجهاز فقط ولا يُرفع للموقع</span></div><input dir="ltr" style="width:260px" placeholder="xxxx.apps.googleusercontent.com" value="'+esc(SECP.driveClientId)+'" onchange="SECP.driveClientId=this.value.trim();saveSECP();toast(\'حُفظ ✓\')"></div>'+
+      '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">'+
+        '<button class="btn sm" onclick="WK.run(true)">💾 احفظ النسخة الأسبوعية الآن</button>'+
+        '<button class="btn ghost sm" onclick="WK.link()">📁 ربط مجلد النسخ الأسبوعية</button>'+
+        '<button class="btn ghost sm" onclick="g(\'wkFile\').click()">⬆ استعادة من نسخة كاملة</button><input type="file" id="wkFile" accept=".json" style="display:none" onchange="WK.restore(this)">'+
+      '</div><div class="note">مجلد النسخ الأسبوعية: <b>'+esc(WK.dir?WK.dir.name:'غير مربوط')+'</b>. اقتراح: مجلد داخل Google Drive أو OneDrive على جهازك، فيُرفع تلقائياً للسحابة وتبقى نسخة على الجهاز.</div></div></div>';}
+};
+IDB.get('weekDirHandle').then(function(h){if(h)WK.dir=h;});
+(function(){var oR=BK.render;BK.render=function(host){oR(host);host.insertAdjacentHTML('beforeend',WK.box());};})();
+setInterval(function(){try{WK.check();}catch(e){}},36e5);
+
+/* ---------- شاشة المستخدمون والصلاحيات والسجل (للمالك فقط) ---------- */
+var RULES_TPL="rules_version = '2';\n// قواعد Firestore المقترحة لمنظومة «المكتب الإداري» — متعددة المستخدمين\n// لم تُنشر بعد. OWNER_UID تُستبدل برقم حساب محمد (يظهر في شاشة «المستخدمون والسجل» مع زر نسخ القواعد جاهزة).\n// الفكرة:\n//  - المالك (محمد): كل شيء في كل البرامج كما الآن.\n//  - أي حساب آخر: لا يرى شيئاً إلا ما حدّده المالك في office_users/{البريد}.\n//  - سجل التعديلات office_audit: كل مستخدم يضيف فقط، باسمه وبوقت الخادم؛ التعديل والحذف للمالك وحده.\nservice cloud.firestore {\n  match /databases/{database}/documents {\n\n    function signedIn() { return request.auth != null; }\n    function isOwner() { return signedIn() && request.auth.uid == 'OWNER_UID'; }\n    function myEmail() { return signedIn() && request.auth.token.email != null ? request.auth.token.email.lower() : '-'; }\n    function myPath() { return /databases/$(database)/documents/office_users/$(myEmail()); }\n    function active() { return signedIn() && exists(myPath()) && get(myPath()).data.active == true; }\n    function me() { return get(myPath()).data; }\n    function lvl(s) { return active() ? me().get('perms', {}).get(s, 'none') : 'none'; }\n    function canRead(s) { return isOwner() || lvl(s) in ['read', 'write']; }\n    function canWrite(s) { return isOwner() || lvl(s) == 'write'; }\n    function hasCol(c) { return active() && c in me().get('cols', []); }\n\n    // ١) المالك: كل المجموعات في كل البرامج (حتى لا يتعطّل أي برنامج قديم)\n    match /{document=**} {\n      allow read, write: if isOwner();\n    }\n\n    // ٢) إعدادات المنظومة: يقرؤها أي حساب مسجّل، ويكتبها المالك فقط (من القاعدة ١)\n    match /office_config/{d} {\n      allow read: if signedIn();\n    }\n\n    // ٣) ملف المستخدم: يقرأ ملفه فقط، ولا يعدّله أبداً\n    match /office_users/{email} {\n      allow read: if signedIn() && email == myEmail();\n    }\n\n    // ٤) سجل التعديلات: إضافة فقط باسمه ووقت الخادم؛ يقرأ ما كتبه هو فقط\n    match /office_audit/{id} {\n      allow create: if active()\n        && request.resource.data.uid == request.auth.uid\n        && request.resource.data.at == request.time;\n      allow read: if active() && resource.data.uid == request.auth.uid;\n    }\n\n    // ٥) أقسام المكتب الإداري ومصادرها\n    match /custody_expenses_db/{rest=**} {\n      allow read: if canRead('custody') || canRead('closing');\n      allow write: if canWrite('custody');\n    }\n    match /custody_attachments_db/{rest=**} {\n      allow read: if canRead('custody');\n      allow write: if canWrite('custody');\n    }\n    match /custody_archive_expenses_db/{rest=**} {\n      allow read: if canRead('custody') || canRead('closing');\n    }\n    match /saad_apps/payroll_data {\n      allow read: if canRead('hr');\n      allow write: if canWrite('hr');\n    }\n    match /saad_apps/payroll_data/{rest=**} {\n      allow read: if canRead('hr');\n      allow write: if canWrite('hr');\n    }\n    match /property_registry_db/{rest=**} {\n      allow read: if canRead('props');\n      allow write: if canWrite('props');\n    }\n    match /property_attachments_db/{rest=**} {\n      allow read: if canRead('props');\n      allow write: if canWrite('props');\n    }\n    match /cars_db/{rest=**} {\n      allow read: if canRead('cars');\n      allow write: if canWrite('cars');\n    }\n    // كشوف حساب العقار 3003 محفوظة تحت حساب المالك\n    match /office_unified_users/{owner}/store/{d} {\n      allow read: if owner == 'OWNER_UID' && (canRead('rentals') || canRead('closing'));\n      allow write: if owner == 'OWNER_UID' && canWrite('rentals');\n    }\n\n    // ٦) برامج أصحاب العهد: كل صاحب عهدة يصل لمجموعته فقط (custody_<الاسم>_db)\n    match /{col}/{rest=**} {\n      allow read, write: if col.matches('custody_[a-z]+_db')\n        && !(col in ['custody_expenses_db', 'custody_attachments_db'])\n        && hasCol(col);\n    }\n  }\n}\n";
+var SEC={
+  users:[],cloudLoaded:false,cloudErr:'',f:{u:'',s:'',q:'',from:'',to:''},
+  secs:function(){return (APP._all||APP.modules).map(function(m){return {id:m.id,t:m.title,icon:m.icon};});},
+  render:function(host){var self=this,s=SETTINGS;
+    function sw(k,t,d){return '<div class="sw"><div class="t"><b>'+t+'</b><span>'+d+'</span></div><label class="tog"><input type="checkbox" '+(s[k]?'checked':'')+' onchange="BK.setOpt(\''+k+'\',this.checked)"><i></i></label></div>';}
+    var h='<div class="grid2">';
+    h+='<div class="box"><h3>🔐 وضع المنظومة</h3><div class="note">الوضع الحالي: <b>'+esc(PERM.modeText())+'</b><br>حسابك: <span dir="ltr">'+esc(PERM.email||'—')+'</span><br>رقم حسابك (UID): <code dir="ltr">'+esc(PERM.uid||'—')+'</code></div>'+
+      (PERM.multi?'<button class="btn ghost sm" onclick="SEC.setMulti(false)">⏸ إيقاف وضع تعدد المستخدمين</button>':'<button class="btn sm" onclick="SEC.setMulti(true)">▶ تفعيل وضع تعدد المستخدمين</button>')+
+      '<div class="note">قبل التفعيل: انشر القواعد المقترحة في Firebase (الزر في المربع التالي)، ثم أنشئ حساب كل موظف من Firebase ← Authentication ← Add user بنفس البريد الذي تضيفه هنا.</div></div>';
+    h+='<div class="box"><h3>📜 قواعد السحابة المقترحة</h3><div class="note">قواعد جاهزة برقم حسابك: أنت ترى كل شيء في كل البرامج، وأي حساب آخر يرى فقط ما تحدده هنا، وسجل التعديلات لا يعدّله ولا يحذفه غيرك. لا تُطبَّق إلا إذا لصقتها بنفسك في Firebase ← Firestore ← Rules.</div>'+
+      '<div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn sm" onclick="SEC.copyRules()">📋 نسخ القواعد</button><button class="btn ghost sm" onclick="SEC.dlRules()">⬇ تنزيلها كملف</button></div></div>';
+    h+='</div>';
+    h+='<div class="sec"><h2>👥 المستخدمون <span class="hint">'+(self.cloudErr?esc(self.cloudErr):(self.cloudLoaded?'من السحابة + نسخة على الجهاز':'نسخة على الجهاز'))+'</span></h2>'+
+      '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px"><button class="btn sm" onclick="SEC.edit()">＋ إضافة مستخدم</button><button class="btn ghost sm" onclick="SEC.loadUsers(true)">🔄 تحديث من السحابة</button></div><div id="usrTbl"></div></div>';
+    h+='<div class="sec"><h2>🧾 سجل التعديلات <span class="hint">من عدّل، متى، وماذا تغيّر</span></h2><div class="filters" style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px">'+
+      '<select onchange="SEC.f.u=this.value;SEC.drawLog()"><option value="">كل المستخدمين</option></select>'+
+      '<select onchange="SEC.f.s=this.value;SEC.drawLog()"><option value="">كل الأقسام</option>'+Object.keys(SECT).map(function(k){return '<option value="'+k+'">'+esc(SECT[k])+'</option>';}).join('')+'</select>'+
+      '<input type="date" onchange="SEC.f.from=this.value;SEC.drawLog()" title="من"><input type="date" onchange="SEC.f.to=this.value;SEC.drawLog()" title="إلى">'+
+      '<input type="search" placeholder="بحث في الوصف" oninput="SEC.f.q=this.value;SEC.drawLog()">'+
+      '<button class="btn ghost sm" onclick="SEC.loadCloudLog()">☁️ جلب سجل كل المستخدمين</button><button class="btn ghost sm" onclick="SEC.xls()">⬇ Excel</button><button class="btn ghost sm" onclick="AUD.toFolder(false)">💾 احفظ السجل في المجلد</button></div><div id="audTbl"></div></div>';
+    h+='<div class="sec"><div class="box"><h3>⚙️ مفاتيح السجل والصلاحيات</h3>'+
+      sw('auditLocal','حفظ سجل التعديلات على هذا الجهاز','يُضمَّن أيضاً في النسخة الأسبوعية الكاملة')+
+      sw('auditFolder','نسخة من السجل في المجلد المربوط بعد كل تعديل','ملف «سجل_التعديلات_المكتب_الإداري.json»')+
+      sw('auditCloud','رفع السجل للسحابة','يعمل فقط في وضع تعدد المستخدمين؛ كل مستخدم يضيف ولا يعدّل، والتعديل والحذف لك وحدك')+
+      sw('roLock','تعطيل أزرار التعديل في الأقسام المتاحة للعرض فقط','الحماية الأساسية في قواعد السحابة ومنع الحفظ؛ هذا للوضوح')+
+      '</div></div>';
+    host.innerHTML=h;self.drawUsers();self.drawLog();if(!self._loaded){self._loaded=1;self.loadUsers(false);}
+  },
+  rulesText:function(){return RULES_TPL.split('OWNER_UID').join(PERM.uid||'OWNER_UID');},
+  copyRules:function(){var t=this.rulesText();(navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).then(function(){toast('نُسخت القواعد برقم حسابك ✓');},function(){openModal('قواعد السحابة المقترحة','<textarea dir="ltr" style="width:100%;height:60vh">'+esc(t)+'</textarea>');});},
+  dlRules:function(){var b=new Blob([this.rulesText()],{type:'text/plain'}),a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='firestore.rules';document.body.appendChild(a);a.click();setTimeout(function(){URL.revokeObjectURL(a.href);a.remove();},1500);},
+  setMulti:function(on){var db=fsdb();if(!db||!PERM.uid){toast('سجّل الدخول بحسابك أولاً');return;}
+    if(on&&!confirm('تفعيل وضع تعدد المستخدمين؟\n\n• تأكّد أنك نشرت القواعد المقترحة أولاً.\n• بعد التفعيل يصبح حسابك هو المالك، وأي حساب آخر لا يرى إلا ما تحدده له.'))return;
+    if(!on&&!confirm('إيقاف وضع تعدد المستخدمين؟ يعود البرنامج لوضع المستخدم الواحد.'))return;
+    db.collection('office_config').doc('main').set({ownerUid:PERM.uid,multi:!!on,by:PERM.email,atMs:Date.now()},{merge:true}).then(function(){
+      AUD.add({sec:'security',key:'office_config',msgs:[on?'تفعيل وضع تعدد المستخدمين':'إيقاف وضع تعدد المستخدمين'],changes:[],n:{edit:1}});
+      return PERM.init();}).then(function(){APP.buildNav();APP.go('security');toast(on?'تم التفعيل ✓':'تم الإيقاف');}).catch(function(e){toast('تعذّر: '+(e&&e.message||e));});},
+  loadUsers:function(loud){var self=this;
+    return IDB.get('sec_users').then(function(l){if(Array.isArray(l)&&!self.users.length)self.users=l;self.drawUsers();var db=fsdb();if(!db||!PERM.uid){return;}
+      return db.collection('office_users').get().then(function(q){var arr=[];q.forEach(function(d){var x=d.data()||{};x.email=d.id;arr.push(x);});
+        self.users.forEach(function(u){if(u._local&&!arr.some(function(x){return x.email===u.email;}))arr.push(u);});
+        self.users=arr;self.cloudLoaded=true;self.cloudErr='';IDB._rawSet('sec_users',arr);self.drawUsers();if(loud)toast('تم التحديث ✓');})
+      .catch(function(e){self.cloudErr='تعذّرت القراءة من السحابة: '+(e&&e.code||e&&e.message||e);if(loud)toast(self.cloudErr);});});},
+  drawUsers:function(){var host=g('usrTbl');if(!host)return;var self=this,ss=self.secs();
+    if(!self.users.length){host.innerHTML='<div class="empty">لا يوجد مستخدمون بعد. حسابك هو المالك ولا يحتاج إضافة.</div>';return;}
+    var h='<div class="tblw"><table><thead><tr><th>المستخدم</th><th>الدور</th>'+ss.map(function(x){return '<th>'+x.icon+' '+esc(x.t)+'</th>';}).join('')+'<th>عهد خاصة</th><th>الحالة</th><th></th></tr></thead><tbody>';
+    self.users.forEach(function(u,i){var p=u.perms||{};h+='<tr><td><b>'+esc(u.name||'—')+'</b><div class="mut" dir="ltr">'+esc(u.email)+'</div></td><td>'+esc((ROLES[u.role]||{}).t||u.role||'—')+'</td>'+
+      ss.map(function(x){var l=p[x.id]||'none';return '<td>'+(l==='write'?'<span class="badge b-ok">تعديل</span>':l==='read'?'<span class="badge b-tr">عرض</span>':'<span class="mut">—</span>')+'</td>';}).join('')+
+      '<td>'+esc((u.cols||[]).join('، ')||'—')+'</td><td>'+(u.active?'<span class="badge b-ok">مفعّل</span>':'<span class="badge b-out">موقوف</span>')+(u._local?' <span class="badge b-warn">على الجهاز فقط</span>':'')+'</td>'+
+      '<td><button class="minibtn" onclick="SEC.edit('+i+')">تعديل</button> <button class="minibtn" onclick="SEC.toggle('+i+')">'+(u.active?'إيقاف':'تفعيل')+'</button> <button class="minibtn" onclick="SEC.del('+i+')">حذف</button></td></tr>';});
+    host.innerHTML=h+'</tbody></table></div>';},
+  edit:function(i){var self=this,u=i!=null?JSON.parse(JSON.stringify(self.users[i])):{email:'',name:'',role:'accountant',perms:Object.assign({},ROLES.accountant.p),cols:[],active:true};self._ed={i:i,u:u};
+    var ss=self.secs();
+    var h='<div class="grid2"><label>البريد (نفس بريد حسابه في Firebase)<input id="ueEmail" dir="ltr" value="'+esc(u.email)+'" '+(i!=null?'disabled':'')+'></label><label>الاسم<input id="ueName" value="'+esc(u.name||'')+'"></label></div>'+
+      '<label>الدور<select id="ueRole" onchange="SEC.preset(this.value)">'+Object.keys(ROLES).map(function(k){return '<option value="'+k+'" '+(u.role===k?'selected':'')+'>'+esc(ROLES[k].t)+'</option>';}).join('')+'</select></label>'+
+      '<div class="note">الدور يعبّئ الصلاحيات تلقائياً، ويمكنك تعديل أي قسم بعدها.</div><div class="tblw"><table><thead><tr><th>القسم</th><th>الصلاحية</th></tr></thead><tbody>'+
+      ss.map(function(x){var l=(u.perms||{})[x.id]||'none';return '<tr><td>'+x.icon+' '+esc(x.t)+'</td><td><select class="uePerm" data-s="'+x.id+'">'+Object.keys(LV).map(function(k){return '<option value="'+k+'" '+(l===k?'selected':'')+'>'+LV[k]+'</option>';}).join('')+'</select></td></tr>';}).join('')+
+      '</tbody></table></div><div class="sw"><div class="t"><b>برنامج عهدة خاص (أصحاب العهد)</b><span>يصل لبيانات عهدته فقط</span></div><div>'+HOLDER_COLS.map(function(c){return '<label style="margin-inline-start:10px"><input type="checkbox" class="ueCol" value="'+c+'" '+((u.cols||[]).indexOf(c)>=0?'checked':'')+'> '+esc(c)+'</label>';}).join('')+'</div></div>'+
+      '<div class="sw"><div class="t"><b>الحساب مفعّل</b><span>الإيقاف يمنعه من كل شيء فوراً دون حذفه</span></div><label class="tog"><input type="checkbox" id="ueActive" '+(u.active?'checked':'')+'><i></i></label></div>'+
+      '<div style="margin-top:10px"><button class="btn" onclick="SEC.saveEd()">حفظ</button></div>';
+    openModal(i!=null?'تعديل مستخدم':'إضافة مستخدم',h);},
+  preset:function(r){var p=(ROLES[r]||{}).p||{};document.querySelectorAll('.uePerm').forEach(function(s){s.value=p[s.dataset.s]||'none';});},
+  saveEd:function(){var self=this,e=self._ed;if(!e)return;var u=e.u;
+    u.email=(g('ueEmail').value||'').trim().toLowerCase();u.name=(g('ueName').value||'').trim();u.role=g('ueRole').value;u.active=!!g('ueActive').checked;
+    if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(u.email)){toast('أدخل بريداً صحيحاً');return;}
+    if(e.i==null&&self.users.some(function(x){return x.email===u.email;})){toast('هذا البريد مضاف من قبل');return;}
+    if(PERM.email&&u.email===PERM.email){toast('هذا بريدك أنت (المالك)');return;}
+    u.perms={};document.querySelectorAll('.uePerm').forEach(function(s){if(s.value!=='none')u.perms[s.dataset.s]=s.value;});
+    Object.keys(SEC_DEPS).forEach(function(k){if(u.perms[k])SEC_DEPS[k].forEach(function(d){if(!u.perms[d])u.perms[d]='read';});});
+    u.cols=[];document.querySelectorAll('.ueCol').forEach(function(c){if(c.checked)u.cols.push(c.value);});
+    var before=e.i!=null?self.users[e.i]:null;
+    self.putUser(u).then(function(){
+      if(e.i!=null)self.users[e.i]=u;else self.users.push(u);IDB._rawSet('sec_users',self.users);
+      var ch=[];if(before){['name','role','active'].forEach(function(f){if(AUD.js(before[f])!==AUD.js(u[f]))ch.push({f:f,a:AUD.short(before[f]),b:AUD.short(u[f])});});
+        Object.keys(Object.assign({},before.perms||{},u.perms)).forEach(function(s){var a=(before.perms||{})[s]||'none',b=u.perms[s]||'none';if(a!==b)ch.push({f:SECT[s]||s,a:LV[a],b:LV[b]});});
+        if(AUD.js(before.cols)!==AUD.js(u.cols))ch.push({f:'عهد خاصة',a:(before.cols||[]).join('،'),b:u.cols.join('،')});}
+      AUD.add({sec:'security',key:'office_users',msgs:[(before?'تعديل صلاحيات ':'إضافة مستخدم ')+(u.name||u.email)],changes:[{op:before?'edit':'add',path:'users',id:u.email,label:u.name||u.email,fields:ch}],n:{add:before?0:1,edit:before?1:0}});
+      closeModal();self.drawUsers();toast(u._local?'حُفظ على الجهاز فقط (السحابة غير متاحة)':'حُفظ ✓');});},
+  putUser:function(u){var db=fsdb();var d=JSON.parse(JSON.stringify(u));delete d._local;delete d.email;d.updAt=Date.now();d.updBy=PERM.email;
+    if(!db||!PERM.uid){u._local=true;return Promise.resolve();}
+    return db.collection('office_users').doc(u.email).set(d).then(function(){delete u._local;},function(){u._local=true;});},
+  toggle:function(i){var self=this,u=self.users[i];if(!u)return;u.active=!u.active;self.putUser(u).then(function(){IDB._rawSet('sec_users',self.users);AUD.add({sec:'security',key:'office_users',msgs:[(u.active?'تفعيل حساب ':'إيقاف حساب ')+(u.name||u.email)],changes:[],n:{edit:1}});self.drawUsers();});},
+  del:function(i){var self=this,u=self.users[i];if(!u||!confirm('حذف صلاحيات «'+(u.name||u.email)+'» من المكتب الإداري؟\n(حسابه في Firebase يبقى؛ احذفه من هناك إن أردت)'))return;
+    var db=fsdb();var p=db&&PERM.uid&&!u._local?db.collection('office_users').doc(u.email).delete():Promise.resolve();
+    p.then(function(){self.users.splice(i,1);IDB._rawSet('sec_users',self.users);AUD.add({sec:'security',key:'office_users',msgs:['حذف مستخدم '+(u.name||u.email)],changes:[],n:{del:1}});self.drawUsers();},function(e){toast('تعذّر الحذف: '+(e&&e.message||e));});},
+  allLog:function(){var m={},out=[];AUD.log.concat(AUD.cloud).forEach(function(e){var k=e.lid||e.id;if(m[k]){if(e.cid&&!m[k].cid)m[k].cid=e.cid;return;}m[k]=e;out.push(e);});out.sort(function(a,b){return (b.at||b.atMs||0)-(a.at||a.atMs||0);});return out;},
+  rows:function(){var f=this.f;return this.allLog().filter(function(e){var t=e.at||e.atMs,d=t?new Date(t).toISOString().slice(0,10):'';
+      return (!f.u||e.email===f.u||e.name===f.u)&&(!f.s||e.sec===f.s)&&(!f.from||d>=f.from)&&(!f.to||d<=f.to)&&(!f.q||String(e.sum||'').indexOf(f.q)>=0);});},
+  drawLog:function(){var host=g('audTbl');if(!host)return;var self=this,all=self.allLog(),rs=self.rows();
+    var us={};all.forEach(function(e){if(e.email||e.name)us[e.email||e.name]=e.name||e.email;});var sel=host.parentNode.querySelector('.filters select');
+    if(sel){var cur=self.f.u;sel.innerHTML='<option value="">كل المستخدمين</option>'+Object.keys(us).map(function(k){return '<option value="'+esc(k)+'" '+(k===cur?'selected':'')+'>'+esc(us[k])+'</option>';}).join('');}
+    if(!rs.length){host.innerHTML='<div class="empty">لا توجد تعديلات مسجّلة'+(all.length?' بهذا التصفية':' بعد')+'</div>';return;}
+    var h='<div class="tblw"><table><thead><tr><th>الوقت</th><th>المستخدم</th><th>القسم</th><th>ماذا تغيّر</th><th></th></tr></thead><tbody>';
+    rs.slice(0,400).forEach(function(e){var k=e.lid||e.id;h+='<tr><td>'+fmtTime(e.at||e.atMs)+'</td><td>'+esc(e.name||e.email||'—')+'<div class="mut">'+esc(e.role||'')+'</div></td><td>'+esc(SECT[e.sec]||e.sec||'—')+'</td><td>'+esc(e.sum||'')+(e.note?'<div class="note">📝 '+esc(e.note)+'</div>':'')+(e.cid?' <span class="badge b-ok">☁️</span>':'')+'</td>'+
+      '<td><button class="minibtn" onclick="SEC.detail(\''+k+'\')">التفاصيل</button> <button class="minibtn" onclick="SEC.note(\''+k+'\')">ملاحظة</button> <button class="minibtn" onclick="SEC.delLog(\''+k+'\')">حذف</button></td></tr>';});
+    host.innerHTML=h+'</tbody></table></div>'+(rs.length>400?'<div class="note">يعرض أحدث ٤٠٠ من '+rs.length+'. صدّر Excel للكل.</div>':'');},
+  find:function(k){return this.allLog().filter(function(e){return (e.lid||e.id)===k;})[0];},
+  detail:function(k){var e=this.find(k);if(!e)return;var op={add:'إضافة',edit:'تعديل',del:'حذف'};
+    var h='<div class="note">'+fmtTime(e.at||e.atMs)+' — '+esc(e.name||e.email||'')+' ('+esc(e.role||'')+') — '+esc(SECT[e.sec]||e.sec||'')+'</div>'+(e.msgs&&e.msgs.length?'<ul>'+e.msgs.map(function(m){return '<li>'+esc(m)+'</li>';}).join('')+'</ul>':'');
+    if(e.changes&&e.changes.length){h+='<div class="tblw"><table><thead><tr><th>العملية</th><th>السجل</th><th>الحقل</th><th>قبل</th><th>بعد</th></tr></thead><tbody>';
+      e.changes.forEach(function(c){var fs=c.fields&&c.fields.length?c.fields:[{f:'',a:'',b:''}];fs.forEach(function(f,j){h+='<tr>'+(j?'<td></td><td></td>':'<td>'+(op[c.op]||c.op)+'</td><td>'+esc(c.label)+'</td>')+'<td>'+esc(FN[f.f]||f.f)+'</td><td>'+esc(f.a)+'</td><td>'+esc(f.b)+'</td></tr>';});});h+='</tbody></table></div>';}
+    openModal('تفاصيل التعديل',h);},
+  upd:function(k,fn){var e=this.find(k);if(!e)return null;AUD.log.concat(AUD.cloud).forEach(function(x){if((x.lid||x.id)===k)fn(x);});if(SETTINGS.auditLocal)IDB._rawSet('audit_log',AUD.log);return e;},
+  note:function(k){var e=this.find(k);if(!e)return;var t=prompt('ملاحظة المالك على هذا التعديل:',e.note||'');if(t==null)return;var self=this;self.upd(k,function(x){x.note=t.trim();});
+    var db=fsdb();if(db&&e.cid)db.collection('office_audit').doc(e.cid).set({note:t.trim()},{merge:true}).catch(function(){});self.drawLog();},
+  delLog:function(k){var e=this.find(k);if(!e||!confirm('حذف هذا السطر من السجل نهائياً؟'))return;var self=this;
+    AUD.log=AUD.log.filter(function(x){return (x.lid||x.id)!==k;});AUD.cloud=AUD.cloud.filter(function(x){return (x.lid||x.id)!==k;});if(SETTINGS.auditLocal)IDB._rawSet('audit_log',AUD.log);
+    var db=fsdb();if(db&&e.cid)db.collection('office_audit').doc(e.cid).delete().catch(function(){});self.drawLog();},
+  loadCloudLog:function(){var db=fsdb(),self=this;if(!db||!PERM.uid){toast('سجّل الدخول أولاً');return;}
+    db.collection('office_audit').orderBy('atMs','desc').limit(2000).get().then(function(q){var a=[];q.forEach(function(d){var x=d.data()||{};x.cid=d.id;a.push(x);});AUD.cloud=a;self.drawLog();toast('جُلب '+a.length+' سطر من السحابة');}).catch(function(e){toast('تعذّر: '+(e&&e.code||e&&e.message||e));});},
+  xls:function(){if(typeof XLSX==='undefined'){toast('مكتبة Excel لم تُحمَّل');return;}var op={add:'إضافة',edit:'تعديل',del:'حذف'};
+    var rows=[['الوقت','المستخدم','البريد','الدور','القسم','الوصف','العملية','السجل','الحقل','قبل','بعد','ملاحظة المالك']];
+    this.rows().forEach(function(e){var b=[fmtTime(e.at||e.atMs),e.name||'',e.email||'',e.role||'',SECT[e.sec]||e.sec||'',e.sum||''];var any=0;
+      (e.changes||[]).forEach(function(c){(c.fields&&c.fields.length?c.fields:[{f:'',a:'',b:''}]).forEach(function(f){any=1;rows.push(b.concat([op[c.op]||c.op,c.label,FN[f.f]||f.f,f.a,f.b,e.note||'']));});});
+      if(!any)rows.push(b.concat(['','','','','',e.note||'']));});
+    var wb=XLSX.utils.book_new(),ws=XLSX.utils.aoa_to_sheet(RPT_HEAD.concat(rows));ws['!views']=[{RTL:true}];XLSX.utils.book_append_sheet(wb,ws,'سجل التعديلات');XLSX.writeFile(wb,'سجل_التعديلات_'+today()+'.xlsx');}
+};
+
+</script>
+
 <!-- ===================== التشغيل وبوّابة الدخول ===================== -->
 <script>
 function startUI(){
@@ -3404,11 +3769,15 @@ function startUI(){
   g('splash').style.display='none';APP.buildNav();
 }
 window.__APP_BOOT__=function(){
+  PERM.init().then(function(){return AUD.init();}).then(function(){
   startUI();
+  if(PERM.mode==='denied'){APP.go('home');return;}
+  WK.check();
   /* اعرض آخر نسخة محلية فوراً (إن وجدت) ثم اقرأ مباشرة من البرامج */
   IDB.get('snapshot').then(function(s){
     if(s&&s.sources&&!Object.keys(APP.data).length){try{APP.loadSnapshot(s,'من النسخة المحلية (قبل التحديث)');APP.go('home');}catch(e){}}
     APP.reload();
+  });
   });
 };
 (function(){
@@ -3422,7 +3791,7 @@ window.__APP_BOOT__=function(){
   function showGate(){if(APP.offline)return;gate.style.display='flex';logoutBtn.style.display='none';splash.style.display='none';}
   function hideGate(){gate.style.display='none';logoutBtn.style.display='block';}
   _auth.onAuthStateChanged(function(user){
-    if(user){APP.offline=false;hideGate();if(!booted){booted=true;try{window.__APP_BOOT__();}catch(e){console.error(e);}}else{APP.reload();}}
+    if(user){APP.offline=false;hideGate();if(!booted){booted=true;try{window.__APP_BOOT__();}catch(e){console.error(e);}}else{PERM.init().then(function(){APP.buildNav();APP.reload();});}}
     else{showGate();}
   });
   function doLogin(){
@@ -3440,7 +3809,7 @@ window.__APP_BOOT__=function(){
   }
   g('authBtn').addEventListener('click',doLogin);
   g('authPass').addEventListener('keydown',function(e){if(e.key==='Enter')doLogin();});
-  logoutBtn.addEventListener('click',function(){_auth.signOut();});
+  logoutBtn.addEventListener('click',function(){_auth.signOut().then(function(){location.reload();});});
 })();
 </script>
 </body>
