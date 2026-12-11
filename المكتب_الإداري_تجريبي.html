@@ -335,7 +335,7 @@ var IDB={
 
 /* ---------- الإعدادات (مفاتيح يدوية لكل سلوك تلقائي) ---------- */
 var SET_KEY='SAAD_UNIFIED_SETTINGS_V1';
-var SETTINGS={autoLocal:true,autoFolder:false,excludeSaeed:true,reAuto:true,keepUploads:false,reCloud:true,reFolder:true};
+var SETTINGS={autoLocal:true,autoFolder:false,excludeSaeed:true,reAuto:true,keepUploads:false,reCloud:true,reFolder:true,reEjarFile:true,reCovBar:true,rePlatText:'منصة ايجار|منصة إيجار|منصه ايجار',rePlatAcc:'6668882',rePlatType:true};
 try{var _s=JSON.parse(localStorage.getItem(SET_KEY)||'null');if(_s)for(var _k in _s)SETTINGS[_k]=_s[_k];}catch(e){}
 function saveSettings(){try{localStorage.setItem(SET_KEY,JSON.stringify(SETTINGS));}catch(e){}}
 /* ---------- الإعدادات الخاصة: أسماء وأرقام لا تُكتب في الملف المنشور، تُحفظ على جهازك فقط ---------- */
@@ -708,10 +708,7 @@ var RE=(function(){
   }
   function refOf(desc){return (String(desc||'').match(/Reference N?umber\s*(\w+)/i)||[])[1]||'';}
   function ibanOf(desc){var d=String(desc||'');var m=d.match(/\(IBAN:\s*(SA\d{10,})\)/i)||d.match(/from\s+(SA\d{10,})\s+through/i);return m?m[1]:'';}
-  function isPlatform(desc){var d=String(desc||'');
-    if(/منصة\s*ا?ي?جار|منصة\s*إيجار/.test(d)||d.indexOf('6668882')>=0)return true;
-    /* بعض الكشوف تقصّ نص العملية فيختفي اسم المنصة: حوالات المنصة تصل دائماً عبر «Payment Department» برقم UTI يبدأ بـ M */
-    return /via Alinma Bank - Payment Department/i.test(d)&&/UTI Number M\d/i.test(d)&&!/SAR\s+from\s+[A-Za-z]/i.test(d);}
+  function isPlatform(desc){return !!platHow(desc);}
   function outLabel(desc){var d=String(desc||''),m;
     if(d.indexOf(ACC(0))>=0)return 'تحويل للحساب الرئيسي 3000';
     if(d.indexOf(ACC(1))>=0)return 'تحويل لحساب 3001';
@@ -721,6 +718,17 @@ var RE=(function(){
     if((m=d.match(/#\s*([\u0600-\u06FF][\u0600-\u06FF\s]+)/)))return 'تحويل صادر إلى '+_bkClean(m[1]);
     if((m=d.match(/\(IBAN:\)?\s*(SA\d{10,})/i)))return 'تحويل صادر إلى آيبان ينتهي بـ '+m[1].slice(-4);
     return 'سحب';}
+  /* كيف عرفنا أن الإيداع من منصة إيجار: «نص الكشف» يذكر المنصة صراحةً، أو «نوع الحوالة» حين يقصّ الكشف النص */
+  /* القاعدة من الكشف البنكي وحده، وتُعدَّل من «النسخ والمصادر»: نص يذكر المنصة، أو رقم حسابها، أو (حين يقصّ الكشف النص) نوع حوالتها */
+  function platWords(){return String(SETTINGS.rePlatText||'').split('|').map(function(s){return s.trim();}).filter(Boolean);}
+  function platAccs(){return String(SETTINGS.rePlatAcc||'').split(/[|,\s]+/).map(function(s){return s.trim();}).filter(Boolean);}
+  function platHow(desc){var d=String(desc||''),dn=d.replace(/\s+/g,' ');
+    if(platWords().some(function(w){return dn.indexOf(w)>=0||dn.replace(/[إأآ]/g,'ا').replace(/ة/g,'ه').indexOf(w.replace(/[إأآ]/g,'ا').replace(/ة/g,'ه'))>=0;}))return 'نص الكشف';
+    if(platAccs().some(function(a){return d.indexOf(a)>=0;}))return 'حساب المنصة';
+    if(SETTINGS.rePlatType!==false&&/via Alinma Bank - Payment Department/i.test(d)&&/UTI Number M\d/i.test(d)&&!/SAR\s+from\s+[A-Za-z]/i.test(d))return 'نوع الحوالة';
+    return '';}
+  /* مفتاح ثانٍ لمنع التكرار بين صيغ الكشف المختلفة (بعضها بلا رقم مرجع): التاريخ والمبلغ والرصيد بعد الحركة */
+  function dupKey(r){return r.bal!=null?(r.date+'|'+(r.amount||0)+'|'+(r.out||0)+'|'+r.bal):'';}
   function keyOf(r){return r.ref||(r.date+'|'+(r.amount||0)+'|'+(r.out||0)+'|'+String(r.desc||'').slice(0,40));}
   function senderKey(r){if(r.iban)return 'IB:'+r.iban;var n=senderName(r.desc);return n?'NM:'+n.toUpperCase():'';}
 
@@ -742,7 +750,8 @@ var RE=(function(){
       else if(/Opening\s*Balance/i.test(lab))head.open=_bkNum(v);
       else if(/Closing\s*Balance/i.test(lab))head.close=_bkNum(v);
       else if(/Account\s*Number/i.test(lab))head.acc=String(v==null?'':v).trim();
-      else if(/\nDate$/i.test(lab)&&!head.period)head.period=String(v==null?'':v).trim();}}
+      else if(/\nDate$/i.test(lab)&&!head.period)head.period=String(v==null?'':v).trim();}
+      for(var q2=0;q2<rr.length;q2++){var cv=String(rr[q2]==null?'':rr[q2]);if(!head.period&&/من\s*:\s*\d{4}-\d{2}-\d{2}\s*إلى\s*:\s*\d{4}-\d{2}-\d{2}/.test(cv))head.period=cv.trim();}}
     var out=[];
     for(var r2=hi+1;r2<rows.length;r2++){var c=rows[r2];if(!c||!c.length)continue;
       var dt=_bkISO(c[di]);if(!/^\d{4}-\d{2}-\d{2}$/.test(dt))continue;
@@ -785,9 +794,9 @@ var RE=(function(){
   /* ---------- بناء الصورة الكاملة في الذاكرة ---------- */
   var W=null,_wKey='';
   function prep(d){
-    var k=VER+'|'+(d&&d._v)+'|'+SETTINGS.excludeSaeed+'|'+SETTINGS.reAuto+'|'+((APP.status.custody||{}).at||0);
+    var k=VER+'|'+(d&&d._v)+'|'+SETTINGS.excludeSaeed+'|'+SETTINGS.reAuto+'|'+SETTINGS.rePlatText+'|'+SETTINGS.rePlatAcc+'|'+SETTINGS.rePlatType+'|'+SETTINGS.reEjarFile+'|'+((APP.status.custody||{}).at||0);
     if(W&&_wKey===k&&W.d===d)return W;_wKey=k;
-    var A=(d.ejar&&d.ejar.A)||[], ACTIVE=(d.ejar&&d.ejar.ACTIVE)||[];
+    var A=ejarAll(d), ACTIVE=(d.ejar&&d.ejar.ACTIVE)||[];
     var oldNames=(d.ejar&&d.ejar.names)||{}, oldSM=(d.ejar&&d.ejar.senderMap)||{};
     var fromStatement=ST.rows.length>0;
     var base=fromStatement?ST.rows:((d.ejar&&d.ejar.BANK)||[]).map(function(b){var v=_vDate(b.desc)||_bkISO(b.date);return {date:v,amount:+b.amount||0,out:0,bal:null,desc:b.desc||'',ref:refOf(b.desc),iban:ibanOf(b.desc)};});
@@ -798,9 +807,9 @@ var RE=(function(){
     var rows=base.map(function(b){
       var r=Object.assign({},b);r.key=keyOf(r);r.sender=senderName(r.desc);
       if(r.out>0){r.dir='out';var _d=String(r.desc);r.ch=_d.indexOf(MAIN_ACC)>=0?'للرئيسي':((_d.indexOf(ACC(1))>=0||_d.indexOf(ACC(2))>=0)?'لعهدة':'سحب');}
-      else{r.dir='in';r.ch=isPlatform(r.desc)?'منصة':(OWNER_RX.test(r.sender||'')?'المالك':'مباشر');}
+      else{r.dir='in';var _ph=platHow(r.desc);r.ch=_ph?'منصة':(OWNER_RX.test(r.sender||'')?'المالك':'مباشر');r.chHow=_ph||(r.ch==='المالك'?'اسم المالك':(r.sender?'اسم المُحوِّل':'بلا اسم'));}
       if(r.dir==='out')r.label=outLabel(r.desc);
-      var L=ST.links[r.key]||{};if(L.ch)r.ch=L.ch;
+      var L=ST.links[r.key]||{};if(L.ch){r.ch=L.ch;r.chHow='يدوي';}
       r.tenant='';r.how='';
       if(r.dir==='in'){
         if(L.tenant){r.tenant=L.tenant;r.how='يدوي';}
@@ -842,7 +851,7 @@ var RE=(function(){
     });
     var unmatchedMain=main.filter(function(m,i){return !usedM[i];});
     var tenants=Object.keys(allTen).sort(function(a,b){return a.localeCompare(b,'ar');});
-    W={d:d,A:A,ACTIVE:ACTIVE,rows:rows,fromStatement:fromStatement,propOf:propOf,firstOf:firstOf,contractOf:contractOf,tenants:tenants,main:main,unmatchedMain:unmatchedMain};
+    W={d:d,A:A,ACTIVE:ACTIVE,usedA:usedA,rows:rows,fromStatement:fromStatement,propOf:propOf,firstOf:firstOf,contractOf:contractOf,tenants:tenants,main:main,unmatchedMain:unmatchedMain};
     return W;
   }
   function excluded(p){return !!(SETTINGS.excludeSaeed&&EXCL&&String(p||'').indexOf(EXCL)>=0);}
@@ -881,10 +890,10 @@ var RE=(function(){
       '<label>الشهر</label>'+msel('re-m',MONTHS.map(function(n,i){var v=('0'+(i+1)).slice(-2);return {v:v,l:n};}),UI.months,'كل الأشهر',function(v){UI.months=v;APP.go('rentals');})+
       '<label>العقار</label>'+msel('re-p',Object.keys(props).sort().map(function(p){return {v:p,l:p};}),UI.props,'كل العقارات',function(v){UI.props=v;APP.go('rentals');})+
       '<input type="text" id="re-q" placeholder="بحث باسم أو مبلغ أو مرجع…" value="'+esc(UI.q)+'" oninput="RE.search(this.value)">'+
-      '<button class="btn ghost sm" onclick="RE.pickFile()">⬆ استيراد كشف</button>'+
+      '<button class="btn ghost sm" onclick="RE.pickFile()">⬆ استيراد كشف / ملف إيجار</button>'+
       '<button class="btn ghost sm" onclick="RE.exportView()">⬇ Excel</button><button class="btn ghost sm" onclick="window.print()">🖨 طباعة</button>'+
-    '</div><input type="file" id="re-file" accept=".xlsx,.xls,.csv" style="display:none" onchange="RE.importFile(this)">';
-    h+=syncLine()+coverHtml();
+    '</div><input type="file" id="re-file" accept=".xlsx,.xls,.csv" multiple style="display:none" onchange="RE.importFile(this)">';
+    h+=syncLine()+coverBar((UI.years.length===1?UI.years[0]:today().slice(0,4)))+coverHtml();
     if(UI.years.length||UI.months.length||UI.props.length)h+='<div class="notice">الأرقام للفترة أو العقارات المحدّدة فقط.</div>';
     var cs=[
       {label:'إجمالي الوارد لحساب العقار',value:fmt(plat+dir+own),unit:'ر.س',tone:'in',acc:'var(--in)',note:nIn+' إيداع'},
@@ -1087,6 +1096,7 @@ var RE=(function(){
     out.rows.sort(function(a,b){return a.date<b.date?-1:a.date>b.date?1:0;});
     ['links','senders','sendProps'].forEach(function(f){out[f]=Object.assign({},od[f]||{},nw[f]||{});});
     var fn={};out.files=[];[nw,od].forEach(function(s){(s.files||[]).forEach(function(x){if(!fn[x.name]){fn[x.name]=1;out.files.push(x);}});});
+    if(nw.ejar||od.ejar){var er={},ef={};out.ejar={rows:[],files:[]};[nw,od].forEach(function(s){var e=s.ejar||{};(e.rows||[]).forEach(function(x){var k=String(x[0]);if(!er[k]){er[k]=1;out.ejar.rows.push(x);}});(e.files||[]).forEach(function(x){if(!ef[x.name]){ef[x.name]=1;out.ejar.files.push(x);}});});}
     out._at=Math.max(L._at||0,C._at||0);return {st:out,push:true,merged:true};}
   function syncFromCloud(){
     if(!SETTINGS.reCloud){SYNC.cloud='off';return Promise.resolve();}
@@ -1115,6 +1125,51 @@ var RE=(function(){
     var f={off:'نسخة المجلد: متوقفة',nodir:'نسخة المجلد: لم يُربط مجلد بعد',perm:'نسخة المجلد: المجلد يحتاج إذناً',err:'نسخة المجلد: تعذّر الحفظ',ok:'نسخة المجلد: محدّثة بآخر تعديل ✓'}[SYNC.folder]||('نسخة المجلد: '+(SYNC.folderAt?'آخر حفظ '+fmtTime(SYNC.folderAt):'—'));
     var act=(SETTINGS.reFolder&&SYNC.folder!=='ok')?(BK.dir?' <span class="lnk" onclick="RE.saveFolderNow()">احفظ الآن</span>':' <span class="lnk" onclick="APP.go(\'backup\')">اربط مجلداً</span>'):'';
     return '<div class="note noprint" style="margin:-4px 0 12px">☁️ '+c+' · 💾 '+f+act+'</div>';}
+  /* ---------- ملف إيجار المالي (تصدير منصة إيجار) ---------- */
+  /* يُحوَّل كل سطر إلى نفس صيغة دفعات برنامج الإيجارات: [الإيصال، المبلغ، تاريخ التحويل، الاستحقاق، المستأجر، العقار، العقد، الفاتورة، طريقة الدفع، السنة، الشهر، الآيبان، الحالة] */
+  function isoOf(v){if(v instanceof Date&&!isNaN(v))return new Date(v.getTime()-v.getTimezoneOffset()*60000).toISOString().slice(0,10);var s=String(v==null?'':v).trim();if(/^\d{4}-\d{2}-\d{2}/.test(s))return s.slice(0,10);return _bkISO(s)||'';}
+  function isEjarSheet(rows){for(var i=0;i<Math.min(rows.length,15);i++){var r=(rows[i]||[]).map(function(c){return String(c==null?'':c);});if(r.indexOf('رقم الإيصال')>=0&&r.indexOf('اسم المستأجر')>=0)return i;}return -1;}
+  function parseEjarRows(rows){var hi=isEjarSheet(rows);if(hi<0)return null;var H=rows[hi].map(function(c){return String(c==null?'':c).trim();});
+    function col(rx){for(var i=0;i<H.length;i++)if(rx.test(H[i]))return i;return -1;}
+    var cR=col(/رقم الإيصال/),cS=col(/^الحالة/),cI=col(/الآيبان|الايبان|حساب/),cM=col(/طريقة الدفع/),cA=col(/^المبلغ/),cT=col(/تاريخ التحويل/),cD=col(/تاريخ الاستحقاق/),cN=col(/اسم المستأجر/),cF=col(/رقم الفاتورة/),cP=col(/اسم العقار/),cC=col(/رقم العقد/);
+    var out=[],skip=0;
+    for(var k=hi+1;k<rows.length;k++){var c=rows[k];if(!c||!c[cR])continue;var st=cS>=0?String(c[cS]||'').trim():'';
+      if(/fail|cancel|reject|refund|ملغ|مرفوض|فاشل|مسترد/i.test(st)){skip++;continue;}
+      var td=isoOf(c[cT]),dd=isoOf(c[cD]),am=_bkNum(c[cA]);if(!td||!(am>0))continue;
+      out.push([String(c[cR]).trim(),am,td,dd,String(c[cN]||'').trim(),String(c[cP]||'').trim(),cC>=0?String(c[cC]||'').trim():'',cF>=0?String(c[cF]||'').trim():'',cM>=0?String(c[cM]||'').trim():'',+td.slice(0,4),+td.slice(5,7),cI>=0?String(c[cI]||'').trim():'',st]);}
+    return {rows:out,skip:skip};}
+  /* دفعات إيجار = برنامج الإيجارات + ملفات إيجار المستوردة هنا، بلا تكرار برقم الإيصال (المستورد هنا يحدّث الحالة) */
+  function ejarAll(d){var base=(d&&d.ejar&&d.ejar.A)||[];var imp=(SETTINGS.reEjarFile!==false&&ST.ejar&&ST.ejar.rows)||[];if(!imp.length)return base;
+    var ix={},out=base.map(function(t,i){ix[String(t[0])]=i;return t;});
+    imp.forEach(function(t){var k=String(t[0]);if(ix[k]==null){ix[k]=out.length;out.push(t);}});return out;}
+  function addDays(s,n){var d=new Date(s+'T00:00:00Z');d.setUTCDate(d.getUTCDate()+n);return d.toISOString().slice(0,10);}
+  function monthEnd(m){var d=new Date(m+'-01T00:00:00Z');d.setUTCMonth(d.getUTCMonth()+1);d.setUTCDate(0);return d.toISOString().slice(0,10);}
+  /* تغطية كل شهر: الكشف البنكي من فترات الكشوف المستوردة، وإيجار حتى آخر تاريخ تحويل فيه */
+  function coverage(year){year=String(year||today().slice(0,4));var t=today();
+    var F=(ST.files||[]).filter(function(x){return x.from&&x.to;}).map(function(x){return [x.from,x.to];}).sort(function(a,b){return a[0]<b[0]?-1:1;});
+    var M=[];F.forEach(function(c){var l=M[M.length-1];if(l&&c[0]<=addDays(l[1],1)){if(c[1]>l[1])l[1]=c[1];}else M.push([c[0],c[1]]);});
+    var lastTx='';ST.rows.forEach(function(r){if(r.date>lastTx)lastTx=r.date;});
+    var bankTo=M.length?M[M.length-1][1]:'';
+    var A=(W&&W.A)||ejarAll(APP.data.rentals),ejarTo='',ejarFrom='';A.forEach(function(x){var dt=String(x[2]||'').slice(0,10);if(dt>ejarTo)ejarTo=dt;if(!ejarFrom||dt<ejarFrom)ejarFrom=dt;});
+    var months=[];for(var i=1;i<=12;i++){var m=year+'-'+('0'+i).slice(-2),a=m+'-01',b=monthEnd(m),bb=b>t?t:b;
+      if(a>t){months.push({m:m,bank:'future',ejar:'future'});continue;}
+      var cov=0;M.forEach(function(c){var x=c[0]>a?c[0]:a,y=c[1]<bb?c[1]:bb;if(x<=y)cov+=(new Date(y)-new Date(x))/86400000+1;});
+      var need=(new Date(bb)-new Date(a))/86400000+1;
+      var bank=cov>=need?'full':(cov>0?'part':'none');
+      var ej=!ejarTo||ejarTo<a||(ejarFrom&&ejarFrom>bb)?'none':(ejarTo>=bb||(bb===t&&ejarTo>=addDays(t,-1))?'full':'part');
+      months.push({m:m,bank:bank,ejar:ej});}
+    return {year:year,months:months,bankTo:bankTo,lastTx:lastTx,ejarTo:ejarTo,merged:M};}
+  var COVS={full:['✓','b-ok','مغطى'],part:['◐','b-warn','جزئي'],none:['✗','b-out','ناقص'],future:['·','','لم يأتِ بعد']};
+  function coverBar(year,opt){if(SETTINGS.reCovBar===false)return '';var C=coverage(year);
+    function row(lab,k){return '<tr><td style="white-space:nowrap"><b>'+lab+'</b></td>'+C.months.map(function(x){var s=COVS[x[k]];return '<td style="text-align:center" title="'+monthName(x.m)+': '+s[2]+'">'+(s[1]?'<span class="badge '+s[1]+'">'+s[0]+'</span>':'<span class="mut">'+s[0]+'</span>')+'</td>';}).join('')+'</tr>';}
+    var miss=function(k){return C.months.filter(function(x){return x[k]==='none'||x[k]==='part';}).map(function(x){return monthName(x.m)+(x[k]==='part'?' (جزئي)':'');});};
+    var mb=miss('bank'),me=miss('ejar');
+    var h='<div class="sec" style="padding:10px 12px;margin:0 0 12px"><div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between"><b>📅 تغطية البيانات — '+esc(C.year)+'</b>'+
+      '<span>البيانات حتى: الكشف البنكي '+(C.bankTo?fdate(C.bankTo):'—')+(C.lastTx?' (آخر حركة '+fdate(C.lastTx)+')':'')+' · منصة إيجار '+(C.ejarTo?fdate(C.ejarTo):'—')+'</span>'+
+      (opt&&opt.noBtn?'':'<button class="btn sm noprint" onclick="RE.pickFile()">⬆ استيراد ملفات الشهر (كشف الإنماء + ملف إيجار)</button>')+'</div>'+
+      '<div class="tblw" style="margin-top:8px"><table><thead><tr><th></th>'+C.months.map(function(x){return '<th style="text-align:center">'+monthName(x.m).split(' ')[0]+'</th>';}).join('')+'</tr></thead><tbody>'+row('كشف الإنماء 3003','bank')+row('منصة إيجار','ejar')+'</tbody></table></div>'+
+      ((mb.length||me.length)?'<div class="note">'+(mb.length?'ناقص من الكشف البنكي: '+mb.join('، ')+'. ':'')+(me.length?'ناقص من ملف إيجار: '+me.join('، ')+'. ':'')+'يكفي أن تستورد ملفات الشهر وتُضاف الحركات الجديدة فقط بلا تكرار.</div>':'<div class="note">كل الأشهر حتى اليوم مغطاة في الكشف البنكي وملف إيجار.</div>')+'</div>';
+    return h;}
   /* عند فتح نسخة محفوظة من ملف: تُعتمد كشوفها، وتُحفظ على الجهاز إن لم يكن عليه كشوف بعد */
   function adopt(d){if(d&&d.store&&d.store!==ST&&d.store.rows){ST=d.store;bump();var cur=ST;IDB.get('re_store').then(function(x){if((!x||!x.rows||!x.rows.length)&&cur.rows.length)IDB.set('re_store',cur);});}}
   function periodOf(t){var m=String(t||'').match(/(\d{1,4}[\/-]\d{1,2}[\/-]\d{1,4})[^\d]+(\d{1,4}[\/-]\d{1,2}[\/-]\d{1,4})/);if(!m)return null;var a=_bkISO(m[1]),b=_bkISO(m[2]);return a&&b?{from:a,to:b}:null;}
@@ -1134,38 +1189,49 @@ var RE=(function(){
     if(G.gaps.length)h+=' <b class="gold">فترات غير مغطاة: '+G.gaps.map(function(x){return fdate(x.from)+' – '+fdate(x.to);}).join('، ')+'</b> (حركاتها غير موجودة حتى تستورد كشفها).';
     if(G.to&&G.to<today())h+=' ما بعد '+fdate(G.to)+' غير مغطى بعد.';
     return h+' <span class="lnk" onclick="RE.showFiles()">تفاصيل الكشوف</span></div>';}
+  function readOne(f){return new Promise(function(res){var rd=new FileReader();rd.onload=function(){try{var wb=XLSX.read(new Uint8Array(rd.result),{type:'array',cellDates:true});
+      var rows=XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{header:1,raw:true,defval:''});
+      if(isEjarSheet(rows)>=0){var e=parseEjarRows(rows);res({f:f,kind:'ejar',e:e});return;}
+      var p=parseAlinmaRows(rows);res({f:f,kind:'bank',p:p});}catch(e){res({f:f,err:e.message||String(e)});}};rd.onerror=function(){res({f:f,err:'تعذّر قراءة الملف'});};rd.readAsArrayBuffer(f);});}
+  /* استيراد ملف أو أكثر معاً (كشف الإنماء و/أو ملف إيجار المالي): يُضاف الجديد فقط بلا تكرار */
   function importFile(inp){
-    var f=inp.files&&inp.files[0];if(!f)return;inp.value='';
+    var fs=[].slice.call((inp.files||[]));inp.value='';if(!fs.length)return;
     if(typeof XLSX==='undefined'){toast('مكتبة Excel لم تُحمَّل (تحقّق من الإنترنت)');return;}
-    var rd=new FileReader();
-    rd.onload=function(){
-      try{
-        var wb=XLSX.read(new Uint8Array(rd.result),{type:'array',cellDates:true});
-        var rows=XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{header:1,raw:true,defval:''});
-        var p=parseAlinmaRows(rows);var recs=p.recs;
-        if(!recs.length){toast('لم أجد حركات في الملف');return;}
-        var big=recs.filter(function(r){return r.amount>10000000||r.out>10000000;});if(big.length)throw new Error('ظهرت مبالغ غير منطقية — الملف لا يبدو كشف الإنماء');
+    Promise.all(fs.map(readOne)).then(function(R0){
+      var have={},have2={};ST.rows.forEach(function(r){have[keyOf(r)]=1;var k2=dupKey(r);if(k2)have2[k2]=r.ref?(have2[k2]==='-'?'-':'R'):'-';});
+      var ejHave={};((ST.ejar&&ST.ejar.rows)||[]).forEach(function(x){ejHave[String(x[0])]=x;});((APP.data.rentals&&APP.data.rentals.ejar&&APP.data.rentals.ejar.A)||[]).forEach(function(x){if(!ejHave[String(x[0])])ejHave[String(x[0])]=x;});
+      var plan=[],msgs=[],addRows=[],addEj=[],updEj=[],bankFiles=[],ejFiles=[];
+      R0.forEach(function(x){var nm=x.f.name;
+        if(x.err){msgs.push('✗ '+nm+': '+x.err);return;}
+        if(x.kind==='ejar'){var e=x.e;if(!e||!e.rows.length){msgs.push('✗ '+nm+': ملف إيجار بلا دفعات');return;}
+          var nw=0,up=0,dts=e.rows.map(function(r){return r[2];}).sort();
+          e.rows.forEach(function(r){var o=ejHave[String(r[0])];if(!o){ejHave[String(r[0])]=r;addEj.push(r);nw++;}else if(o[12]!==undefined&&o[12]!==r[12]){updEj.push(r);up++;}});
+          var fm=nm.match(/(\d{4}-\d{2}-\d{2})/);
+          ejFiles.push({name:nm,at:Date.now(),from:dts[0],to:dts[dts.length-1],exportedAt:fm?fm[1]:'',n:e.rows.length,sum:e.rows.reduce(function(s,r){return s+r[1];},0),skip:e.skip});
+          msgs.push('ملف إيجار: '+nm+'\n  الدفعات '+e.rows.length+' (حتى '+fdate(dts[dts.length-1])+')'+(e.skip?' · مستبعد لحالته '+e.skip:'')+'\n  جديد: '+nw+(up?(' · تحديث حالة: '+up):''));return;}
+        var p=x.p,recs=p.recs;if(!recs.length){msgs.push('✗ '+nm+': لم أجد حركات');return;}
+        if(recs.some(function(r){return r.amount>10000000||r.out>10000000;})){msgs.push('✗ '+nm+': مبالغ غير منطقية، الملف لا يبدو كشف الإنماء');return;}
         var cin=recs.filter(function(r){return r.amount>0;}),cout=recs.filter(function(r){return r.out>0;});
         var sIn=cin.reduce(function(s,r){return s+r.amount;},0),sOut=cout.reduce(function(s,r){return s+r.out;},0);
-        var dates=recs.map(function(r){return r.date;}).sort();
-        var H=p.head||{},per=periodOf(H.period)||{from:dates[0],to:dates[dates.length-1]};
+        var dates=recs.map(function(r){return r.date;}).sort();var H=p.head||{},per=periodOf(H.period)||{from:dates[0],to:dates[dates.length-1]};
         var chk=checkHead(H,cin.length,sIn,cout.length,sOut);
-        if(H.acc&&PRIV.accPrefix&&!new RegExp(PRIV.accPrefix+'3$').test(H.acc)&&!confirm('رقم الحساب في الكشف '+H.acc+' وليس حساب العقار 3003. هل تريد المتابعة؟'))return;
-        var have={};ST.rows.forEach(function(r){have[keyOf(r)]=1;});
-        var fresh=recs.filter(function(r){return !have[keyOf(r)];});
-        var msg='كشف: '+f.name+'\nالفترة: '+fdate(per.from)+' إلى '+fdate(per.to)+'\nالإيداعات: '+cin.length+' بمجموع '+fmt(sIn)+'\nالسحوبات: '+cout.length+' بمجموع '+fmt(sOut)+'\nالمطابقة مع ترويسة الكشف: '+(chk.ok?'مطابق ✓':'غير مطابق ✗ — '+chk.msg)+'\n\nجديد غير موجود سابقاً: '+fresh.length+' حركة.\n\nموافق = إضافة الجديد فقط (دمج بلا تكرار)\nإلغاء = خيارات أخرى';
-        if(confirm(msg)){ST.rows=ST.rows.concat(fresh);}
-        else if(ST.rows.length&&confirm('استبدال كل الحركات المستوردة سابقاً بهذا الكشف وحده؟\n(الربط اليدوي بالمستأجرين يبقى محفوظاً)')){ST.rows=recs;}
-        else if(!ST.rows.length){return;}
-        else return;
-        ST.rows.sort(function(a,b){return a.date<b.date?-1:a.date>b.date?1:0;});
-        ST.files=(ST.files||[]).filter(function(x){return x.name!==f.name;});
-        ST.files.push({name:f.name,at:Date.now(),from:per.from,to:per.to,nIn:cin.length,sIn:sIn,nOut:cout.length,sOut:sOut,head:H,ok:chk.ok,msg:chk.msg});
-        bump();saveST().then(function(){APP.data.rentals._v=Date.now();toast('تم الاستيراد ✓');APP.go('rentals');});
-        if(SETTINGS.keepUploads&&BK.dir)BK.saveRawFile(f,'كشف_الإنماء_3003_'+nowStamp()+'_'+f.name);
-      }catch(e){console.error(e);alert('تعذّر قراءة الملف: '+(e.message||e));}
-    };
-    rd.readAsArrayBuffer(f);
+        if(H.acc&&PRIV.accPrefix&&!new RegExp(PRIV.accPrefix+'3$').test(H.acc)&&!confirm('رقم الحساب في الكشف '+nm+' هو '+H.acc+' وليس حساب العقار 3003. هل تريد المتابعة به؟'))return;
+        /* التكرار: نفس رقم المرجع، أو (حين يغيب المرجع في أحد الطرفين) نفس التاريخ والمبلغ والرصيد */
+        var fresh=recs.filter(function(r){var k=keyOf(r),k2=dupKey(r);if(have[k])return false;if(k2&&have2[k2]&&(!r.ref||have2[k2]==='-'))return false;have[k]=1;if(k2)have2[k2]=r.ref?(have2[k2]==='-'?'-':'R'):'-';return true;});
+        fresh.forEach(function(r){addRows.push(r);});
+        bankFiles.push({f:x.f,recs:recs,rec:{name:nm,at:Date.now(),from:per.from,to:per.to,nIn:cin.length,sIn:sIn,nOut:cout.length,sOut:sOut,head:H,ok:chk.ok,msg:chk.msg}});
+        msgs.push('كشف الإنماء: '+nm+'\n  الفترة '+fdate(per.from)+' إلى '+fdate(per.to)+' · إيداعات '+cin.length+' ('+fmt(sIn)+') · سحوبات '+cout.length+' ('+fmt(sOut)+')\n  الترويسة: '+(chk.ok?'مطابق ✓':'غير مطابق ✗ '+chk.msg)+'\n  جديد غير موجود سابقاً: '+fresh.length+' حركة');});
+      if(!bankFiles.length&&!ejFiles.length){alert(msgs.join('\n\n')||'لا شيء للاستيراد');return;}
+      if(!confirm(msgs.join('\n\n')+'\n\nموافق = إضافة الجديد فقط (بلا تكرار)\nإلغاء = لا شيء')){
+        if(bankFiles.length===1&&!ejFiles.length&&ST.rows.length&&confirm('استبدال كل حركات الكشف المستوردة سابقاً بهذا الكشف وحده؟\n(الربط اليدوي بالمستأجرين يبقى محفوظاً)')){ST.rows=bankFiles[0].recs.slice();addRows=[];}else return;}
+      ST.rows=ST.rows.concat(addRows);ST.rows.sort(function(a,b){return a.date<b.date?-1:a.date>b.date?1:0;});
+      bankFiles.forEach(function(b){ST.files=(ST.files||[]).filter(function(x){return x.name!==b.rec.name;});ST.files.push(b.rec);});
+      if(ejFiles.length){ST.ejar=ST.ejar||{rows:[],files:[]};var ix={};ST.ejar.rows.forEach(function(r,i){ix[String(r[0])]=i;});
+        addEj.concat(updEj).forEach(function(r){var k=String(r[0]);if(ix[k]!=null)ST.ejar.rows[ix[k]]=r;else{ix[k]=ST.ejar.rows.length;ST.ejar.rows.push(r);}});
+        ejFiles.forEach(function(e){ST.ejar.files=ST.ejar.files.filter(function(x){return x.name!==e.name;});ST.ejar.files.push(e);});}
+      bump();saveST().then(function(){APP.data.rentals._v=Date.now();toast('تم الاستيراد ✓ — '+addRows.length+' حركة بنكية'+(ejFiles.length?(' و'+addEj.length+' دفعة إيجار'):'')+' جديدة');APP.go(APP.cur==='closing'?'closing':'rentals');});
+      if(SETTINGS.keepUploads&&BK.dir)fs.forEach(function(f){BK.saveRawFile(f,'كشف_العقار_3003_'+nowStamp()+'_'+f.name);});
+    }).catch(function(e){console.error(e);alert('تعذّر الاستيراد: '+(e.message||e));});
   }
   function link(i,name){
     var r=VIEW[i];if(!r)return;
@@ -1265,7 +1331,7 @@ var RE=(function(){
     setAuto:function(v){SETTINGS.reAuto=v;saveSettings();bump();APP.go('rentals');},
     search:function(v){clearTimeout(_qT);_qT=setTimeout(function(){UI.q=v.trim();APP.go('rentals');var el=g('re-q');if(el){el.focus();el.setSelectionRange(el.value.length,el.value.length);}},300);},
     drill:function(k){if(/-Q\d$/.test(k)){var q=+k.slice(-1);UI.years=[k.slice(0,4)];UI.months=[1,2,3].map(function(i){return ('0'+((q-1)*3+i)).slice(-2);});}else if(/^\d{4}$/.test(k)){UI.years=[k];UI.months=[];}else{UI.years=[k.slice(0,4)];UI.months=[k.slice(5,7)];}UI.view='dep';UI.fil='all';APP.go('rentals');},
-    pickFile:function(){var el=g('re-file');if(el)el.click();},importFile:importFile,link:link,setCh:setCh,unlink:unlink,setProp:setProp,manageProps:manageProps,addProp:addProp,aliasProp:aliasProp,unalias:unalias,renameProp:renameProp,delProp:delProp,
+    pickFile:function(){var el=g('re-file');if(!el){var d=document.createElement('div');d.innerHTML='<input type="file" id="re-file" accept=".xlsx,.xls,.csv" multiple style="display:none" onchange="RE.importFile(this)">';el=d.firstChild;document.body.appendChild(el);}el.click();},coverBar:coverBar,coverage:coverage,platHow:platHow,_ejarParse:parseEjarRows,_ejarAll:ejarAll,_dupKey:dupKey,importFile:importFile,link:link,setCh:setCh,unlink:unlink,setProp:setProp,manageProps:manageProps,addProp:addProp,aliasProp:aliasProp,unalias:unalias,renameProp:renameProp,delProp:delProp,
     whoDeps:function(ix){var o=NCV[ix];if(!o)return;UI.who=o.k;UI.whoName=o.name;UI.fil='who';UI.view='dep';APP.go('rentals');},
     linkWho:function(ix){var o=NCV[ix];if(o&&o.sk)linkSk(o.sk,o.name);},linkSk:function(k){linkSk(k);},saveSk:saveSk,unlinkSk:unlinkSk,
     byProp:function(p){UI.propOne=p;UI.fil='prop';UI.view='dep';APP.go('rentals');},
@@ -1467,10 +1533,11 @@ var CLZ=(function(){
       '<label>من</label><input type="date" value="'+P.from+'" onchange="CLZ.setP(\'from\',this.value)" style="background:var(--panel2);color:var(--cream);border:1px solid var(--line);border-radius:9px;padding:5px 8px">'+
       '<label>إلى</label><input type="date" value="'+P.to+'" onchange="CLZ.setP(\'to\',this.value)" style="background:var(--panel2);color:var(--cream);border:1px solid var(--line);border-radius:9px;padding:5px 8px">'+
       '<button class="btn ghost sm" onclick="CLZ.settings()">⚙ الإعدادات</button><button class="btn ghost sm" onclick="CLZ.rulesUI()">🏷 قواعد اقتراح العقار</button>'+
-      '<button class="btn ghost sm" onclick="APP.go(\'rentals\')">⬆ استيراد كشف (قسم العقار)</button>'+
+      '<button class="btn ghost sm" onclick="RE.pickFile()">⬆ استيراد ملفات الشهر</button>'+
       '<button class="btn ghost sm" onclick="CLZ.exportX()">⬇ Excel</button><button class="btn ghost sm" onclick="window.print()">🖨 طباعة / PDF</button></div>';
     h+='<div class="sec"><h2>📑 التقفيلة السنوية للعقار — '+esc(P.year)+' <span class="hint">من '+fdate(P.from)+' إلى '+fdate(P.to)+' · تاريخ الإعداد '+fdate(today())+'</span></h2>';
-    h+='<div class="note" style="margin:0 0 10px">المرجع: كشف حساب العقار البنكي (الإنماء 3003). عند أي اختلاف يُعتمد رقم الكشف، ويُذكر الفرق وسببه في قسم «الفروقات».</div>';
+    h+='<div class="note" style="margin:0 0 10px">المرجع: كشف حساب العقار البنكي (الإنماء 3003). عند أي اختلاف يُعتمد رقم الكشف، ويُذكر الفرق وسببه في قسم «الفروقات». ملف منصة إيجار للمتابعة فقط (المستأجرون ومشاكل التشغيل)، ولا يدخل في أي إجمالي.</div>';
+    h+=RE.coverBar(P.year);
     if(!C.files.length)h+='<div class="notice err">لم يُستورد أي كشف بنكي بعد. استورد الكشوف من قسم العقار أولاً.</div>';
     if(C.gaps.length)h+='<div class="notice">التقفيلة غير مكتملة: '+C.gaps.map(function(gp){return 'لا كشف من '+fdate(gp.from)+' إلى '+fdate(gp.to);}).join('، ')+'.</div>';
     var rentT=C.plat+C.dir;
@@ -1499,7 +1566,14 @@ var CLZ=(function(){
     if(C.exIn&&CFG.showExclLine)b2.push(line('مستبعد بقاعدة الاستبعاد',C.exIn,'mut','لا يدخل في أرقام العقارات'));
     var dsum=C.plat+C.dir+C.own+(CFG.showExclLine?C.exIn:0);
     b2.push('<tr class="tot">'+td('المجموع')+n(dsum)+td(Math.abs(dsum-C.depAll)<=0.5?'= إجمالي إيداعات الكشف ✓':'إيداعات الكشف '+fmt(r2(C.depAll)))+'</tr>');
-    h+='<div class="sec"><h2>٢) الدخل: إيداعات حساب العقار</h2>'+tbl(['المصدر',{t:'المبلغ (ر.س)',n:1},'ملاحظة'],b2)+'</div>';
+    var CL={},CLO=[['منصة|نص الكشف','إيجار — الكشف يذكر «منصة إيجار»'],['منصة|حساب المنصة','إيجار — من حساب المنصة'],['منصة|نوع الحوالة','إيجار — نوع حوالة المنصة (الكشف قصّ النص)'],['منصة|يدوي','إيجار — حدّدته بنفسك'],['مباشر|اسم المُحوِّل','تحويل مباشر — باسم المُحوِّل'],['مباشر|بلا اسم','تحويل مباشر — الكشف لا يذكر اسماً'],['مباشر|يدوي','تحويل مباشر — حدّدته بنفسك'],['المالك|اسم المالك','من حساب المالك'],['المالك|يدوي','من حساب المالك — حدّدته بنفسك']];
+    C.inc.forEach(function(r){if(r.dir!=='in')return;var k=r.ch+'|'+(r.chHow||'');var o=CL[k]=CL[k]||[0,0];o[0]++;o[1]+=r.amount;});
+    var clRows=[];CLO.forEach(function(x){var o=CL[x[0]];if(!o)return;delete CL[x[0]];clRows.push('<tr>'+td(x[1])+td(String(o[0]))+n(r2(o[1]))+'</tr>');});
+    Object.keys(CL).forEach(function(k){clRows.push('<tr>'+td(esc(k))+td(String(CL[k][0]))+n(r2(CL[k][1]))+'</tr>');});
+    h+='<div class="sec"><h2>٢) الدخل: إيداعات حساب العقار</h2>'+tbl(['المصدر',{t:'المبلغ (ر.س)',n:1},'ملاحظة'],b2)+
+      '<details style="margin-top:8px"'+(CFG.showLists?' open':'')+'><summary class="lnk">كيف فرّقنا بين الإيجار والتحويل المباشر (من الكشف البنكي وحده)</summary>'+
+      '<div class="note">كل إيداع يذكر في وصفه «'+esc(String(SETTINGS.rePlatText||'').split('|')[0]||'منصة ايجار')+'» أو رقم حساب المنصة = إيجار. وحين يقصّ الكشف الوصف تُعرف حوالة المنصة من نوعها. كل ما عدا ذلك تحويل مباشر. القاعدة تُعدَّل من «النسخ والمصادر».</div>'+
+      tbl(['النوع','العدد',{t:'المبلغ (ر.س)',n:1}],clRows)+'</details></div>';
 
     /* ٣) السحوبات */
     var b3=[line('تحويلات للحساب الرئيسي 3000',C.toMain,'out',C.inc.filter(function(r){return r.dir==='out'&&r.ch==='للرئيسي';}).length+' تحويل')];
@@ -3345,6 +3419,11 @@ var BK={
       '<div class="sw"><div class="t"><b>حفظ نسخة من كل كشف بنكي أستورده في المجلد المربوط</b><span>متوقف حتى تشغّله</span></div><label class="tog"><input type="checkbox" '+(SETTINGS.keepUploads?'checked':'')+' onchange="BK.setOpt(\'keepUploads\',this.checked)"><i></i></label></div>'+
       '<div class="sw"><div class="t"><b>حفظ كشوف حساب العقار 3003 في السحابة</b><span>تحت حسابك المسجّل فقط، فتظهر نفس الكشوف والربط على أي جهاز تدخل منه. بدونه تبقى على هذا المتصفح وحده</span></div><label class="tog"><input type="checkbox" '+(SETTINGS.reCloud?'checked':'')+' onchange="BK.setOpt(\'reCloud\',this.checked)"><i></i></label></div>'+
       '<div class="sw"><div class="t"><b>نسخة محلية من كشوف 3003 في المجلد المربوط مع كل تعديل</b><span>ملف واحد «'+'كشوف_العقار_3003_آخر_نسخة.json'+'» داخل مجلد «كشوف العقار 3003»، يُحدَّث بعد كل استيراد أو ربط أو تعديل</span></div><label class="tog"><input type="checkbox" '+(SETTINGS.reFolder?'checked':'')+' onchange="BK.setOpt(\'reFolder\',this.checked)"><i></i></label></div>'+
+      '<div class="sw"><div class="t"><b>كيف يُعرف إيداع الإيجار في كشف 3003</b><span>من الكشف البنكي وحده. أي إيداع يحوي في وصفه إحدى هذه الكلمات (افصل بينها بـ |) = إيجار، والباقي تحويل مباشر</span><input type="text" value="'+esc(SETTINGS.rePlatText||'')+'" onchange="BK.setOpt(\'rePlatText\',this.value)" style="width:100%;margin-top:6px;background:var(--panel2);color:var(--cream);border:1px solid var(--line);border-radius:9px;padding:6px 8px"></div></div>'+
+      '<div class="sw"><div class="t"><b>أرقام حساب منصة إيجار (أو آخر أرقامها)</b><span>إيداع من أي منها = إيجار. افصل بينها بفاصلة</span><input type="text" value="'+esc(SETTINGS.rePlatAcc||'')+'" onchange="BK.setOpt(\'rePlatAcc\',this.value)" style="width:100%;margin-top:6px;background:var(--panel2);color:var(--cream);border:1px solid var(--line);border-radius:9px;padding:6px 8px"></div></div>'+
+      '<div class="sw"><div class="t"><b>اعتبار حوالة المنصة إيجاراً حين يقصّ الكشف الوصف</b><span>بعض كشوف الإنماء تقصّ الوصف فيختفي اسم المنصة. حوالة المنصة تصل عبر «Payment Department» برقم UTI يبدأ بـ M، وحوالة المستأجر تذكر اسمه</span></div><label class="tog"><input type="checkbox" '+(SETTINGS.rePlatType!==false?'checked':'')+' onchange="BK.setOpt(\'rePlatType\',this.checked)"><i></i></label></div>'+
+      '<div class="sw"><div class="t"><b>إضافة ملفات منصة إيجار المستوردة إلى بيانات المتابعة</b><span>للمستأجرين ومشاكل التشغيل فقط، ولا تدخل في أي إجمالي</span></div><label class="tog"><input type="checkbox" '+(SETTINGS.reEjarFile!==false?'checked':'')+' onchange="BK.setOpt(\'reEjarFile\',this.checked)"><i></i></label></div>'+
+      '<div class="sw"><div class="t"><b>شريط تغطية الأشهر</b><span>في قسم العقار والتقفيلة: أي شهر مغطى في الكشف البنكي وملف إيجار وأيه الناقص</span></div><label class="tog"><input type="checkbox" '+(SETTINGS.reCovBar!==false?'checked':'')+' onchange="BK.setOpt(\'reCovBar\',this.checked)"><i></i></label></div>'+
       '<div class="note">خطة الانتقال: الآن قراءة فقط من برامجك الحالية، ثم أيام إدخال مزدوج للمقارنة، ثم الانتقال الكامل في ٣١ ديسمبر ٢٠٢٦.</div></div>';
     h+='</div>';
     host.innerHTML=h;
@@ -3353,6 +3432,7 @@ var BK={
     if(k==='autoFolder'&&v&&!BK.dir){toast('اربط مجلداً أولاً');}
     if(k==='reCloud'&&v&&window.RE&&RE.syncNow)RE.syncNow().then(function(){toast('تمت مزامنة الكشوف مع السحابة');});
     if(k==='reFolder'&&v&&window.RE&&RE.saveFolderNow)RE.saveFolderNow();
+    if(/^re(Plat|EjarFile|CovBar)/.test(k)&&APP.data.rentals){APP.data.rentals._v=Date.now();toast('تم الحفظ ✓');}
     if(k==='excludeSaeed')toast(v?'تم استبعاد العقار المحدد':'العقار المحدد يظهر الآن في الأرقام');},
   openPriv:function(inp){var f=inp.files&&inp.files[0];if(!f)return;var r=new FileReader();r.onload=function(){try{var p=JSON.parse(r.result);if(!p||typeof p!=='object')throw 0;localStorage.setItem(PRIV_KEY,JSON.stringify(p));toast('تم حفظ الإعدادات الخاصة على هذا الجهاز ✓');setTimeout(function(){location.reload();},900);}catch(e){toast('الملف غير صالح');}};r.readAsText(f,'utf-8');inp.value='';},
   clearPriv:function(){if(!confirm('حذف الإعدادات الخاصة من هذا الجهاز؟'))return;try{localStorage.removeItem(PRIV_KEY);}catch(e){}location.reload();},
